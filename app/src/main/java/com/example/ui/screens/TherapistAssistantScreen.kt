@@ -394,7 +394,7 @@ private fun ChatMessageBubble(
               fontSize = 13.sp,
             )
             Text(
-              text = if (message.isError) "Error de conexión" else "Guía IA Inti Chakras",
+              text = if (message.isError) "Aviso del Asistente IA" else "Guía IA Inti Chakras",
               fontSize = 11.sp,
               fontWeight = FontWeight.Black,
               color = if (message.isError) Color(0xFFFFB4AB) else MoonGold,

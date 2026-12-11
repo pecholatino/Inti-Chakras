@@ -11,6 +11,7 @@ import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
 import com.example.model.VitalJourneyMode
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Content
@@ -23,9 +24,11 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import org.json.JSONObject
 
@@ -52,6 +55,8 @@ data class AssistantTurnResult(
   val replyText: String,
   val protocol: RecommendedProtocol?,
 )
+
+class FirebaseNotBundledException(message: String) : IllegalStateException(message)
 
 class TherapistAssistantEngine(context: Context) {
 
@@ -231,8 +236,12 @@ class TherapistAssistantEngine(context: Context) {
     }
   }
 
-  private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
-    Firebase.ai.generativeModel(
+  private fun createModel(
+    firebaseApp: FirebaseApp,
+    modelName: String,
+    level: ThinkingLevel,
+  ): GenerativeModel =
+    Firebase.ai(app = firebaseApp).generativeModel(
       modelName = modelName,
       systemInstruction = systemInstructionContent,
       generationConfig =
@@ -244,12 +253,29 @@ class TherapistAssistantEngine(context: Context) {
         },
     )
 
-  private val primaryModel by lazy {
-    createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
-  }
+  @Volatile
+  private var cachedPrimaryModel: GenerativeModel? = null
+  @Volatile
+  private var cachedFallbackModel: GenerativeModel? = null
 
-  private val fallbackModel by lazy {
-    createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
+  private fun getOrCreateModels(firebaseApp: FirebaseApp): Pair<GenerativeModel, GenerativeModel> {
+    val primary =
+      cachedPrimaryModel
+        ?: createModel(
+            firebaseApp = firebaseApp,
+            modelName = "gemini-4-hydrogen",
+            level = ThinkingLevel.LOW,
+          )
+          .also { cachedPrimaryModel = it }
+    val fallback =
+      cachedFallbackModel
+        ?: createModel(
+            firebaseApp = firebaseApp,
+            modelName = "gemini-3.5-flash-lite",
+            level = ThinkingLevel.MINIMAL,
+          )
+          .also { cachedFallbackModel = it }
+    return primary to fallback
   }
 
   fun resetConversation() {
@@ -260,57 +286,60 @@ class TherapistAssistantEngine(context: Context) {
     userPrompt: String,
     customMantras: List<MantraItem>,
     hasRecordedVoicesCount: Int,
-  ): AssistantTurnResult {
-    val firebaseApp = ensureFirebaseAndAppCheck(appContext)
-    if (firebaseApp == null) {
-      throw IllegalStateException(
-        "No se pudo inicializar el motor de IA. Verifica tu conexión a internet e intenta de nuevo."
-      )
-    }
-
-    val contextSuffix =
-      buildString {
-        if (hasRecordedVoicesCount > 0) {
-          append("\n[Contexto app: el terapeuta ya tiene $hasRecordedVoicesCount grabaciones de voz guardadas.]")
-        }
-        if (customMantras.isNotEmpty()) {
-          append(
-            "\n[Mantras personalizados disponibles: ${customMantras.take(5).joinToString { "${it.id} (${it.title})" }}]"
-          )
-        }
+  ): AssistantTurnResult =
+    withContext(Dispatchers.IO) {
+      val firebaseApp = ensureFirebaseAndAppCheck(appContext)
+      if (firebaseApp == null) {
+        throw FirebaseNotBundledException(
+          "Esta compilación del APK no incluye la configuración de Firebase AI (google-services.json). " +
+            "Para usar el Asistente IA, descarga el APK directamente desde AI Studio o agrega el secreto GOOGLE_SERVICES_JSON_BASE64 en GitHub."
+        )
       }
-    val fullUserMessage = userPrompt.trim() + contextSuffix
 
-    val rawJson =
-      runWithFallback { model ->
-        val chat = model.startChat(history = conversationHistory.toList())
-        val buffer = StringBuilder()
-        chat.sendMessageStream(fullUserMessage).collect { chunk ->
-          val delta = chunk.text
-          if (!delta.isNullOrEmpty()) {
-            buffer.append(delta)
+      val (primary, fallback) = getOrCreateModels(firebaseApp)
+
+      val contextSuffix =
+        buildString {
+          if (hasRecordedVoicesCount > 0) {
+            append("\n[Contexto app: el terapeuta ya tiene $hasRecordedVoicesCount grabaciones de voz guardadas.]")
+          }
+          if (customMantras.isNotEmpty()) {
+            append(
+              "\n[Mantras personalizados disponibles: ${customMantras.take(5).joinToString { "${it.id} (${it.title})" }}]"
+            )
           }
         }
-        buffer.toString()
+      val fullUserMessage = userPrompt.trim() + contextSuffix
+
+      val rawJson =
+        runWithFallback(primary = primary, fallback = fallback) { model ->
+          val chat = model.startChat(history = conversationHistory.toList())
+          val buffer = StringBuilder()
+          chat.sendMessageStream(fullUserMessage).collect { chunk ->
+            val delta = chunk.text
+            if (!delta.isNullOrEmpty()) {
+              buffer.append(delta)
+            }
+          }
+          buffer.toString()
+        }
+
+      if (rawJson.isBlank()) {
+        throw IllegalStateException("El asistente no devolvió respuesta. Intenta nuevamente.")
       }
 
-    if (rawJson.isBlank()) {
-      throw IllegalStateException("El asistente no devolvió respuesta. Intenta nuevamente.")
+      val parsed = parseResponseJson(rawJson, customMantras)
+
+      // Keep clean history for natural multi-turn follow-ups (e.g., "hazlo más corto" or "sin audífonos")
+      conversationHistory.add(content("user") { text(userPrompt.trim()) })
+      conversationHistory.add(content("model") { text(rawJson) })
+      while (conversationHistory.size > 16) {
+        conversationHistory.removeAt(0)
+        conversationHistory.removeAt(0)
+      }
+
+      parsed
     }
-
-    val parsed = parseResponseJson(rawJson, customMantras)
-
-    // Keep clean history for natural multi-turn follow-ups (e.g., "hazlo más corto" or "sin audífonos")
-    conversationHistory.add(content("user") { text(userPrompt.trim()) })
-    conversationHistory.add(content("model") { text(rawJson) })
-    // Trim very long history so latency stays snappy
-    while (conversationHistory.size > 16) {
-      conversationHistory.removeAt(0)
-      conversationHistory.removeAt(0)
-    }
-
-    return parsed
-  }
 
   private fun parseResponseJson(
     rawJson: String,
@@ -424,9 +453,13 @@ class TherapistAssistantEngine(context: Context) {
     return false
   }
 
-  private suspend fun <T> runWithFallback(block: suspend (GenerativeModel) -> T): T {
+  private suspend fun <T> runWithFallback(
+    primary: GenerativeModel,
+    fallback: GenerativeModel,
+    block: suspend (GenerativeModel) -> T,
+  ): T {
     try {
-      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
     } catch (e: TimeoutCancellationException) {
       currentCoroutineContext().ensureActive()
       Log.w(TAG, "Primary Gemini model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
@@ -438,6 +471,6 @@ class TherapistAssistantEngine(context: Context) {
       }
       Log.w(TAG, "Primary Gemini model hit transient failure; falling back", e)
     }
-    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
   }
 }

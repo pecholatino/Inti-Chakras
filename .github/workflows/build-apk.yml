@@ -37,30 +37,36 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Configurar google-services.json (opcional para voz IA Gemini)
+      - name: Configurar google-services.json (Firebase AI y servicios)
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
             echo "$GOOGLE_SERVICES_JSON_BASE64" | base64 -d > app/google-services.json
+          elif [ ! -s app/google-services.json ]; then
+            echo "ewogICJwcm9qZWN0X2luZm8iOiB7CiAgICAicHJvamVjdF9udW1iZXIiOiAiNjUzNDIxODk2Mjk5IiwKICAgICJwcm9qZWN0X2lkIjogImdlbi1sYW5nLWNsaWVudC0wODU4MjAwMzMyIiwKICAgICJzdG9yYWdlX2J1Y2tldCI6ICJnZW4tbGFuZy1jbGllbnQtMDg1ODIwMDMzMi5maXJlYmFzZXN0b3JhZ2UuYXBwIgogIH0sCiAgImNsaWVudCI6IFsKICAgIHsKICAgICAgImNsaWVudF9pbmZvIjogewogICAgICAgICJtb2JpbGVzZGtfYXBwX2lkIjogIjE6NjUzNDIxODk2Mjk5OmFuZHJvaWQ6MmM1OWU0N2U0YzhmNWVlMWMxMDcyZSIsCiAgICAgICAgImFuZHJvaWRfY2xpZW50X2luZm8iOiB7CiAgICAgICAgICAicGFja2FnZV9uYW1lIjogImNvbS5haXN0dWRpby5pbnRpY2hha3Jhcy5xdnhycGsiCiAgICAgICAgfQogICAgICB9LAogICAgICAib2F1dGhfY2xpZW50IjogW10sCiAgICAgICJhcGlfa2V5IjogWwogICAgICAgIHsKICAgICAgICAgICJjdXJyZW50X2tleSI6ICJBSXphU3lETFZOQlZHZ1RaTzhoQW13djFnQTV6RGtFWFJYVGM2dk0iCiAgICAgICAgfQogICAgICBdLAogICAgICAic2VydmljZXMiOiB7CiAgICAgICAgImFwcGludml0ZV9zZXJ2aWNlIjogewogICAgICAgICAgIm90aGVyX3BsYXRmb3JtX29hdXRoX2NsaWVudCI6IFtdCiAgICAgICAgfQogICAgICB9CiAgICB9CiAgXSwKICAiY29uZmlndXJhdGlvbl92ZXJzaW9uIjogIjEiCn0=" | base64 -d > app/google-services.json
           fi
 
       - name: Compilar APK
         run: gradle :app:assembleDebug --no-daemon
 
       - name: Renombrar APK para descarga directa
-        run: cp app/build/outputs/apk/debug/app-debug.apk TutaKilla.apk
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk IntiChakras.apk
+          cp app/build/outputs/apk/debug/app-debug.apk TutaKilla.apk
 
       - name: Guardar APK en Actions
         uses: actions/upload-artifact@v4
         with:
-          name: TutaKilla-APK
-          path: TutaKilla.apk
+          name: IntiChakras-APK
+          path: IntiChakras.apk
 
       - name: Publicar APK directo en Releases
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: Tuta Killa (APK de prueba)
-          body: "Toca el archivo **TutaKilla.apk** abajo para descargarlo e instalarlo directo en tu teléfono Android."
-          files: TutaKilla.apk
+          name: Inti Chakras • Sol de Luz y Sonido (APK)
+          body: "Descarga **IntiChakras.apk** abajo para instalarlo directamente en tu teléfono Android. Si ya tenías instalada una versión anterior, recuerda desinstalarla primero de tu teléfono para evitar conflictos de instalación."
+          files: |
+            IntiChakras.apk
+            TutaKilla.apk

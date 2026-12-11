@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AssistantChatMessage
+import com.example.ai.FirebaseNotBundledException
 import com.example.ai.RecommendedProgramType
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantEngine
@@ -2372,22 +2373,32 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
               lastFailedPrompt = null,
             )
           }
+        } catch (e: FirebaseNotBundledException) {
+          Log.e("TutaKillaVM", "Firebase config missing in APK build", e)
+          appendAssistantError(
+            prompt = prompt,
+            message = e.message ?: "Falta la configuración de Firebase AI en esta compilación del APK.",
+          )
         } catch (e: TimeoutCancellationException) {
           Log.e("TutaKillaVM", "AI therapist assistant timed out", e)
           appendAssistantError(
             prompt = prompt,
-            message =
-              "El asistente tardó demasiado en responder. Verifica tu conexión a internet e intenta nuevamente.",
+            message = "El servidor de IA tardó demasiado en responder. Toca Reintentar en unos segundos.",
           )
         } catch (e: CancellationException) {
           throw e
         } catch (e: Exception) {
           Log.e("TutaKillaVM", "AI therapist assistant failed", e)
-          val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Error desconocido"
-          appendAssistantError(
-            prompt = prompt,
-            message = "No se pudo consultar al asistente IA ($detail). Revisa tu conexión e intenta de nuevo.",
-          )
+          val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
+          val lower = detail.lowercase()
+          val friendly =
+            when {
+              "app check" in lower || "403" in lower ->
+                "Firebase App Check rechazó esta compilación de prueba ($detail). En la vista previa de AI Studio funciona directo; para instalar en teléfono físico genera el APK Release desde AI Studio."
+              else ->
+                "No se pudo obtener respuesta del Asistente IA: $detail"
+            }
+          appendAssistantError(prompt = prompt, message = friendly)
         }
       }
   }
