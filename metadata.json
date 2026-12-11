@@ -1,0 +1,8 @@
+{
+  "name": "Inti Chakras",
+  "description": "Luz, Sonido y Mantras: 7 Chakras, escala Solfeggio (174 a 963 Hz), tono puro y pulso binaural, estudio de mantras con voz propia y acceso a sesiones Tuta Killa.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

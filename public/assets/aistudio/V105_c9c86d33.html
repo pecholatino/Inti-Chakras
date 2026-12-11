@@ -1,0 +1,1149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TUTA KILLA - Noche de Luna | V48</title>
+<style>
+  *{box-sizing:border-box}
+  html{margin:0;padding:0;width:100%;min-height:100%;overflow-y:auto}body{margin:0;padding:0;width:100%;min-height:100dvh;height:auto;overflow-y:auto;overflow-x:hidden;font-family:system-ui,-apple-system,sans-serif;background:#1A1F3A;color:#fff}
+  #fondo{position:fixed;inset:0;z-index:0;background:#1A1F3A;pointer-events:none}
+  #todo{position:relative;z-index:1;min-height:100%;display:none;flex-direction:column;align-items:center;padding:8px 14px 10px;text-align:center}
+  /* V48 PORTADA - Noche andina elegante, no satura */
+  
+  .portadaLuna{font-size:78px;line-height:1;filter:drop-shadow(0 0 22px rgba(245,200,107,.65));margin:2px 0 6px;position:relative}
+  .portadaTitulo{font-size:42px;letter-spacing:7px;line-height:1.05;margin:0 0 4px;font-weight:900;color:#FFF7DE;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+  .portadaSub{font-size:18px;color:#F5C86B;font-weight:800;letter-spacing:1px;margin:0 0 6px}
+  .portadaFrase{font-size:14.5px;line-height:1.55;color:#E8EAF6;max-width:330px;margin:6px 0 12px;font-style:italic}
+  .portadaFrase b{color:#fff;font-style:normal}
+  .portadaCards{display:flex;gap:8px;width:100%;max-width:360px;margin:4px 0 14px;position:relative}
+  .portadaCard{flex:1;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(2px);border-radius:14px;padding:10px 6px}
+  .portadaCard span{font-size:22px;display:block}
+  .portadaCard b{font-size:12px;display:block;margin:4px 0 2px;color:#fff}
+  .portadaCard i{font-size:11px;color:#D6D9EE;font-style:normal;display:block;line-height:1.3}
+  .btnContinuar{width:100%;max-width:360px;padding:15px;background:#F5C86B;color:#1A1430;border:none;border-radius:999px;font-size:16px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35);position:relative}
+  .portadaMini{font-size:11.5px;color:#B9BEE0;margin-top:10px;line-height:1.5;position:relative}
+  /* V48 PRINCIPAL SIN TITULO NI LUNA - cabe en una pantalla sin scroll */
+  #inicio{width:100%;max-width:360px;display:flex;flex-direction:column;height:100dvh;justify-content:center}
+  #panelInicio{flex:1;display:flex;flex-direction:column;justify-content:center}
+  .btnVolverPortada{width:100%;max-width:360px;padding:8px;margin:0 0 6px;background:transparent;color:#A8A8B8;border:none;font-size:12.5px;font-weight:800;cursor:pointer}
+  #todo.sinScroll{overflow:hidden}
+  .pie{margin-top:8px;color:#a8a8b8;font-size:13.5px;line-height:1.35}
+  .luna{font-size:64px;line-height:1;margin-bottom:2px}
+  h1{font-size:44px;letter-spacing:8px;margin:2px 0 4px;font-weight:900}
+  .sub{color:#c8c8d0;font-size:18px;line-height:1.3;margin:0 0 10px}
+  .btnInfo{width:100%;max-width:360px;padding:11px;margin:0 0 5px;background:rgba(255,255,255,.08);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:999px;font-size:14px;font-weight:800;cursor:pointer}
+  .btnGrabarTop{width:100%;max-width:360px;padding:11px;margin:0 0 8px;background:#ff2d55;color:#fff;border:none;border-radius:999px;font-size:14px;font-weight:900;cursor:pointer}
+  .btnVolver{width:100%;padding:12px;margin:0 0 12px;background:#fff;color:#000;border:none;border-radius:999px;font-size:14px;font-weight:800;cursor:pointer}
+  /* V47 - MIN NO MONTADO SOBRE LA LINEA: MAS ALTO + MAS SEPARACION */
+  .btnPrincipal{width:100%;max-width:360px;height:175px;min-height:175px;display:flex;flex-direction:column;justify-content:flex-start;padding:10px 14px 9px;margin:3px 0;border:none;border-radius:16px;font-size:20px;font-weight:900;line-height:1.15;cursor:pointer}
+  .filaTitulo{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-height:52px;padding-bottom:6px}
+  .filaTitulo small{font-size:19px;font-weight:800}
+  .btnPrincipal .tiempoBtn{display:inline-block;background:rgba(0,0,0,.18);padding:3px 9px;border-radius:999px;font-size:14px;font-weight:900;letter-spacing:1px;margin-top:2px}
+  .btnSueno{background:#ff9d2e;color:#000}
+  .btnSamay{background:#7ec8ff;color:#000}
+  .btnAlli{background:#8affc1;color:#000}
+  .fraseIcono{background:transparent;border-top:1px solid rgba(0,0,0,.18);padding:8px 2px 0;margin-top:4px;font-size:14px;font-weight:700;line-height:1.25;font-style:italic;text-align:center;color:#2b2110;min-height:52px;display:flex;flex-direction:column;justify-content:center}
+  .fraseIcono b{display:block;font-size:11px;font-weight:900;letter-spacing:1px;color:#4a3a20;font-style:normal;margin-bottom:2px;line-height:1.2}
+  .btnSamay .fraseIcono{color:#0f2a3a;border-top-color:rgba(0,0,0,.18)}
+  .btnSamay .fraseIcono b{color:#1a4a63}
+  .btnAlli .fraseIcono{color:#0f2e1e;border-top-color:rgba(0,0,0,.18)}
+  .btnAlli .fraseIcono b{color:#1a5a35}
+  .filaVoz{display:flex;gap:8px;margin-top:8px}
+  .btnConVoz,.btnSinVoz{flex:1;padding:11px 6px;border:none;border-radius:10px;font-size:13px;font-weight:900;cursor:pointer}
+  .btnConMusica{background:#7C3AED;color:#fff}
+  .btnConVoz{background:#000;color:#fff}
+  .btnSinVoz{background:#fff;color:#000;border:1px solid rgba(0,0,0,.2)}
+  .pie{margin-top:12px;color:#a8a8b8;font-size:15px;line-height:1.4}
+  .linkTest{margin-top:10px;background:none;border:none;color:#666;font-size:12px;text-decoration:underline;cursor:pointer}
+  .panelTest{background:rgba(255,46,99,.15);border:1px solid #ff2e63;border-radius:16px;padding:12px;margin-top:10px;width:100%;max-width:360px}
+  .btnTest{width:100%;padding:12px;margin:5px 0;background:#ff2e63;color:#fff;border:none;border-radius:14px;font-weight:800}
+  #panelGrabar{display:none;width:100%;max-width:360px;text-align:left}
+  .cardDia{background:#fff;color:#111;border-radius:20px;padding:14px;margin:10px 0}
+  .cardDia.hoy{border:3px solid #ff2d55}
+  .cardDia.grabado{border:2px solid #059669}
+  .cardDia h3{margin:0 0 4px;font-size:16px}
+  .pillHoy{display:inline-block;background:#ff2d55;color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;margin-left:6px}
+  .pillOk{display:inline-block;background:#059669;color:#fff;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;margin-left:6px}
+  .pillFalta{display:inline-block;background:#eee;color:#666;font-size:11px;font-weight:900;padding:3px 8px;border-radius:999px;margin-left:6px}
+  .fraseDia{font-size:14.5px;line-height:1.5;font-style:italic;color:#333;background:#fff8ec;border-left:4px solid #ff9d2e;border-radius:10px;padding:10px 12px;margin:8px 0}
+  .btnDia{width:100%;padding:12px;margin:4px 0;border:none;border-radius:12px;font-weight:900;font-size:13px;cursor:pointer}
+  .btnDiaGrabar{background:#ff2d55;color:#fff}
+  .btnDiaEscuchar{background:#000;color:#fff}
+  .btnDiaSubir{background:#059669;color:#fff}
+  #modalFrase{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.85);display:none;align-items:center;justify-content:center;padding:20px}
+  .boxFrase{background:#fff;color:#111;border-radius:24px;padding:22px;width:100%;max-width:360px;text-align:center}
+  .boxFrase h3{margin:0 0 6px;font-size:16px}
+  .fraseGrande{font-size:24px;line-height:1.45;font-weight:800;color:#000;background:#fff8ec;border:2px solid #ff9d2e;border-radius:16px;padding:16px;margin:14px 0}
+  .btnModal{width:100%;padding:14px;margin:6px 0;border:none;border-radius:14px;font-weight:900;font-size:15px;cursor:pointer}
+  .btnModalGrabar{background:#ff2d55;color:#fff}
+  .btnModalCopiar{background:#000;color:#fff}
+  .btnModalCerrar{background:#eee;color:#333}
+  #panelInfo{padding-bottom:110px;display:none;width:100%;max-width:380px;text-align:left;padding-bottom:120px}
+  .cardInfo{background:#fff;color:#111;border-radius:20px;padding:16px;margin:10px 0;overflow:hidden}
+  .cardInfo h3{margin:0 0 8px;font-size:18px}
+  .cardInfo p{margin:6px 0;font-size:14.5px;line-height:1.55;color:#333}
+  .cardInfo b{color:#000}
+  .mini{font-size:12.5px;color:#666;line-height:1.5}
+  .filaColor{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid #eee}
+  .filaColor:last-child{border-bottom:none}
+  .dot{width:36px;height:36px;border-radius:50%;flex-shrink:0;border:1px solid #ddd}
+  .filaColor b{font-size:15px}
+  .filaColor span{font-size:13px;color:#555;line-height:1.4;display:block}
+  .paso{background:#f2f2f7;border-radius:14px;padding:12px;margin:8px 0}
+  .paso b{font-size:15px}
+  .paso p{font-size:13.5px;color:#444}
+  .aviso{background:#fff3cd;border:1px solid #ffcc00;border-radius:14px;padding:12px;font-size:13px;line-height:1.5;color:#333}
+  .barraFija{position:fixed;left:0;right:0;bottom:0;z-index:50;background:linear-gradient(to top,#050510 70%,transparent);padding:12px 20px calc(18px + env(safe-area-inset-bottom));display:none;justify-content:center}
+  .ctaInfo{width:100%;max-width:360px;padding:16px;background:#000;color:#fff;border:2px solid #fff;border-radius:16px;font-size:16px;font-weight:900}
+  .textoPieInfo{text-align:center;font-size:12.5px;color:#888;margin:10px 0 0}
+  .testi{background:#f8f8ff;border-left:4px solid #ff9d2e;border-radius:14px;padding:12px;margin:10px 0}
+  .testi p{font-size:14px;line-height:1.55;color:#333;font-style:italic;margin:0 0 8px}
+  .testi b{font-size:13.5px;color:#000}
+  .testi span{font-size:12.5px;color:#777;display:block}
+  .estrellas{color:#ff9d2e;font-size:14px;letter-spacing:2px;margin-bottom:6px}
+  #sesion{display:none;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;padding:20px;text-align:center;position:relative;z-index:1}
+  #fase{font-size:16px;letter-spacing:4px;opacity:.9}
+  #tiempo{font-size:88px;font-weight:900;line-height:1;margin:10px 0 4px}
+  #onda{font-size:18px;opacity:.9}
+  #detalle{font-size:12px;opacity:.6;margin-top:6px}
+  #colorLabel{font-size:13px;opacity:.8;margin-top:10px}
+  #fraseSesion{font-size:15px;font-style:italic;opacity:.9;margin-top:14px;max-width:320px;line-height:1.5}
+  #modoVozSesion{font-size:12px;font-weight:900;letter-spacing:1px;margin-top:8px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.2)}
+  #estadoPausa{font-size:14px;font-weight:800;letter-spacing:2px;margin-top:8px;display:none}
+  .filaBotones{display:flex;gap:10px;justify-content:center;margin-top:28px;flex-wrap:wrap;width:100%;max-width:360px}
+  .btnControl{flex:1;min-width:100px;padding:14px 10px;border-radius:999px;font-size:15px;font-weight:800;border:1px solid rgba(255,255,255,.35);cursor:pointer}
+  .btnPausar{background:#fff;color:#000;border:none}
+  .btnContinuar{background:#ff9d2e;color:#000;border:none;display:none}
+  /* V48 FIX - CONTINUAR de portada: clase propia, nunca se oculta */
+  .btnContinuarPortada{position:relative;bottom:12px;z-index:20;width:100%;max-width:360px;padding:17px;margin:14px 0 4px;background:#F5C86B;color:#0D1233;border:3px solid #FFF7DE;border-radius:999px;font-size:18px;font-weight:900;letter-spacing:1px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.55);display:block}
+  .btnSalir{background:rgba(255,255,255,.15);color:#fff}
+  #lunaSesion{font-size:52px;margin-bottom:8px}
+
+  /* V50 - POR QUE FUNCIONA grande y llamativo + CHAKANAS + REGRESAR */
+  .btnPorQue{width:100%;max-width:360px;padding:16px 14px;margin:12px 0 4px;background:linear-gradient(135deg,#FFE9A8 0%,#F5C86B 45%,#E8A83A 100%);color:#0D1233;border:2px solid #FFF7DE;border-radius:18px;font-size:17px;font-weight:900;letter-spacing:.3px;cursor:pointer;box-shadow:0 8px 24px rgba(245,200,107,.45),inset 0 1px 0 rgba(255,255,255,.7);display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:5}
+  .btnPorQue small{display:block;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.75}
+  .chakana{position:absolute;z-index:0;pointer-events:none;color:#F5C86B;opacity:.38;line-height:1;text-align:center}
+  .chakana small{display:block;font-size:9px;letter-spacing:3px;margin-top:2px;color:#F5C86B}
+  .chakanaTop{top:6px;right:10px;font-size:64px}
+  .chakanaLeft{top:38%;left:2px;font-size:88px;opacity:.28}
+  .chakanaRight{bottom:118px;right:4px;font-size:72px;opacity:.32}
+  .btnRegresarPrincipal{width:100%;padding:16px 12px;margin:0 0 14px;background:#F5C86B;color:#0D1233;border:3px solid #FFF7DE;border-radius:16px;font-size:16px;font-weight:900;letter-spacing:.3px;cursor:pointer;box-shadow:0 8px 22px rgba(0,0,0,.35);display:block}
+  .btnRegresarPrincipal span{display:block;font-size:11px;font-weight:800;letter-spacing:1px;opacity:.75;margin-top:2px}
+
+  /* V51 - Barra superior SIEMPRE VISIBLE, no se pierde con scroll */
+  .barraSticky{position:relative;top:auto;z-index:1;width:100%;max-width:360px;display:flex;gap:8px;padding:8px 0 8px;background:#050510}
+  .btnSticky{flex:1;padding:12px 6px;border-radius:999px;font-size:13px;font-weight:900;cursor:pointer;border:none}
+  .btnStickyPortada{background:#F5C86B;color:#0D1233;border:2px solid #FFF7DE}
+  .btnStickyGrabar{background:#ff2d55;color:#fff}
+  .btnStickyInfo{background:linear-gradient(135deg,#FFE9A8,#F5C86B);color:#0D1233;border:2px solid #FFF7DE}
+  .barraStickyInfo{position:relative;top:auto;z-index:1;width:100%;max-width:380px;padding:8px 0;background:#050510}
+
+  /* V52 - Botones finos y elegantes, nada grotesco */
+  .barraSticky{position:relative;top:auto;z-index:1;width:100%;max-width:360px;display:flex;gap:6px;padding:6px 0 6px;background:#050510}
+  .btnSticky{flex:1;padding:8px 4px;border-radius:999px;font-size:12px;font-weight:800;cursor:pointer;border:1px solid rgba(255,255,255,.18);line-height:1}
+  .btnStickyPortada{background:rgba(245,200,107,.14);color:#F5C86B;border:1px solid rgba(245,200,107,.45)}
+  .btnStickyGrabar{background:rgba(255,45,85,.14);color:#FF8AA0;border:1px solid rgba(255,45,85,.4)}
+  .btnRegresarPrincipal{width:100%;padding:10px 12px;margin:0 0 10px;background:transparent;color:#F5C86B;border:1px solid rgba(245,200,107,.55);border-radius:999px;font-size:13px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:none;display:block;line-height:1.3}
+  .btnRegresarPrincipal span{display:block;font-size:10px;font-weight:700;letter-spacing:.5px;opacity:.65;margin-top:2px}
+  .btnContinuarPortada{position:relative;z-index:20;width:100%;max-width:360px;padding:13px;margin:12px 0 4px;background:#F5C86B;color:#0D1233;border:none;border-radius:999px;font-size:15px;font-weight:900;letter-spacing:.3px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.35);display:block;line-height:1.3}
+  .btnContinuarPortada small{font-size:10px;font-weight:800;letter-spacing:1px}
+  .btnPorQue{width:100%;max-width:360px;padding:12px 12px;margin:10px 0 2px;background:rgba(245,200,107,.12);color:#FFF7DE;border:1px solid rgba(245,200,107,.55);border-radius:14px;font-size:14px;font-weight:800;letter-spacing:.2px;cursor:pointer;box-shadow:none;display:flex;align-items:center;justify-content:center;gap:8px;position:relative;z-index:5;line-height:1.3}
+  .btnPorQue small{display:block;font-size:10px;font-weight:700;letter-spacing:.5px;opacity:.7}
+  .ctaInfo{width:100%;max-width:360px;padding:11px;background:transparent;color:#F5C86B;border:1px solid rgba(245,200,107,.55);border-radius:999px;font-size:13px;font-weight:800}
+  .barraStickyInfo{position:relative;top:auto;z-index:1;width:100%;max-width:380px;padding:6px 0;background:#050510}
+  .btnVolverPortada{display:none}
+
+  /* V53 - Sin sticky: las pestañas suben y bajan con la pagina, nunca tapan un cuadro */
+  .barraSticky{position:relative;top:auto;z-index:1;width:100%;max-width:360px;display:flex;gap:6px;padding:0 0 8px;background:transparent}
+  .barraStickyInfo{position:relative;top:auto;z-index:1;width:100%;max-width:380px;padding:0 0 8px;background:transparent}
+  .btnRegresarPrincipal{position:relative;z-index:1}
+  #todo{overflow:visible}
+  #inicio{overflow:visible}
+  #panelInicio,#panelGrabar,#panelInfo{padding-bottom:110px;overflow:visible}
+
+  /* V54 - Scroll libre hasta el final, nada recortado */
+  #todo{height:auto;min-height:100dvh;overflow:visible}
+  #inicio{height:auto;overflow:visible;padding-bottom:20px}
+  #panelInicio,#panelGrabar,#panelInfo{padding-bottom:110px;height:auto;overflow:visible;padding-bottom:30px}
+  
+
+  /* V58 - Grabadora DENTRO de la app, sin salir al grabador del telefono */
+  .panelGrabadora{background:#0D1233;color:#fff;border:2px solid #F5C86B;border-radius:14px;padding:10px;margin:8px 0;text-align:center}
+  .panelGrabadora h3{margin:0 0 4px;font-size:16px}
+  .panelGrabadora p{margin:4px 0;font-size:13px;color:#D8DCEF;line-height:1.5}
+  .fraseGrabar{background:#FFF8EC;color:#111;border-radius:10px;padding:8px;margin:6px 0;font-size:14px;font-weight:800;line-height:1.4;font-style:italic}
+  .btnRec{width:100%;padding:15px;margin:6px 0;border:none;border-radius:14px;font-size:16px;font-weight:900;cursor:pointer}
+  .btnRecStart{background:#ff2d55;color:#fff}
+  .btnRecStop{background:#fff;color:#000}
+  .btnRecGuardar{background:#059669;color:#fff}
+  .btnRecEscuchar{background:#000;color:#fff;border:1px solid #555}
+  .tiempoRec{font-size:22px;font-weight:900;margin:4px 0;letter-spacing:2px}
+  .estadoRec{font-size:13px;font-weight:800;margin:4px 0}
+  .audioRec{width:100%;margin:8px 0}
+
+  /* V61 - Grabadora trasplantada de grabadora.html que SI funciona */
+  .badgeGrab{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;font-size:12px;font-weight:700;background:rgba(255,255,255,.08);color:#B9BEE0;border:1px solid #334155}
+  .badgeGrab .dotGrab{width:9px;height:9px;border-radius:50%;background:#94a3b8}
+  .badgeGrab.recording{color:#fecaca;border-color:rgba(239,68,68,.45);background:rgba(239,68,68,.14)}
+  .badgeGrab.recording .dotGrab{background:#ef4444;animation:pulseGrab 1.1s infinite}
+  .badgeGrab.paused{color:#fde68a;border-color:rgba(245,158,11,.45);background:rgba(245,158,11,.14)}
+  .badgeGrab.paused .dotGrab{background:#f59e0b}
+  @keyframes pulseGrab{0%,100%{opacity:1}50%{opacity:.4}}
+  #btnToggleGrab.active{background:#334155}
+  #btnPauseGrab.resume{background:#22c55e;color:#052e16}
+  #btnPauseGrab:disabled{opacity:.4}
+  .panelGrabadora .btnRec{padding:0 6px;margin:0;font-size:12px;border-radius:10px;white-space:nowrap;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:0;flex:1}
+  .panelGrabadora h3{font-size:14px}
+  .panelGrabadora p{font-size:12px}
+  .btnIcono{height:38px;padding:0 12px;border-radius:10px;border:none;font-size:13px;font-weight:800;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btnIconoGrabar{background:#ff2d55;color:#fff}
+  .btnIconoBorrar{background:#fff;color:#b91c1c;border:1px solid #fca5a5}
+  .btnIconoEscuchar{background:#0D1233;color:#fff}
+  .filaIconos{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  .wbar{width:3px;height:12px;background:#ff2d55;border-radius:99px;animation:waveGrab .7s ease-in-out infinite alternate;animation-delay:var(--d)}
+  @keyframes waveGrab{from{height:6px;opacity:.5}to{height:26px;opacity:1}}
+
+    
+
+    </style>
+<style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Segoe UI', sans-serif;
+      background-color: #1A1F3A;
+      color: #F2EBD8;
+      padding: 0;
+    }
+
+    .app-screen {
+      width: 100%;
+      min-height: 100vh;
+      background-color: #1A1F3A;
+      padding: 20px 20px 8px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bg-pattern {
+      position: absolute;
+      inset: 0;
+      background-image:
+        radial-gradient(circle at 12% 18%, rgba(245, 211, 111, 0.08) 0 4px, transparent 5px),
+        radial-gradient(circle at 85% 22%, rgba(245, 211, 111, 0.08) 0 3px, transparent 4px),
+        radial-gradient(circle at 50% 8%, rgba(245, 211, 111, 0.06) 0 2px, transparent 3px);
+      background-size: 100% 100%;
+      opacity: 0.35;
+      pointer-events: none;
+    }
+
+    .moon-icon {
+      text-align: center;
+      font-size: 44px;
+      margin-top: 10px;
+      margin-bottom: 4px;
+      filter:
+        drop-shadow(0 0 12px rgba(245, 211, 111, 0.8))
+        drop-shadow(0 0 24px rgba(245, 211, 111, 0.5))
+        drop-shadow(0 0 40px rgba(245, 211, 111, 0.25));
+    }
+
+    .top-tag {
+      text-align: center;
+      font-size: 11px;
+      letter-spacing: 1px;
+      color: #D4B56A;
+      margin-bottom: 12px;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 3px;
+      color: #F5D36F;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+    }
+
+    .subtitle {
+      text-align: center;
+      font-size: 16px;
+      color: #D4B56A;
+      margin-bottom: 16px;
+    }
+
+    .slogan {
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: #F5D36F;
+      margin-bottom: 12px;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+    }
+
+    .description {
+      text-align: center;
+      font-size: 13px;
+      line-height: 1.5;
+      color: #F2EBD8;
+      margin-bottom: 16px;
+      max-width: 400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .buttons-container {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 10px;
+      max-width: 400px;
+      margin-left: auto;
+      margin-right: auto;
+      width: 100%;
+    }
+
+    .category-btn, .info-card {
+      background-color: #3D4575;
+      border: none;
+      border-radius: 14px;
+      padding: 12px 16px;
+      color: #FFFFFF;
+      cursor: pointer;
+      transition: 0.3s ease;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      box-shadow:
+        0 6px 16px rgba(0, 0, 0, 0.2),
+        inset 0 1px 0 rgba(255, 255, 255, 0.1);
+      border-left: 4px solid transparent;
+      width: 100%;
+    }
+
+    .category-btn:nth-child(1) {
+      border-left-color: #7FA8C2;
+    }
+
+    .category-btn:nth-child(2) {
+      border-left-color: #6FB4B8;
+    }
+
+    .category-btn:nth-child(3) {
+      border-left-color: #7BA886;
+    }
+
+    .info-card {
+      border-left-color: #F5D36F;
+      justify-content: flex-start;
+      max-width: 400px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .category-btn:hover, .info-card:hover {
+      transform: translateX(4px);
+      background-color: #4A528C;
+      box-shadow:
+        0 10px 24px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+
+    .icon {
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+
+    .btn-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      text-align: left;
+    }
+
+    .btn-main {
+      font-size: 16px;
+      font-weight: 600;
+      color: #FFFFFF;
+    }
+
+    .btn-secondary {
+      font-size: 12px;
+      color: #E0D8C8;
+      margin-top: 2px;
+    }
+
+    .info-content {
+      text-align: left;
+    }
+
+    .info-content h3 {
+      font-size: 15px;
+      color: #F5D36F;
+      margin-bottom: 2px;
+    }
+
+    .info-content p {
+      font-size: 12px;
+      color: #F2EBD8;
+    }
+
+    .footer-note {
+      margin-top: 0;
+      font-size: 11px;
+      text-align: center;
+      color: #F2EBD8;
+      opacity: 0.85;
+      line-height: 1.5;
+      padding-bottom: 4px;
+    }
+  
+  /* V91 - 3 pestanas debajo del cuadro, una bajo la otra */
+  #panelInicio .sesionWrap{width:100%;max-width:360px;margin:0 auto 16px}
+  #panelInicio .sesionWrap .btnPrincipal{width:100%;max-width:100%;margin:0}
+  #panelInicio .sesionWrap .filaVoz{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+  #panelInicio .sesionWrap .filaVoz button{width:100%;flex:none;padding:15px 14px;border-radius:14px;font-size:15px;font-weight:900;letter-spacing:.3px;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+
+
+  /* V92 - Colores sanacion, verdes elegantes (sin blanco ni negro) */
+  #panelInicio .sesionWrap .filaVoz button{color:#fff;border:none}
+  #panelInicio .sesionWrap .btnConVoz{background:linear-gradient(135deg,#1F6B4F,#2E8B62);color:#FDFDF6}
+  #panelInicio .sesionWrap .btnConMusica{background:linear-gradient(135deg,#6BAE7A,#9CCB9E);color:#143D26}
+  #panelInicio .sesionWrap .btnSinVoz{background:linear-gradient(135deg,#DCEEDF,#BFDDBF);color:#1F4D33;border:1px solid #9CCB9E}
+
+
+  /* V97 - Musica con 3 pulsadores por dia, igual que voz */
+  .etiquetaFila{font-size:10px;font-weight:900;letter-spacing:2px;color:#1F6B4F;margin:10px 0 6px;text-transform:uppercase}
+  .etiquetaFila.musica{color:#2E8B62}
+  .filaMusica{display:flex;gap:8px}
+  .btnMusica{flex:1;padding:11px 6px;border:none;border-radius:10px;font-size:13px;font-weight:900;cursor:pointer}
+  .btnMusicaSubir{background:linear-gradient(135deg,#1F6B4F,#2E8B62);color:#FDFDF6}
+  .btnMusicaEscuchar{background:linear-gradient(135deg,#6BAE7A,#9CCB9E);color:#143D26}
+  .btnMusicaBorrar{background:linear-gradient(135deg,#DCEEDF,#BFDDBF);color:#1F4D33;border:1px solid #9CCB9E}
+
+
+  /* V102 - Boton apagado cuando no hay grabacion */
+  #panelInicio .sesionWrap .filaVoz button.btnApagado{opacity:.38;filter:grayscale(1);box-shadow:none;cursor:not-allowed}
+  #panelInicio .sesionWrap .filaVoz button:disabled{opacity:.38;filter:grayscale(1);box-shadow:none;cursor:not-allowed}
+
+</style>
+</head>
+<body>
+<div id="fondo"></div>
+<div id="modalFrase">
+  <div class="boxFrase">
+    <div style="font-size:40px">🎙️</div>
+    <h3 id="modalDia">Hoy es Domingo - Día 7 de 7</h3>
+    <p style="font-size:13px;color:#666;margin:4px 0">Léela 2 veces en voz baja, luego graba:</p>
+    <div id="modalFraseTexto" class="fraseGrande">"Mañana despierto con energía y en paz, ahora duermo tranquilo"</div>
+    <p style="font-size:12px;color:#888;line-height:1.5;margin:0">Cuando le des a GRABAR AHORA se abrirá tu grabadora. Di la frase lento y suave, luego Guardar.</p>
+    <button class="btnModal btnModalGrabar" onclick="irAGrabar()">🔴 ENTENDIDO, GRABAR AQUÍ</button>
+    <button class="btnModal btnModalCopiar" onclick="copiarFrase()">📋 COPIAR FRASE</button>
+    <button class="btnModal btnModalCerrar" onclick="cerrarModalFrase()">✕ Cerrar, todavía no</button>
+  </div>
+</div>
+<div class="app-screen">
+    <div class="bg-pattern"></div>
+
+    <div class="moon-icon">🌙</div>
+
+    <div class="top-tag">Kichwa • Noche de Luna</div>
+
+    <h1>TUTA KILLA</h1>
+
+    <div class="subtitle">Noche de Luna</div>
+
+    <p class="slogan">
+      ✨ Duerme con la luna, despierta con el sol ✨
+    </p>
+
+    <p class="description">
+      Luz + sonido + tu voz, en sincronía para calmar tu mente y llevarte al sueño profundo.
+    </p>
+
+    <div class="buttons-container">
+      <button class="category-btn">
+        <span class="icon">🌙</span>
+        <div class="btn-text">
+          <span class="btn-main">TUTA KILLA</span>
+          <span class="btn-secondary">Sueño Profundo — 30 min</span>
+        </div>
+      </button>
+
+      <button class="category-btn">
+        <span class="icon">💙</span>
+        <div class="btn-text">
+          <span class="btn-main">SAMAY</span>
+          <span class="btn-secondary">Antiestrés — 15 min</span>
+        </div>
+      </button>
+
+      <button class="category-btn">
+        <span class="icon">🌿</span>
+        <div class="btn-text">
+          <span class="btn-main">ALLI KAWSAY</span>
+          <span class="btn-secondary">Bienestar — 10 min</span>
+        </div>
+      </button>
+
+      <button class="info-card">
+        <span class="icon">💡</span>
+        <div class="btn-text">
+          <span class="btn-main">¿POR QUÉ FUNCIONA?</span>
+          <span class="btn-secondary">Toca aquí para entenderlo</span>
+        </div>
+      </button>
+    </div>
+
+    <p class="footer-note">
+      🎧 Ponte audífonos · 🌑 Apaga la luz · 🌬️ Respira lento
+    </p>
+  </div>
+<div id="todo">
+  <div id="inicio">
+    <div class="barraSticky" id="barraPrincipal"><button class="btnSticky btnStickyPortada" onclick="volverAPortada()">← retorno pantalla principal</button><button class="btnSticky btnStickyGrabar" onclick="irAGrabarMensajes()">🎙️ Grabar</button></div>
+    <div id="panelInicio">
+      <div class="sesionWrap sesionSueno"><div class="btnPrincipal btnSueno">
+        <div class="filaTitulo">🌙 TUTA KILLA <small>• Sueño Profundo</small> <span class="tiempoBtn">30 MIN</span></div>
+        <div class="fraseIcono" id="fraseIconoSuenio"><b>HOY DOMINGO • SUEÑO</b>"Mañana despierto con energía y en paz, ahora duermo tranquilo"</div>
+        </div>
+        <div class="filaVoz"><button class="btnConVoz" onclick="event.stopPropagation(); iniciarConVoz(30,'suenio',false)">🔊 con voz</button>
+          <button class="btnConMusica" onclick="event.stopPropagation(); iniciarConMusica(30,'suenio')">🎵 con musica <span style='display:block;font-size:11px;font-weight:700;opacity:.85'>con tu musica subida</span></button>
+          <button class="btnSinVoz" onclick="event.stopPropagation(); iniciar(30,'suenio',false,false)">✨ solo pantalla</button></div></div>
+      <div class="sesionWrap sesionEstres"><div class="btnPrincipal btnSamay">
+        <div class="filaTitulo">💙 SAMAY <small>• Antiestrés</small> <span class="tiempoBtn">15 MIN</span></div>
+        <div class="fraseIcono" id="fraseIconoEstres"><b>HOY DOMINGO • ANTIESTRÉS</b>"Hoy suelto lo que me pesa, me quedo solo con la calma"</div>
+        </div>
+        <div class="filaVoz"><button class="btnConVoz" onclick="event.stopPropagation(); iniciarConVoz(15,'estres',false)">🔊 con voz</button>
+          <button class="btnConMusica" onclick="event.stopPropagation(); iniciarConMusica(15,'estres')">🎵 con musica <span style='display:block;font-size:11px;font-weight:700;opacity:.85'>con tu musica subida</span></button>
+          <button class="btnSinVoz" onclick="event.stopPropagation(); iniciar(15,'estres',false,false)">✨ solo pantalla</button></div></div>
+      <div class="sesionWrap sesionBienestar"><div class="btnPrincipal btnAlli">
+        <div class="filaTitulo">🌿 ALLI KAWSAY <small>• Bienestar</small> <span class="tiempoBtn">10 MIN</span></div>
+        <div class="fraseIcono" id="fraseIconoBien"><b>HOY DOMINGO • BIENESTAR</b>"Hoy me siento en paz, mi cuerpo y mi mente están en equilibrio"</div>
+        </div>
+        <div class="filaVoz"><button class="btnConVoz" onclick="event.stopPropagation(); iniciarConVoz(10,'bien',false)">🔊 con voz</button>
+          <button class="btnConMusica" onclick="event.stopPropagation(); iniciarConMusica(10,'bien')">🎵 con musica <span style='display:block;font-size:11px;font-weight:700;opacity:.85'>con tu musica subida</span></button>
+          <button class="btnSinVoz" onclick="event.stopPropagation(); iniciar(10,'bien',false,false)">✨ solo pantalla</button></div></div>
+      <input type="file" id="grabarAqui" accept="audio/*" capture style="display:none">
+      <input type="file" id="subirVozHoy" accept="audio/*" style="display:none">
+      <input type="file" id="subirMusica" accept="audio/*" style="display:none">
+      <div id="estadoSubirVoz" style="font-size:12px;color:#059669;font-weight:700;margin-top:8px;text-align:center"></div>
+      <p class="pie">Todo funciona solo con el teléfono.<br>Luz + Audio + Vibración sincronizados.<br>Sueño 30 min • Antiestrés 15 min • Bienestar 10 min</p>
+      <button class="linkTest" onclick="document.getElementById('panelTest').style.display=document.getElementById('panelTest').style.display==='none'?'block':'none'">🧪 TEST</button>
+      <div id="panelTest" class="panelTest" style="display:none">
+        <div style="font-size:13px;margin-bottom:8px">TEST - Todo en 60 seg, sin voz</div>
+        <button class="btnTest" onclick="iniciar(1,'suenio',true,false)">🧪 TEST Sueño 60 seg</button>
+        <button class="btnTest" onclick="iniciar(1,'estres',true,false)">🧪 TEST Antiestrés 60 seg</button>
+        <button class="btnTest" onclick="iniciar(1,'bien',true,false)">🧪 TEST Bienestar 60 seg</button>
+        <button class="btnTest" style="background:#fff;color:#000" onclick="probar67()">👁️ Probar 6.7 Hz</button>
+        <button class="btnTest" style="background:#fff;color:#000" onclick="probarColores()">🎨 Probar colores</button>
+      </div>
+      <div id="debugColor" style="font-size:12px;color:#888;margin-top:10px"></div>
+    </div>
+    <div id="panelGrabar">
+      <div id="barraRegresarGrabar" class="barraStickyInfo"><button class="btnRegresarPrincipal" style="margin:0" onclick="retornarAPantallaAnterior()">← RETORNAR</button></div>
+      <div id="cabeceraGrabar" style="background:#fff;color:#111;border-radius:20px;padding:16px;text-align:center">
+        <h3 style="margin:0">🎙️ GRABAR MENSAJES</h3>
+        <p style="font-size:13px;color:#555;line-height:1.5;margin:8px 0 0">Estos mensajes son para <b id="sesionGrabarNombre">SUEÑO</b>. Elige un día, graba su frase, y queda guardada en ese día.<br>Hoy es <b id="hoyTexto">Domingo</b>. En la sesión con voz sonará el mensaje del día que marque tu teléfono.</p>
+        <p id="resumenGrabados" style="font-size:12px;font-weight:800;color:#059669;margin:8px 0 0"></p>
+      </div>
+      <div id="panelGrabadora" class="panelGrabadora" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span id="grabadoraPillEstado" class="pillFalta">⚠️ FALTA</span>
+          <span id="statusBadgeGrab" class="badgeGrab"><span class="dotGrab"></span><span id="statusTextGrab">Listo</span></span>
+          <button onclick="cerrarGrabadora()" class="pillOk" style="border:none;cursor:pointer;font-size:11px;padding:5px 10px;margin-left:0">🌙↩️ Retornar</button>
+        </div>
+        <div style="text-align:left;margin:10px 0 2px">
+          <div style="font-size:11px;font-weight:800;color:#B9BEE0;letter-spacing:.5px">NOMBRE CON EL QUE SE GUARDA</div>
+          <div id="grabadoraDia" style="font-size:15px;font-weight:600;color:#fff">Elige un día abajo</div>
+        </div>
+        <div id="grabadoraFrase" style="color:#fff;font-size:15px;font-weight:700;line-height:1.45;font-style:italic;margin:4px 0">“Tu frase aparecerá aquí”</div>
+        <div id="grabadoraTiempo" style="display:none">00:00</div>
+        <div style="width:100%;height:6px;background:#070A22;border-radius:999px;overflow:hidden;border:1px solid #334155"><div id="meterBarGrab" style="height:100%;width:0%;background:linear-gradient(90deg,#22c55e,#f59e0b,#ef4444)"></div></div>
+        <div style="text-align:center;color:#fff;font-size:13px;margin-top:10px">Pulsa 🎙️ <b>Grabar</b> en el día para abrir la grabadora de tu teléfono.</div><div id="barraAudioGrab" style="margin-top:8px;background:#fff;border-radius:10px;padding:0 8px;height:38px;display:flex;flex-direction:column;justify-content:center;overflow:hidden;position:relative">
+          <audio id="audioPreviewGrab" controls style="width:100%;height:30px;display:block"></audio>
+          <div style="width:100%;height:4px;background:#eee;border-radius:999px;overflow:hidden"><div id="barraPlayGrab" style="height:100%;width:0%;background:#F5C86B"></div></div>
+          <div id="waveGrab" style="display:none;position:absolute;inset:0;background:#fff;border-radius:10px;align-items:center;justify-content:center;gap:3px">
+            <span class="wbar" style="--d:0s"></span><span class="wbar" style="--d:.1s"></span><span class="wbar" style="--d:.2s"></span><span class="wbar" style="--d:.05s"></span><span class="wbar" style="--d:.15s"></span><span class="wbar" style="--d:.25s"></span><span class="wbar" style="--d:.08s"></span><span class="wbar" style="--d:.18s"></span><span class="wbar" style="--d:.02s"></span><span class="wbar" style="--d:.12s"></span><span class="wbar" style="--d:.22s"></span><span class="wbar" style="--d:.06s"></span><span class="wbar" style="--d:.16s"></span><span class="wbar" style="--d:.28s"></span><span class="wbar" style="--d:.04s"></span><span class="wbar" style="--d:.14s"></span><span class="wbar" style="--d:.24s"></span><span class="wbar" style="--d:.09s"></span><span class="wbar" style="--d:.19s"></span><span class="wbar" style="--d:.01s"></span>
+            <span style="font-size:11px;font-weight:800;color:#b91c1c;margin-left:6px">● GRABANDO</span>
+          </div>
+        </div>
+        <div id="diagMicGrab" style="display:none;background:#070A22;color:#fff;border-radius:10px;padding:8px;font-size:12px;line-height:1.5;margin-top:6px;text-align:left"></div>
+        <div id="messageBoxGrab"" style="margin-top:6px;padding:7px;border-radius:8px;font-size:12px;line-height:1.4;display:none"></div>
+      </div>
+      <div style="text-align:center;color:#B9BEE0;font-size:12px;margin:6px 0">Al dar a 🎙️ Grabar, elige <b style="color:#fff">Grabadora / Grabar audio</b> en la lista que te muestra el teléfono.</div><div id="listaDias"></div>
+      
+    </div>
+    <div id="panelInfo">
+      <div class="barraStickyInfo"><button class="btnRegresarPrincipal" style="margin:0" onclick="volverAPortada()">← REGRESAR A LA PANTALLA PRINCIPAL<span>VOLVER A LA PORTADA • LUNA + TÍTULO</span></button></div>
+      <div class="cardInfo"><h3>🧠 Tu cerebro funciona por ondas</h3><p>Tu cerebro no está siempre igual. Cambia de ritmo según lo que haces: cuando estás alerta, cuando te relajas, cuando meditas y cuando duermes profundo.</p><p>Esos ritmos se miden en <b>Hz (veces por segundo)</b>. TUTA KILLA te guía suavemente de un ritmo a otro, como bajar las escaleras del día hacia el sueño.</p><p class="mini">Esto se llama <b>arrastre cerebral o entrainment</b>: si le das al cerebro un ritmo constante y suave, tiende a seguirlo. Es el mismo principio por el que te da sueño con el sonido de la lluvia.</p></div>
+      <div class="cardInfo"><h3>🌊 Los 4 estados de tu cerebro</h3><div class="filaColor"><div class="dot" style="background:#FFF8D6"></div><div><b>⚡ BETA 12 - 14 Hz - Alerta</b><span>Atención, concentración, pensamiento. Es el estado en el que empiezas la sesión.</span></div></div><div class="filaColor"><div class="dot" style="background:#40E0D0"></div><div><b>☁️ ALFA 8 - 12 Hz - Relajación despierta</b><span>Calma mental, sin tensión. El puente entre estar despierto y dormirse. Aquí baja el estrés.</span></div></div><div class="filaColor"><div class="dot" style="background:#3F51B5"></div><div><b>💜 THETA 4 - 8 Hz - Meditación profunda</b><span>Ensoñación, intuición, creatividad. El cerebro ya suelta el día.</span></div></div><div class="filaColor"><div class="dot" style="background:#050828"></div><div><b>🌙 DELTA 0.5 - 4 Hz - Sueño profundo</b><span>Recuperación, sanación, descanso real. Aquí el cuerpo se repara.</span></div></div><p class="mini">Regla fácil: <b>frecuencia alta = más alerta, frecuencia baja = más descanso.</b></p></div>
+      <div class="cardInfo"><h3>⏱️ ¿Por qué estos tiempos?</h3><p><b>🌙 Sueño 30 min:</b> Tu cerebro empieza a seguir el ritmo a los 6-10 min. Con 30 min tienes tiempo de bajar Beta → Alfa → Theta → Delta y quedarte en Delta. Con 20 min te corta justo cuando por fin entras en sueño profundo.</p><p><b>💙 Antiestrés 15 min:</b> 10 min apenas te calma, 15 min te deja en la meseta de Alfa/Theta donde baja la tensión, sin dejarte dormido.</p><p><b>🌿 Bienestar 10 min:</b> Calma sin somnolencia, para concentrarte. Más tiempo te daría sueño y ya no es bienestar.</p></div>
+      <div class="cardInfo"><h3>🎧 ¿Cómo lo hace el sonido?</h3><div class="paso"><b>1. Sonido binaural</b><p>Tu oído izquierdo escucha 200 Hz y el derecho 214 Hz. Tu cerebro escucha la diferencia: 14 Hz. Esa diferencia es la que te guía.</p></div><div class="paso"><b>2. La frecuencia baja poco a poco</b><p>No es un salto. En Sueño Profundo baja de 14 Hz a 2 Hz en 30 minutos, para que tu cerebro la siga sin darse cuenta.</p></div><div class="paso"><b>3. Necesitas audífonos</b><p>Sin audífonos no funciona el efecto binaural. Con audífonos, en 5 minutos ya se siente la calma.</p></div></div>
+      <div class="cardInfo"><h3>💡 ¿Por qué cambia el color y parpadea la luz?</h3><p>La luz no es decoración. Es la segunda señal para tu cerebro.</p><div class="filaColor"><div class="dot" style="background:#FFD164"></div><div><b>Colores cálidos = alerta</b><span>Amarillo / naranja en BETA te mantienen despierto al inicio.</span></div></div><div class="filaColor"><div class="dot" style="background:#40E0D0"></div><div><b>Colores fríos = calma</b><span>Turquesa / verde en ALFA equilibran el sistema nervioso.</span></div></div><div class="filaColor"><div class="dot" style="background:#1A237E"></div><div><b>Colores oscuros = sueño</b><span>Índigo / azul oscuro en THETA y DELTA bajan el ritmo cardíaco y favorecen la melatonina.</span></div></div><p><b>El parpadeo (flicker)</b> va a la <b>misma frecuencia</b> que el sonido. Si estás en 10 Hz, la luz parpadea 10 veces por segundo. Oído + vista reciben el mismo mensaje, por eso el efecto es más fuerte que solo escuchar.</p><p class="mini">Principio: <b>colores cálidos → mayor alerta. Colores fríos → mayor relajación.</b></p></div>
+      <div class="cardInfo"><h3>🎙️ ¿Por qué MI VOZ funciona más?</h3><p>Tu cerebro reconoce tu voz como tuya y confía más en ella. Por eso una frase dicha por ti te calma más que la misma frase dicha por otra persona.</p><p>Son <b>7 frases, una por día</b>. Cada día cambias de frase para que tu cerebro no se aburra y vuelva a escucharla. A los 7 días completas tu ritual.</p><p class="mini">Lunes Soltar • Martes Grabación • Miércoles Cuerpo • Jueves Mente • Viernes Gratitud • Sábado Profundo • Domingo Nuevo</p></div>
+      <div class="cardInfo"><h3>🌿 ¿Qué hace por tu bienestar?</h3><p><b>🌙 TUTA KILLA - Sueño Profundo 30 min:</b> Te baja de BETA a DELTA para que te duermas más rápido y descanses de verdad.</p><p><b>💙 SAMAY - Antiestrés 15 min:</b> Te baja de BETA a THETA y te sube a ALFA turquesa. Suelta la tensión y te deja tranquilo, sin dejarte dormido. Ideal después del trabajo.</p><p><b>🌿 ALLI KAWSAY - Bienestar 10 min:</b> Te mantiene en ALFA suave, calma sin somnolencia, para concentrarte tranquilo.</p><p><b>En resumen:</b> menos vueltas en la cama, menos mente acelerada, más calma, mejor sueño y mejor descanso.</p></div>
+      <div class="cardInfo"><h3>✅ Cómo usarlo para que funcione</h3><p>1. Ponte audífonos.<br>2. Apaga la luz del cuarto.<br>3. Pon el teléfono boca arriba cerca de ti, con la pantalla hacia ti.<br>4. Ojos cerrados o entreabiertos, respira lento.<br>5. No mires el celular, déjalo hacer su trabajo.</p><p class="mini">Úsalo 1 vez al día, de preferencia en la noche. Los primeros días ya se siente. Con 7 días seguidos se nota mucho más.</p></div>
+      <div class="cardInfo"><h3>💬 Lo que dicen quienes ya lo usan</h3><div class="testi"><div class="estrellas">★★★★★</div><p>"Antes me demoraba casi una hora en dormirme dando vueltas. Con TUTA KILLA me quedo dormida antes de que termine la sesión. Ahora es mi ritual de cada noche."</p><b>María C. - Quito</b><span>🌙 TUTA KILLA - Sueño Profundo</span></div><div class="testi"><div class="estrellas">★★★★★</div><p>"Llego del trabajo con la cabeza a mil. Pongo SAMAY 10 minutos con audífonos y siento como se me baja la tensión del cuello. Me deja tranquilo, sin darme sueño."</p><b>Carlos V. - Guayaquil</b><span>💙 SAMAY - Antiestrés</span></div><div class="testi"><div class="estrellas">★★★★★</div><p>"Yo no creía en estas cosas, pero ALLI KAWSAY me ayuda a concentrarme sin sentirme acelerada. Lo uso en la mañana antes de estudiar y me rinde mucho más."</p><b>Daniela P. - Cuenca</b><span>🌿 ALLI KAWSAY - Bienestar</span></div><p class="mini">⭐ 4.9 / 5 - Basado en las primeras personas que probaron TUTA KILLA.</p></div>
+      <div class="aviso">⚠️ <b>Importante:</b> Es una herramienta de bienestar y relajación, no es tratamiento médico. Si tienes epilepsia fotosensible, migraña con aura, o usas marcapasos, no uses la luz parpadeante. Si te marea, detén la sesión.</div>
+      <p class="textoPieInfo">TUTA KILLA • Noche de Luna • Luz + Audio sincronizados</p>
+    </div>
+  </div>
+</div>
+<div id="barraFija" class="barraFija"><button class="ctaInfo" onclick="volverAPortada()">← REGRESAR A LA PANTALLA PRINCIPAL</button></div>
+<div id="sesion"><div id="lunaSesion">🌙</div><div id="fase">BETA</div><div id="tiempo">30:00</div><div id="onda">14.0 Hz</div><div id="detalle">Izq: 200.0 Hz | Der: 214.0 Hz</div><div id="colorLabel"></div><div id="rgbLabel" style="font-size:12px;opacity:.6"></div><div id="fraseSesion"></div><div id="modoVozSesion"></div><div id="estadoPausa">⏸ PAUSADO</div><div class="filaBotones"><button id="btnPausar" class="btnControl btnPausar" onclick="pausar()">⏸ Pausar</button><button id="btnContinuar" class="btnControl btnContinuar" onclick="continuar()">▶ Continuar</button><button class="btnControl btnSalir" onclick="detener()">✕ Salir</button></div></div>
+<script>
+let ctx=null, oscIzq=null, oscDer=null, gain=null, timer=null, colorTimer=null;
+let segundos=0, total=0, tipo='suenio', hzActual=14, t0=0, esTest=false;
+let faseAcumulada=0, ultimoTiempo=0, pausado=false;
+let FRASES_SUENIO=[
+  {dia:'Lunes', tema:'Soltar', texto:'Suelto el día, suelto la tensión, mi cuerpo ya puede descansar'},
+  {dia:'Martes', tema:'Grabación', texto:'Me permito dormir, no tengo que resolver nada ahora'},
+  {dia:'Miércoles', tema:'Cuerpo', texto:'Mi cuerpo está cansado y merece descansar, respiro lento y me relajo'},
+  {dia:'Jueves', tema:'Mente', texto:'Mi mente se calma, mis pensamientos pasan como nubes'},
+  {dia:'Viernes', tema:'Gratitud', texto:'Hoy hice lo mejor que pude, ahora descanso en paz'},
+  {dia:'Sábado', tema:'Profundo', texto:'Me hundo suave en un sueño profundo y reparador'},
+  {dia:'Domingo', tema:'Nuevo', texto:'Mañana despierto con energía y en paz, ahora duermo tranquilo'}
+];
+let FRASES_ESTRES=[
+  {dia:'Lunes', tema:'Soltar', texto:'Hoy suelto la tensión de la semana, respiro y me calmo'},
+  {dia:'Martes', tema:'Pausa', texto:'Me doy grabación de parar un momento, no tengo que correr'},
+  {dia:'Miércoles', tema:'Cuerpo', texto:'Suelto los hombros, suelto la mandíbula, mi cuerpo se relaja'},
+  {dia:'Jueves', tema:'Mente', texto:'Mis pensamientos se calman, solo existe este momento'},
+  {dia:'Viernes', tema:'Alivio', texto:'Ya pasó lo difícil, ahora me siento ligero y en paz'},
+  {dia:'Sábado', tema:'Calma', texto:'Hoy no hay prisa, respiro lento y disfruto la calma'},
+  {dia:'Domingo', tema:'Nuevo', texto:'Hoy suelto lo que me pesa, me quedo solo con la calma'}
+];
+let FRASES_BIEN=[
+  {dia:'Lunes', tema:'Inicio', texto:'Hoy empiezo con calma y claridad, todo fluye bien'},
+  {dia:'Martes', tema:'Enfoque', texto:'Mi mente está clara, me concentro con tranquilidad'},
+  {dia:'Miércoles', tema:'Equilibrio', texto:'Hoy estoy en equilibrio, mi cuerpo y mi mente en paz'},
+  {dia:'Jueves', tema:'Luz', texto:'Hoy me siento ligero, con energía suave y buena'},
+  {dia:'Viernes', tema:'Gratitud', texto:'Agradezco este día, estoy bien y me siento en paz'},
+  {dia:'Sábado', tema:'Disfrute', texto:'Hoy disfruto sin prisa, me siento bien tal como soy'},
+  {dia:'Domingo', tema:'Paz', texto:'Hoy me siento en paz, mi cuerpo y mi mente están en equilibrio'}
+];
+let FRASES=FRASES_SUENIO;
+function frasesPorTipo(t){ if(t==='estres') return FRASES_ESTRES; if(t==='bien') return FRASES_BIEN; return FRASES_SUENIO; }
+function fraseHoyPorTipo(t){ return frasesPorTipo(t)[diaHoy]; }
+window.sesionActiva='sueno';
+function claveSesion(){ if(window.sesionActiva==='bien' || window.sesionActiva==='bienestar') return 'bien'; if(window.sesionActiva==='estres') return 'estres'; return 'sueno'; }
+function nombreSesionActiva(){ if(claveSesion()==='estres') return 'ANTIESTRÉS'; if(claveSesion()==='bien') return 'BIENESTAR'; return 'SUEÑO'; }
+function frasesActivas(){ if(claveSesion()==='estres') return FRASES_ESTRES; if(claveSesion()==='bien') return FRASES_BIEN; return FRASES_SUENIO; }
+
+function musicaDisponibleHoyOAlgunDia(){
+  var hoy=(new Date().getDay()+6)%7;
+  if(musicaPorDia[hoy]) return musicaPorDia[hoy];
+  for(var i=0;i<7;i++){ if(musicaPorDia[i]) return musicaPorDia[i]; }
+  return null;
+}
+function actualizarBotonesSesion(){
+  try{
+    var hoy=(new Date().getDay()+6)%7;
+    var tieneVoz=!!misVoces[hoy];
+    var tieneMusica=!!musicaDisponibleHoyOAlgunDia();
+    var btnsV=document.querySelectorAll('#panelInicio .btnConVoz');
+    for(var i=0;i<btnsV.length;i++){ btnsV[i].disabled=!tieneVoz; if(tieneVoz) btnsV[i].classList.remove('btnApagado'); else btnsV[i].classList.add('btnApagado'); }
+    var btnsM=document.querySelectorAll('#panelInicio .btnConMusica');
+    for(var j=0;j<btnsM.length;j++){ btnsM[j].disabled=!tieneMusica; if(tieneMusica) btnsM[j].classList.remove('btnApagado'); else btnsM[j].classList.add('btnApagado'); }
+  }catch(e){}
+}
+function actualizarCabeceraGrabar(){ var el=document.getElementById('sesionGrabarNombre'); if(el) el.innerText=nombreSesionActiva(); }
+let misVoces={}, vozEncendida=false, vozTimer=null, audioVozActual=null;
+let musicaPorDia={}, musicaEncendida=false, audioMusicaActual=null; let musicaUrl=null, musicaNombre='';
+let diaHoy = (new Date().getDay()+6)%7;
+let diaSeleccionado = diaHoy;
+function dbVoz(){return new Promise((res,rej)=>{let r=indexedDB.open('tutakilla_voz',1);r.onupgradeneeded=e=>{e.target.result.createObjectStore('voz')};r.onsuccess=e=>res(e.target.result);r.onerror=rej})}
+async function borrarVoz(i){
+  let claves=['voz_'+claveSesion()+'_'+i, 'voz_'+i, 'voz_sueno_'+i, 'voz_estres_'+i, 'voz_bien_'+i, 'voz_bienestar_'+i];
+  try{
+    let d=await dbVoz();
+    await new Promise((res)=>{
+      try{
+        let tr=d.transaction('voz','readwrite'); let store=tr.objectStore('voz');
+        for(let k of claves){ try{ store.delete(k); }catch(e){} }
+        tr.oncomplete=()=>res(); tr.onerror=()=>res(); tr.onabort=()=>res();
+        setTimeout(res,500);
+      }catch(e){ res(); }
+    });
+  }catch(e){}
+}
+async function guardarVoz(i,blob){let d=await dbVoz();let t=d.transaction('voz','readwrite');t.objectStore('voz').put(blob,'voz_'+claveSesion()+'_'+i);}
+async function cargarVoces(){for(let i=0;i<7;i++){try{let d=await dbVoz();let t=d.transaction('voz','readonly');let req=t.objectStore('voz').get('voz_'+claveSesion()+'_'+i);await new Promise(r=>{req.onsuccess=()=>{if(req.result){misVoces[i]=URL.createObjectURL(req.result); r();} else if(claveSesion()==='sueno'){let t2=d.transaction('voz','readonly');let req2=t2.objectStore('voz').get('voz_'+i);req2.onsuccess=()=>{if(req2.result) misVoces[i]=URL.createObjectURL(req2.result); r();};} else {misVoces[i]=null; r();}}})}catch(e){}} renderListaDias(); actualizarFrasesIconos(); actualizarVozUI(); try{ await cargarMusica(); }catch(e){} actualizarBotonesSesion();}
+function actualizarFrasesIconos(){
+  diaHoy=(new Date().getDay()+6)%7;
+  let s=FRASES_SUENIO[diaHoy], e=FRASES_ESTRES[diaHoy], b=FRASES_BIEN[diaHoy];
+  document.getElementById('fraseIconoSuenio').innerHTML='<b>HOY '+s.dia.toUpperCase()+' • SUEÑO • '+s.tema.toUpperCase()+'</b>"'+s.texto+'"';
+  document.getElementById('fraseIconoEstres').innerHTML='<b>HOY '+e.dia.toUpperCase()+' • ANTIESTRÉS • '+e.tema.toUpperCase()+'</b>"'+e.texto+'"';
+  document.getElementById('fraseIconoBien').innerHTML='<b>HOY '+b.dia.toUpperCase()+' • BIENESTAR • '+b.tema.toUpperCase()+'</b>"'+b.texto+'"';
+}
+function renderListaDias(){
+  let FRASES_ACT=frasesActivas();
+  let hoy=FRASES_ACT[diaHoy];
+  document.getElementById('hoyTexto').innerText=hoy.dia;
+  let cont=document.getElementById('listaDias'); cont.innerHTML='';
+  let totalGrabados=0; FRASES_ACT.forEach((f,i)=>{ if(misVoces[i]) totalGrabados++; });
+  document.getElementById('resumenGrabados').innerText = totalGrabados===0 ? 'Aún no tienes ningún día grabado. Empieza por hoy.' : 'Llevas '+totalGrabados+' de 7 días grabados.';
+  FRASES_ACT.forEach((f,i)=>{
+    let tiene=!!misVoces[i];
+    let div=document.createElement('div');
+    div.className='cardDia'+(i===diaHoy?' hoy':'')+(tiene?' grabado':'');
+    div.innerHTML='<h3>Día '+(i+1)+' - '+f.dia+' • '+f.tema+(i===diaHoy?' <span class="pillHoy">HOY</span>':'')+(tiene?' <span class="pillOk">✅ GRABADO</span>':' <span class="pillFalta">⚠️ FALTA</span>')+(musicaPorDia[i]?' <span class="pillOk" style="background:#2E8B62">🎵 MÚSICA</span>':'')+'</h3><div class="fraseDia">"'+f.texto+'"</div>';
+    let fila=document.createElement('div'); fila.className='filaIconos';
+    let b1=document.createElement('button'); b1.className='btnIcono btnIconoGrabar'; b1.innerText='🎙️ Grabar'; b1.title='Grabar este día'; b1.setAttribute('aria-label','Grabar este día');
+    b1.onclick=()=>{ grabarConTelefono(i); };
+    fila.appendChild(b1);
+    if(tiene){
+      let b2=document.createElement('button'); b2.className='btnIcono btnIconoEscuchar'; b2.innerText='🔊 Escuchar'; b2.title='Escuchar'; b2.setAttribute('aria-label','Escuchar');
+      b2.onclick=()=>{ escucharVozDia(i, b2); };
+      fila.appendChild(b2);
+      let bDel=document.createElement('button'); bDel.className='btnIcono btnIconoBorrar'; bDel.innerText='🗑️ Borrar'; bDel.title='Borrar lo grabado'; bDel.setAttribute('aria-label','Borrar lo grabado');
+      bDel.onclick=()=>{ borrarVozDia(i); };
+      fila.appendChild(bDel);
+    }
+    let etVoz=document.createElement('div'); etVoz.className='etiquetaFila'; etVoz.innerText='🎙️ VOZ';
+    let etMus=document.createElement('div'); etMus.className='etiquetaFila musica'; etMus.innerText='🎵 MÚSICA';
+    let filaMus=document.createElement('div'); filaMus.className='filaMusica';
+    let m1=document.createElement('button'); m1.className='btnMusica btnMusicaSubir'; m1.innerText='🎵 Subir'; m1.title='Subir música para este día';
+    m1.onclick=()=>{ diaSeleccionado=i; document.getElementById('subirMusica').click(); };
+    filaMus.appendChild(m1);
+    if(musicaPorDia[i]){
+      let m2=document.createElement('button'); m2.className='btnMusica btnMusicaEscuchar'; m2.innerText='🔊 Escuchar'; m2.title='Escuchar música de este día';
+      m2.onclick=()=>{ escucharMusicaDia(i, m2); };
+      filaMus.appendChild(m2);
+      let m3=document.createElement('button'); m3.className='btnMusica btnMusicaBorrar'; m3.innerText='🗑️ Borrar'; m3.title='Borrar música de este día';
+      m3.onclick=()=>{ borrarMusicaDia(i); };
+      filaMus.appendChild(m3);
+    }
+    div.appendChild(etVoz);
+    div.appendChild(fila);
+    div.appendChild(etMus);
+    div.appendChild(filaMus);
+    cont.appendChild(div);
+  });
+}
+function actualizarVozUI(){
+  let f=frasesActivas()[diaSeleccionado];
+  document.getElementById('modalDia').innerText='Día '+(diaSeleccionado+1)+' - '+f.dia+' • '+f.tema + (diaSeleccionado===diaHoy ? ' • HOY' : '');
+  document.getElementById('modalFraseTexto').innerText='"'+f.texto+'"';
+  let fs=document.getElementById('fraseSesion'); if(fs) fs.innerText = '"'+fraseHoyPorTipo(tipo).texto+'"';
+  let mv=document.getElementById('modoVozSesion'); if(mv) mv.innerText = vozEncendida ? '🔊 con voz - Sonará tu voz de '+frasesActivas()[diaHoy].dia+' cada 45 seg' : '✨ solo pantalla - Solo luz + sonido';
+}
+function abrirModalFrase(){ actualizarVozUI(); document.getElementById('modalFrase').style.display='flex'; }
+function cerrarModalFrase(){ document.getElementById('modalFrase').style.display='none'; }
+function irAGrabar(){ document.getElementById('modalFrase').style.display='none'; seleccionarDiaParaGrabar(diaSeleccionado); }
+function irAGrabarMensajes(){
+  diaSeleccionado=diaHoy;
+  mostrarPestana('grabar');
+  renderListaDias();
+  window.scrollTo(0,0);
+}
+async function copiarFrase(){ try{ await navigator.clipboard.writeText(frasesActivas()[diaSeleccionado].texto); alert('✅ Copiada: "'+frasesActivas()[diaSeleccionado].texto+'"'); }catch(e){ alert(frasesActivas()[diaSeleccionado].texto); } }
+function reproducirVozDia(i){
+  if(!misVoces[i]){ alert('Aún no tienes tu voz de '+frasesActivas()[i].dia+'. Grábala primero.'); return null; }
+  try{ if(audioVozActual) audioVozActual.pause(); }catch(e){}
+  audioVozActual=new Audio(misVoces[i]);
+  audioVozActual.volume=1.0;
+  audioVozActual.play().catch(e=>{ alert('No se pudo reproducir. Revisa el volumen.'); });
+  return audioVozActual;
+}
+let vozSonandoDia=-1, btnVozSonando=null;
+function escucharVozDia(i,btn){
+  if(!misVoces[i]){ alert('Aún no tienes tu voz de '+frasesActivas()[i].dia+'. Grábala primero.'); return null; }
+  // Si ya esta sonando este dia, DETENER
+  if(vozSonandoDia===i && audioVozActual){
+    try{ audioVozActual.pause(); audioVozActual.currentTime=0; }catch(e){}
+    audioVozActual=null; vozSonandoDia=-1;
+    if(btnVozSonando) btnVozSonando.innerText='🔊 Escuchar';
+    if(btn) btn.innerText='🔊 Escuchar';
+    btnVozSonando=null;
+    return null;
+  }
+  // Si sonaba otro dia, detenerlo y devolver su boton a Escuchar
+  try{ if(audioVozActual) audioVozActual.pause(); }catch(e){}
+  if(btnVozSonando && btnVozSonando!==btn) btnVozSonando.innerText='🔊 Escuchar';
+  // ESCUCHAR: empezar desde el inicio
+  audioVozActual=new Audio(misVoces[i]); audioVozActual.volume=1.0; vozSonandoDia=i; btnVozSonando=btn||null;
+  if(btn) btn.innerText='⏹️ Detener';
+  audioVozActual.onended=()=>{ vozSonandoDia=-1; if(btnVozSonando) btnVozSonando.innerText='🔊 Escuchar'; btnVozSonando=null; audioVozActual=null; };
+  audioVozActual.play().catch(e=>{ alert('No se pudo reproducir. Revisa el volumen.'); vozSonandoDia=-1; if(btn) btn.innerText='🔊 Escuchar'; });
+  return audioVozActual;
+}
+function hablarVozSesion(){
+  if(!vozEncendida || !misVoces[diaHoy] || pausado) return;
+  try{ if(audioVozActual) audioVozActual.pause(); }catch(e){}
+  audioVozActual=new Audio(misVoces[diaHoy]);
+  audioVozActual.volume=1.0;
+  audioVozActual.play().catch(()=>{});
+}
+let musicaSonandoDia=-1, btnMusicaSonando=null;
+function escucharMusicaDia(i,btn){
+  if(!musicaPorDia[i]){ alert('Aún no tienes música para '+frasesActivas()[i].dia+'. Dale a Subir para subirla.'); return; }
+  // Si ya esta sonando este dia, DETENER
+  if(musicaSonandoDia===i && audioMusicaActual){
+    try{ audioMusicaActual.pause(); audioMusicaActual.currentTime=0; }catch(e){}
+    audioMusicaActual=null; musicaSonandoDia=-1;
+    if(btnMusicaSonando) btnMusicaSonando.innerText='🔊 Escuchar';
+    if(btn) btn.innerText='🔊 Escuchar';
+    btnMusicaSonando=null;
+    return;
+  }
+  // Si sonaba otro dia, detenerlo y devolver su boton a Escuchar
+  try{ if(audioMusicaActual) audioMusicaActual.pause(); }catch(e){}
+  if(btnMusicaSonando && btnMusicaSonando!==btn) btnMusicaSonando.innerText='🔊 Escuchar';
+  // ESCUCHAR: empezar desde el inicio
+  audioMusicaActual=new Audio(musicaPorDia[i]); audioMusicaActual.volume=0.7; musicaSonandoDia=i; btnMusicaSonando=btn||null;
+  if(btn) btn.innerText='⏹️ Detener';
+  audioMusicaActual.onended=()=>{ musicaSonandoDia=-1; if(btnMusicaSonando) btnMusicaSonando.innerText='🔊 Escuchar'; btnMusicaSonando=null; audioMusicaActual=null; };
+  audioMusicaActual.play().catch(()=>{ alert('No se pudo reproducir. Revisa el volumen.'); musicaSonandoDia=-1; if(btn) btn.innerText='🔊 Escuchar'; });
+  return audioMusicaActual;
+}
+async function borrarMusicaDia(i){
+  if(!musicaPorDia[i]){ alert('Este día no tiene música para borrar.'); return; }
+  if(!confirm('¿Borrar la música de '+frasesActivas()[i].dia+'?')) return;
+  // Detener si estaba sonando
+  try{ if(audioMusicaActual){ audioMusicaActual.pause(); audioMusicaActual.currentTime=0; } }catch(e){}
+  audioMusicaActual=null; musicaSonandoDia=-1; btnMusicaSonando=null;
+  // Borrar todas las claves posibles de ese dia: por sesion, vieja por dia, y global vieja
+  let claves=['musica_'+claveSesion()+'_'+i, 'musica_'+i, 'musica', 'musica_sueno_'+i, 'musica_estres_'+i, 'musica_bien_'+i, 'musica_bienestar_'+i];
+  try{
+    let d=await dbVoz();
+    await new Promise((res)=>{
+      try{
+        let tr=d.transaction('voz','readwrite'); let store=tr.objectStore('voz');
+        for(let k of claves){ try{ store.delete(k); }catch(e){} }
+        tr.oncomplete=()=>res(); tr.onerror=()=>res(); tr.onabort=()=>res();
+        setTimeout(res,500);
+      }catch(e){ res(); }
+    });
+  }catch(e){}
+  musicaPorDia[i]=null; musicaUrl=null;
+  renderListaDias(); setTimeout(()=>{ try{ cargarMusica(); }catch(e){} }, 600);
+}
+
+function iniciarConVoz(min,t,test){
+  diaHoy = (new Date().getDay()+6)%7;
+  if(!misVoces[diaHoy]){
+    return;
+  }
+  iniciar(min,t,test,true);
+}
+function guardarMusicaDia(i,blob){ return (async()=>{ let d=await dbVoz(); let tr=d.transaction('voz','readwrite'); tr.objectStore('voz').put(blob,'musica_'+claveSesion()+'_'+i); })(); }
+async function cargarMusica(){
+  for(let i=0;i<7;i++){
+    try{
+      let d=await dbVoz();
+      let claves=['musica_'+claveSesion()+'_'+i, 'musica_'+i, 'musica', 'musica_sueno_'+i, 'musica_estres_'+i, 'musica_bien_'+i, 'musica_bienestar_'+i];
+      for(let k of claves){
+        let val=await new Promise(r=>{ try{ let tr=d.transaction('voz','readonly'); let req=tr.objectStore('voz').get(k); req.onsuccess=()=>r(req.result||null); req.onerror=()=>r(null); }catch(e){ r(null); } });
+        if(val){ musicaPorDia[i]=URL.createObjectURL(val); break; }
+      }
+    }catch(e){}
+  }
+  renderListaDias(); actualizarBotonesSesion();
+}
+function actualizarMusicaUI(){ /* la musica ahora es por dia, se ve en cada tarjeta de dia */ }
+async function borrarMusica(){ /* se borra por dia desde la tarjeta, no hay boton global */ }
+function iniciarConMusica(min,t){
+  diaHoy = (new Date().getDay()+6)%7;
+  musicaUrl = musicaPorDia[diaHoy] || musicaDisponibleHoyOAlgunDia() || null;
+  if(!musicaUrl){
+    return;
+  }
+  iniciar(min,t,false,false,true);
+}
+
+document.getElementById('grabarAqui').onchange=async e=>{
+  let f=e.target.files[0]; if(!f) return;
+  await guardarVoz(diaSeleccionado,f); misVoces[diaSeleccionado]=URL.createObjectURL(f);
+  renderListaDias(); actualizarVozUI();
+  document.getElementById('estadoSubirVoz').innerText='✅ GUARDADA tu voz de '+frasesActivas()[diaSeleccionado].dia+' - Ya quedó en ese día';
+  setTimeout(()=>{document.getElementById('estadoSubirVoz').innerText=''},5000);
+  e.target.value='';
+};
+
+document.getElementById('subirMusica').onchange=async e=>{
+  let f=e.target.files[0]; if(!f) return;
+  try{ if(audioMusicaActual){ audioMusicaActual.pause(); audioMusicaActual=null; } }catch(e){} musicaSonandoDia=-1; btnMusicaSonando=null;
+  await guardarMusicaDia(diaSeleccionado,f); musicaPorDia[diaSeleccionado]=URL.createObjectURL(f); musicaUrl=musicaPorDia[diaSeleccionado]; musicaNombre=f.name;
+  renderListaDias();
+  e.target.value='';
+};
+document.getElementById('subirVozHoy').onchange=async e=>{
+  let f=e.target.files[0]; if(!f) return;
+  await guardarVoz(diaSeleccionado,f); misVoces[diaSeleccionado]=URL.createObjectURL(f);
+  renderListaDias(); actualizarVozUI();
+  document.getElementById('estadoSubirVoz').innerText='✅ GUARDADA tu voz para '+frasesActivas()[diaSeleccionado].dia;
+  setTimeout(()=>{document.getElementById('estadoSubirVoz').innerText=''},5000);
+  e.target.value='';
+};
+function irASesiones(tipo){ document.getElementById('portada').style.display='none'; document.getElementById('todo').style.display='flex'; mostrarPestana('inicio'); window.scrollTo(0,0); }
+function entrarApp(){ document.getElementById('portada').style.display='none'; document.getElementById('todo').style.display='flex'; mostrarPestana('inicio'); window.scrollTo(0,0); }
+function volverAPortada(){ try{ var f=document.getElementById('fondo'); if(f) f.style.background='#1A1F3A'; document.body.style.background='#1A1F3A'; }catch(e){}  document.getElementById('todo').style.display='none'; document.getElementById('portada').style.display='block'; window.scrollTo(0,0); }
+function entrarYVerInfo(){ entrarApp(); mostrarPestana('info'); }
+function mostrarPestana(p){
+  document.getElementById('panelInicio').style.display = p==='inicio' ? 'block' : 'none';
+  document.getElementById('panelInfo').style.display = p==='info' ? 'block' : 'none';
+  document.getElementById('panelGrabar').style.display = p==='grabar' ? 'block' : 'none';
+  var bp=document.getElementById('barraPrincipal'); if(bp) bp.style.display = p==='inicio' ? 'flex' : 'none';
+  document.getElementById('barraFija').style.display = 'none';
+  window.scrollTo(0,0);
+}
+function crearSonidoLimpio(hz){ if(!ctx) ctx=new (window.AudioContext||window.webkitAudioContext)(); ctx.resume(); detenerSonido(); gain=ctx.createGain(); gain.gain.value=0.7; gain.connect(ctx.destination); oscIzq=ctx.createOscillator(); oscIzq.type='sine'; oscIzq.frequency.value=200.0; let p1=ctx.createStereoPanner(); p1.pan.value=-1; oscIzq.connect(p1); p1.connect(gain); oscIzq.start(); oscDer=ctx.createOscillator(); oscDer.type='sine'; oscDer.frequency.value=200.0+hz; let p2=ctx.createStereoPanner(); p2.pan.value=1; oscDer.connect(p2); p2.connect(gain); oscDer.start(); }
+function detenerSonido(){ try{ if(oscIzq) oscIzq.stop(); }catch(e){} try{ if(oscDer) oscDer.stop(); }catch(e){} oscIzq=oscDer=null; }
+function calcularHz(prog){ if(tipo==='suenio'){ if(prog<0.25) return 14-(4*prog/0.25); if(prog<0.55) return 10-(4*(prog-0.25)/0.30); if(prog<0.85) return 6-(4*(prog-0.55)/0.30); return 2; } if(tipo==='estres'){ if(prog<0.25) return 14-(2*prog/0.25); if(prog<0.50) return 12-(3*(prog-0.25)/0.25); if(prog<0.75) return 9-(3*(prog-0.50)/0.25); return 6+(4*(prog-0.75)/0.25); } if(tipo==='bien'){ if(prog<0.7) return 12-(3*prog/0.7); return 9+(1*(prog-0.7)/0.3); } return 10; }
+function iniciar(min,t,test,conVoz,conMusica){ window.sesionActiva=t; try{ if(window.actualizarCabeceraGrabar) window.actualizarCabeceraGrabar(); }catch(e){} esTest=test; total=test?60:min*60; segundos=total; tipo=t; t0=Date.now(); faseAcumulada=0; ultimoTiempo=Date.now(); pausado=false; vozEncendida=!!conVoz; musicaEncendida=!!conMusica; if(musicaEncendida && !musicaUrl) musicaUrl = musicaPorDia[(new Date().getDay()+6)%7] || null; if(musicaEncendida && musicaUrl){ try{ if(audioMusicaActual) audioMusicaActual.pause(); }catch(e){} audioMusicaActual=new Audio(musicaUrl); audioMusicaActual.loop=true; audioMusicaActual.volume=0.5; audioMusicaActual.play().catch(()=>{}); } diaHoy=(new Date().getDay()+6)%7; document.getElementById('btnPausar').style.display='block'; document.getElementById('btnContinuar').style.display='none'; document.getElementById('estadoPausa').style.display='none'; document.getElementById('barraFija').style.display='none'; document.getElementById('todo').style.display='none'; let s=document.getElementById('sesion'); s.style.display='flex'; document.getElementById('lunaSesion').innerText = t==='suenio' ? '🌙' : t==='estres' ? '💙' : '🌿'; crearSonidoLimpio(14); clearInterval(timer); clearInterval(colorTimer); clearInterval(vozTimer); timer=setInterval(actualizar,1000); colorTimer=setInterval(animarColor,16); if(vozEncendida && misVoces[diaHoy]){ hablarVozSesion(); vozTimer=setInterval(hablarVozSesion,45000); } animarColor(); actualizar(); actualizarFrasesIconos(); actualizarVozUI(); }
+function pausar(){ if(pausado) return; pausado=true; clearInterval(timer); clearInterval(colorTimer); clearInterval(vozTimer); if(ctx) ctx.suspend(); try{ if(audioVozActual) audioVozActual.pause(); }catch(e){} try{ if(audioMusicaActual) audioMusicaActual.pause(); }catch(e){} document.getElementById('estadoPausa').style.display='block'; document.getElementById('btnPausar').style.display='none'; document.getElementById('btnContinuar').style.display='block'; document.getElementById('fase').innerText='⏸ PAUSADO'; }
+function continuar(){ if(!pausado) return; pausado=false; let elapsedYa = total - segundos; t0 = Date.now() - (elapsedYa*1000); ultimoTiempo = Date.now(); if(ctx) ctx.resume(); clearInterval(timer); clearInterval(colorTimer); clearInterval(vozTimer); timer=setInterval(actualizar,1000); colorTimer=setInterval(animarColor,16); if(vozEncendida && misVoces[diaHoy]){ hablarVozSesion(); vozTimer=setInterval(hablarVozSesion,45000); } try{ if(musicaEncendida && audioMusicaActual) audioMusicaActual.play().catch(()=>{}); }catch(e){} document.getElementById('estadoPausa').style.display='none'; document.getElementById('btnPausar').style.display='block'; document.getElementById('btnContinuar').style.display='none'; actualizar(); }
+function colorPorHz(hz){ let puntos=[{hz:14, c:[255,248,214]},{hz:12, c:[255,205,100]},{hz:10, c:[64,224,208]},{hz:8, c:[102,187,106]},{hz:6, c:[63,81,181]},{hz:4, c:[26,35,126]},{hz:2, c:[5,8,40]}]; if(hz>=14) return puntos[0].c; if(hz<=2) return puntos[6].c; for(let i=0;i<puntos.length-1;i++){let a=puntos[i], b=puntos[i+1]; if(hz<=a.hz && hz>=b.hz){let f=(a.hz-hz)/(a.hz-b.hz); return [Math.round(a.c[0]+(b.c[0]-a.c[0])*f), Math.round(a.c[1]+(b.c[1]-a.c[1])*f), Math.round(a.c[2]+(b.c[2]-a.c[2])*f)];}} return puntos[0].c; }
+function animarColor(){ if(pausado) return; let ahora=Date.now(); let elapsed=(ahora-t0)/1000; let prog=elapsed/total; if(prog<0) prog=0; if(prog>1) prog=1; hzActual=calcularHz(prog); let dt=(ahora-ultimoTiempo)/1000; if(dt>0.05) dt=0.016; ultimoTiempo=ahora; faseAcumulada += hzActual * dt; let fase = faseAcumulada % 1; let fuerza = (hzActual>=7.5 && hzActual<=12.5) ? 0.85 : 0.55; let pulsoBajo = (hzActual>=7.5 && hzActual<=12.5) ? 0.05 : 0.45; let pulso = fase < 0.5 ? 1.0 : pulsoBajo; let baseC=colorPorHz(hzActual); let f=(1-fuerza)+(fuerza*pulso); if(hzActual<7.5 && f<0.35) f=0.35; let r=Math.round(baseC[0]*f), g=Math.round(baseC[1]*f), b=Math.round(baseC[2]*f); let color='rgb('+r+','+g+','+b+')'; let fondo=document.getElementById('fondo'); fondo.style.background=color; fondo.style.backgroundColor=color; document.body.style.background=color; document.body.style.backgroundColor=color; document.documentElement.style.background=color; document.documentElement.style.backgroundColor=color; let sesion=document.getElementById('sesion'); sesion.style.color = hzActual>=8 ? '#000' : '#fff'; let nombre = hzActual>=12?'BETA':hzActual>=8?'ALFA':hzActual>=4?'THETA':'DELTA'; let el=document.getElementById('colorLabel'); if(el) el.innerText = nombre + ' - ' + hzActual.toFixed(1) + ' Hz'; let rgb=document.getElementById('rgbLabel'); if(rgb) rgb.innerText='RGB '+r+','+g+','+b; let dbg=document.getElementById('debugColor'); if(dbg) dbg.innerText='Hz: '+hzActual.toFixed(1)+' - '+nombre; }
+function probar67(){ let t0p=Date.now(); let faseP=0; let ult=Date.now(); let iv=setInterval(()=>{let ahora=Date.now(); let elapsed=(ahora-t0p)/1000; if(elapsed>5){ clearInterval(iv); document.getElementById('fondo').style.background='#050510'; document.body.style.background='#050510'; return; } let dt=(ahora-ult)/1000; ult=ahora; faseP+=6.7*dt; let fase=faseP%1; let pulso= fase<0.5 ? 1.0 : 0.45; let f=(1-0.55)+(0.55*pulso); if(f<0.35) f=0.35; let c='rgb('+Math.round(55*f)+','+Math.round(70*f)+','+Math.round(170*f)+')'; document.getElementById('fondo').style.background=c; document.body.style.background=c; },16); }
+function probarColores(){ let colores=['rgb(255,248,214)','rgb(64,224,208)','rgb(63,81,181)','rgb(5,8,40)']; let i=0; let iv=setInterval(()=>{let c=colores[i]; document.getElementById('fondo').style.background=c; document.body.style.background=c; i++; if(i>=colores.length){ clearInterval(iv); setTimeout(()=>{ document.getElementById('fondo').style.background='#050510'; document.body.style.background='#050510'; },1000); } },1000); }
+function actualizar(){ if(pausado) return; if(segundos<=0){ detener(); return; } segundos--; let prog=1-(segundos/total); hzActual=calcularHz(prog); let nombre=hzActual>=12?'BETA - Despierto':hzActual>=8?'ALFA - Relajado':hzActual>=4?'THETA - Soñando':'DELTA - Dormido'; document.getElementById('fase').innerText=nombre; document.getElementById('onda').innerText=hzActual.toFixed(1)+' Hz'; document.getElementById('detalle').innerText='Izq: 200.0 Hz | Der: '+(200+hzActual).toFixed(1)+' Hz'; let m=Math.floor(segundos/60), s=segundos%60; document.getElementById('tiempo').innerText=m+':'+(s<10?'0':'')+s; if(oscIzq && oscDer){ oscIzq.frequency.value=200.0; oscDer.frequency.value=200.0+hzActual; } }
+function detener(){ try{ if(audioMusicaActual){ audioMusicaActual.pause(); audioMusicaActual.currentTime=0; } }catch(e){} musicaEncendida=false;  pausado=false; clearInterval(timer); clearInterval(colorTimer); clearInterval(vozTimer); if(ctx) ctx.resume(); detenerSonido(); try{ if(audioVozActual) audioVozActual.pause(); }catch(e){} document.getElementById('fondo').style.background='#050510'; document.body.style.background='#050510'; document.documentElement.style.background='#050510'; document.body.style.color='#fff'; document.getElementById('sesion').style.display='none'; document.getElementById('todo').style.display='flex'; document.getElementById('barraFija').style.display='none'; document.getElementById('estadoPausa').style.display='none'; document.getElementById('btnPausar').style.display='block'; document.getElementById('btnContinuar').style.display='none'; }
+
+// Grabadora: usa la grabadora del teléfono
+let blobGrab=null, segGrab=0;
+
+function grabarConTelefono(i){
+  var inp=document.createElement('input');
+  inp.type='file'; inp.accept='audio/*'; inp.setAttribute('capture','user'); inp.capture='user';
+  inp.style.display='none'; document.body.appendChild(inp);
+  inp.onchange=async function(){ try{ document.body.removeChild(inp); }catch(e){}
+    var f=inp.files && inp.files[0]; if(!f) return;
+    try{
+      var blob=f.slice(0, f.size, f.type||'audio/mpeg');
+      await guardarVoz(i, blob);
+      try{ if(misVoces[i]) URL.revokeObjectURL(misVoces[i]); }catch(e){}
+      misVoces[i]=URL.createObjectURL(blob);
+      renderListaDias(); actualizarVozUI(); actualizarBotonesSesion();
+    }catch(e){}
+  };
+  inp.oncancel=function(){ try{ document.body.removeChild(inp); }catch(e){} };
+  inp.click();
+}
+function seleccionarDiaParaGrabar(i){ try{
+  diaSeleccionado=i;
+  actualizarVozUI();
+  let f=frasesActivas()[i];
+  document.getElementById('grabadoraDia').innerText='Día '+(i+1)+' - '+f.dia+' • '+f.tema;
+  document.getElementById('grabadoraFrase').innerText='“'+f.texto+'”';
+  document.getElementById('grabadoraEstado').innerText='⏺ Listo para grabar '+f.dia;
+  document.getElementById('grabadoraTiempo').innerText='00:00';
+  document.getElementById('btnRecStart').style.display='block';
+  document.getElementById('btnRecStop').style.display='none';
+  document.getElementById('btnRecGuardar').style.display='none';
+  document.getElementById('audioPreview').style.display='none';
+  document.getElementById('btnRecEscuchar').style.display='none';
+  blobGrab=null; segGrab=0;
+  document.getElementById('panelGrabadora').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){}
+}
+function fmtSeg(s){let m=Math.floor(s/60), r=s%60; return (m<10?'0':'')+m+':'+(r<10?'0':'')+r;}
+
+
+
+// V61 - Grabadora trasplantada de grabadora.html (que SI funciona) + guardado TUTA KILLA por dia
+(function(){
+  "use strict";
+  const btnToggle=document.getElementById("btnToggleGrab");
+  const statusBadge=document.getElementById("statusBadgeGrab");
+  const statusText=document.getElementById("statusTextGrab");
+  const timerDisplay=document.getElementById("grabadoraTiempo");
+  const meterBar=document.getElementById("meterBarGrab");
+  const messageBox=document.getElementById("messageBoxGrab");
+  let mediaStream=null, grabadoraTelefono=null, audioChunks=[], stateGrab="idle";
+  let ultimoBlobGrab=null, ultimoUrlGrab=null;
+  let accumulatedMs=0, segmentStartMs=0, timerInterval=null, audioContextGrab=null, analyserGrab=null, meterFrameGrab=null;
+  function showMessageGrab(text,type){
+    if(!text){ messageBox.style.display="none"; messageBox.textContent=""; return; }
+    messageBox.style.display="block"; messageBox.textContent=text;
+    messageBox.style.background=type==="error"?"rgba(239,68,68,.14)":"rgba(56,189,248,.12)";
+    messageBox.style.border=type==="error"?"1px solid rgba(239,68,68,.45)":"1px solid rgba(56,189,248,.35)";
+    messageBox.style.color=type==="error"?"#fecaca":"#bae6fd";
+  }
+  function formatGrab(ms){ let s=Math.max(0,Math.floor(ms/1000)); let m=Math.floor(s/60); let r=s%60; return String(m).padStart(2,"0")+":"+String(r).padStart(2,"0"); }
+  function getElapsedGrab(){ return stateGrab==="recording"?accumulatedMs+(Date.now()-segmentStartMs):accumulatedMs; }
+  function updateTimerGrab(){ timerDisplay.textContent=formatGrab(getElapsedGrab()); }
+  function startTimerGrab(){ clearInterval(timerInterval); updateTimerGrab(); timerInterval=setInterval(updateTimerGrab,200); }
+  function stopTimerGrab(){ clearInterval(timerInterval); timerInterval=null; }
+  function startMeterGrab(stream){
+    try{
+      let AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+      audioContextGrab=new AC(); let src=audioContextGrab.createMediaStreamSource(stream);
+      analyserGrab=audioContextGrab.createAnalyser(); analyserGrab.fftSize=256; src.connect(analyserGrab);
+      let data=new Uint8Array(analyserGrab.frequencyBinCount);
+      let tick=()=>{ if(stateGrab==="recording"&&analyserGrab){ analyserGrab.getByteTimeDomainData(data); let peak=0; for(let i=0;i<data.length;i++){ let v=Math.abs(data[i]-128)/128; if(v>peak) peak=v; } meterBar.style.width=Math.min(100,Math.round(peak*180))+"%"; } else meterBar.style.width="0%"; meterFrameGrab=requestAnimationFrame(tick); };
+      meterFrameGrab=requestAnimationFrame(tick);
+    }catch(e){}
+  }
+  function stopMeterGrab(){ if(meterFrameGrab) cancelAnimationFrame(meterFrameGrab); meterFrameGrab=null; if(audioContextGrab) audioContextGrab.close().catch(()=>{}); audioContextGrab=null; analyserGrab=null; meterBar.style.width="0%"; }
+  function syncUIGrab(){
+    if(stateGrab==="idle"){ statusBadge.className="badgeGrab"; statusText.textContent="Listo"; let w0=document.getElementById('waveGrab'); if(w0) w0.style.display='none'; let au0b=document.getElementById('audioPreviewGrab'); if(au0b) au0b.style.visibility='visible'; let mb0=document.getElementById('meterBarGrab'); if(mb0) mb0.parentElement.style.height='6px'; btnToggle.disabled=false; btnToggle.textContent="🔴 Grabar"; btnToggle.style.background="#ff2d55"; btnToggle.style.color="#fff"; }
+    else if(stateGrab==="recording"){ statusBadge.className="badgeGrab recording"; statusText.textContent="Grabando"; let w=document.getElementById('waveGrab'); if(w) w.style.display='flex'; let auR=document.getElementById('audioPreviewGrab'); if(auR) auR.style.visibility='hidden'; let mb=document.getElementById('meterBarGrab'); if(mb) mb.parentElement.style.height='10px'; btnToggle.disabled=false; btnToggle.textContent="⏹ Detener"; btnToggle.style.background="#fff"; btnToggle.style.color="#000"; }
+  }
+  async function startRecordingGrab(){}
+  function cleanupGrab(){ stopTimerGrab(); stopMeterGrab(); if(mediaStream) mediaStream.getTracks().forEach(tr=>tr.stop()); mediaStream=null; grabadoraTelefono=null; audioChunks=[]; accumulatedMs=0; segmentStartMs=0; stateGrab="idle"; timerDisplay.textContent="00:00"; syncUIGrab(); }
+  function stopRecordingGrab(){
+    if(!grabadoraTelefono||stateGrab==="idle"||stateGrab==="stopping") return;
+    if(stateGrab==="recording") accumulatedMs+=Date.now()-segmentStartMs;
+    stateGrab="stopping"; stopTimerGrab(); btnToggle.disabled=true; btnToggle.textContent="⏳ Guardando...";
+    try{ if(grabadoraTelefono.state!=="inactive") grabadoraTelefono.stop(); else cleanupGrab(); }catch(e){ cleanupGrab(); }
+  }
+  btnToggle.addEventListener("click",()=>{ if(stateGrab==="idle") startRecordingGrab(); else stopRecordingGrab(); });
+  document.getElementById('btnBorrarGrab').addEventListener('click',()=>{ borrarVozDia(diaSeleccionado); });
+  document.getElementById('btnEscucharGrab').addEventListener('click',()=>{ let au=document.getElementById('audioPreviewGrab'); if(ultimoUrlGrab && au){ au.play(); } else { escucharVozDia(diaSeleccionado); } });
+  window.seleccionarDiaParaGrabar=function(i){
+    diaSeleccionado=i; actualizarVozUI();
+    let f=frasesActivas()[i];
+    let tieneVoz = misVoces[i] ? true : false;
+    document.getElementById('panelGrabadora').style.display='block';
+    ultimoBlobGrab=null; ultimoUrlGrab=null; let au0=document.getElementById('audioPreviewGrab'); if(au0){ if(tieneVoz && misVoces[i]){ au0.src=misVoces[i]; } else { au0.removeAttribute('src'); au0.load(); } } let be0=document.getElementById('btnEscucharGrab'); if(be0) be0.disabled=!tieneVoz; let bd0=document.getElementById('btnBorrarGrab'); if(bd0) bd0.disabled=!tieneVoz; let bp0=document.getElementById('barraPlayGrab'); if(bp0) bp0.style.width='0%';
+    document.getElementById('listaDias').style.display='none';
+    let cab=document.getElementById('cabeceraGrabar'); if(cab) cab.style.display='none';
+    let brg=document.getElementById('barraRegresarGrabar'); if(brg) brg.style.display='none';
+    document.getElementById('grabadoraPillEstado').className=tieneVoz?'pillOk':'pillFalta';
+    document.getElementById('grabadoraPillEstado').innerText=tieneVoz?'✅ GRABADO':'⚠️ FALTA';
+    document.getElementById('grabadoraDia').innerHTML='Día '+(i+1)+' - '+f.dia+' • '+f.tema;
+    document.getElementById('grabadoraFrase').innerText='“'+f.texto+'”';
+    audioNameInput.value='Día '+(i+1)+' - '+f.dia+' • '+f.tema;
+    showMessageGrab("",""); document.getElementById('grabadoraTiempo').innerText='00:00';
+    document.getElementById('panelGrabadora').scrollIntoView({behavior:'smooth',block:'start'});
+  };
+
+  window.pedirGrabaciónAmigable=function(){};
+  window.reintentarMicrofono=function(){};
+  window.irAGrabar=function(){ document.getElementById('modalFrase').style.display='none'; window.seleccionarDiaParaGrabar(diaSeleccionado); };
+  syncUIGrab();
+})();
+
+
+  (function(){
+    let au=document.getElementById('audioPreviewGrab');
+    let bp=document.getElementById('barraPlayGrab');
+    let meter=document.getElementById('meterBarGrab');
+    if(au && bp){
+      au.addEventListener('timeupdate',()=>{ if(au.duration>0) bp.style.width=Math.round(au.currentTime/au.duration*100)+'%'; });
+      au.addEventListener('ended',()=>{ bp.style.width='0%'; });
+      au.addEventListener('pause',()=>{ /* queda donde va, no se borra */ });
+    }
+    // Cuando grabas, la barrita de arriba hace la animacion del audio (nivel de voz). Cuando reproduces, tambien late suave
+    if(au && meter){
+      au.addEventListener('play',()=>{ meter.style.transition='width .2s'; });
+    }
+  })();
+
+actualizarFrasesIconos(); actualizarVozUI(); cargarVoces();
+</script>
+
+<script>
+/* Solo enlaces, sin tocar el html de Portada 0 */
+(function(){
+  var appScreen = document.querySelector('.app-screen');
+  var todo = document.getElementById('todo');
+  function liberarScroll(){
+    document.body.style.overflow='auto';
+    document.documentElement.style.overflow='auto';
+    if(todo){ todo.style.overflowY='visible'; }
+  }
+  function bloquearScrollPortada(){
+    document.body.style.overflow='hidden';
+    document.documentElement.style.overflow='hidden';
+  }
+  function mostrarSolo(tipo){
+    if(tipo==='bienestar') tipo='bien';
+    var cards = {
+      'sueno': document.querySelector('#panelInicio .sesionSueno'),
+      'estres': document.querySelector('#panelInicio .sesionEstres'),
+      'bien': document.querySelector('#panelInicio .sesionBienestar')
+    };
+    for(var k in cards){ if(cards[k]) cards[k].style.display = (k===tipo) ? 'block' : 'none'; }
+    var barra = document.getElementById('barraPrincipal');
+    if(barra) barra.style.display='flex';
+    var pie = document.querySelector('#panelInicio .pie');
+    if(pie) pie.style.display='none';
+    var test = document.querySelector('#panelInicio .linkTest');
+    if(test) test.style.display='none';
+    var bf = document.getElementById('barraFija');
+    if(bf) bf.style.display='none';
+  }
+  function restaurarFunciones(){
+    var cards = document.querySelectorAll('#panelInicio .sesionWrap');
+    for(var i=0;i<cards.length;i++){ cards[i].style.display='block'; }
+    var barra = document.getElementById('barraPrincipal');
+    if(barra) barra.style.display='flex';
+    var pie = document.querySelector('#panelInicio .pie');
+    if(pie) pie.style.display='block';
+    var test = document.querySelector('#panelInicio .linkTest');
+    if(test) test.style.display='block';
+  }
+  function irAFunciones(tipo){
+    window.sesionActiva=(tipo==='bienestar'?'bien':tipo);
+    try{ if(window.actualizarCabeceraGrabar) window.actualizarCabeceraGrabar(); }catch(e){}
+    liberarScroll();
+    if(appScreen) appScreen.style.display='none';
+    if(todo) todo.style.display='flex';
+    try{ mostrarPestana('inicio'); }catch(e){}
+    mostrarSolo(tipo);
+    try{ if(window.cargarVoces) window.cargarVoces(); }catch(e){}
+    setTimeout(()=>{ try{ actualizarBotonesSesion(); }catch(e){} }, 800);
+    window.scrollTo(0,0);
+  }
+  function irAPorQue(){
+    liberarScroll();
+    if(appScreen) appScreen.style.display='none';
+    if(todo) todo.style.display='flex';
+    try{ mostrarPestana('info'); }catch(e){}
+    window.scrollTo(0,0);
+  }
+  var btns = document.querySelectorAll('.app-screen .category-btn');
+  var tipos = ['sueno','estres','bienestar'];
+  for(var i=0;i<btns.length;i++){
+    (function(t){ btns[i].addEventListener('click', function(){ irAFunciones(t); }); })(tipos[i] || 'sueno');
+  }
+  var info = document.querySelector('.app-screen .info-card');
+  if(info) info.addEventListener('click', irAPorQue);
+  try{
+    var mostrarOrig = window.mostrarPestana;
+    window.mostrarPestana = function(p){
+      if(p==='grabar'){ try{ if(window.actualizarCabeceraGrabar) window.actualizarCabeceraGrabar(); }catch(e){} try{ if(window.cargarVoces) window.cargarVoces(); }catch(e){} }
+      if(todo && todo.style.display!=='none'){ liberarScroll(); }
+      if(mostrarOrig) mostrarOrig(p);
+      window.scrollTo(0,0);
+    };
+  }catch(e){}
+  var volverOrig = window.volverAPortada;
+  window.volverAPortada = function(){
+    try{ if(volverOrig) volverOrig(); }catch(e){}
+    if(todo) todo.style.display='none';
+    if(appScreen) appScreen.style.display='flex';
+    restaurarFunciones();
+    bloquearScrollPortada();
+    try{ var f=document.getElementById('fondo'); if(f) f.style.background='#1A1F3A'; document.body.style.background='#1A1F3A'; }catch(e){}
+    window.scrollTo(0,0);
+  };
+  window.retornarAPantallaAnterior = function(){
+    liberarScroll();
+    if(appScreen) appScreen.style.display='none';
+    if(todo) todo.style.display='flex';
+    try{ mostrarPestana('inicio'); }catch(e){}
+    mostrarSolo(window.sesionActiva||'sueno');
+    window.scrollTo(0,0);
+  };
+  bloquearScrollPortada();
+})();
+</script>
+
+</body>
+</html>

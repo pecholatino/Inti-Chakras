@@ -1,0 +1,540 @@
+package com.example
+
+import android.graphics.Color as AndroidColor
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.example.licensing.LicensePlan
+import com.example.model.ChakraCatalog
+import com.example.model.PlaybackMode
+import com.example.model.TutaKillaAffirmations
+import com.example.ui.AudioKind
+import com.example.ui.TutaKillaViewModel
+import com.example.ui.screens.ActiveSessionScreen
+import com.example.ui.screens.ChakraConfigScreen
+import com.example.ui.screens.ChakraExplorerScreen
+import com.example.ui.screens.DayDetailRecordingScreen
+import com.example.ui.screens.InfoScreen
+import com.example.ui.screens.LicenseScreen
+import com.example.ui.screens.MantraDetailStudioScreen
+import com.example.ui.screens.MantraHubScreen
+import com.example.ui.screens.PortadaScreen
+import com.example.ui.screens.QrTestScreen
+import com.example.ui.screens.RecordingScreen
+import com.example.ui.screens.SessionSelectScreen
+import com.example.ui.screens.TutaKillaHubScreen
+import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.MoonGoldWarm
+import com.example.ui.theme.TutaKillaTheme
+import kotlinx.coroutines.delay
+
+object TutaKillaRoutes {
+  const val PORTADA = "portada"
+  const val CHAKRA_EXPLORER = "chakra_explorer"
+  const val CHAKRA_CONFIG = "chakra_config"
+  const val MANTRA_HUB = "mantra_hub"
+  const val MANTRA_STUDIO = "mantra_studio"
+  const val TUTA_KILLA_HUB = "tuta_killa_hub"
+  const val SESSION_SELECT = "session_select"
+  const val RECORDING = "recording"
+  const val DAY_RECORDING = "day_recording"
+  const val INFO = "info"
+  const val QR_TEST = "qr_test"
+  const val ACTIVE_SESSION = "active_session"
+  const val LICENSE = "license"
+}
+
+class MainActivity : ComponentActivity() {
+  override fun onCreate(savedInstanceState: Bundle?) {
+    super.onCreate(savedInstanceState)
+    enableEdgeToEdge(
+      statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+      navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+    )
+    setContent {
+      TutaKillaTheme {
+        TutaKillaApp()
+      }
+    }
+  }
+}
+
+@Composable
+fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
+  val navController = rememberNavController()
+
+  val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
+  val voiceDays by viewModel.voiceDays.collectAsStateWithLifecycle()
+  val musicDays by viewModel.musicDays.collectAsStateWithLifecycle()
+  val customMantras by viewModel.customMantras.collectAsStateWithLifecycle()
+  val mantraVoiceSet by viewModel.mantraVoiceSet.collectAsStateWithLifecycle()
+  val mantraMusicSet by viewModel.mantraMusicSet.collectAsStateWithLifecycle()
+  val chakraConfig by viewModel.chakraConfig.collectAsStateWithLifecycle()
+  val mantraStudioState by viewModel.mantraStudioState.collectAsStateWithLifecycle()
+  val previewState by viewModel.previewState.collectAsStateWithLifecycle()
+  val studioState by viewModel.studioState.collectAsStateWithLifecycle()
+  val therapyState by viewModel.therapyState.collectAsStateWithLifecycle()
+  val qrTestUrl by viewModel.qrTestUrl.collectAsStateWithLifecycle()
+  val licenseStatus by viewModel.licenseStatus.collectAsStateWithLifecycle()
+  val activationFeedback by viewModel.activationFeedback.collectAsStateWithLifecycle()
+  val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
+  val userBanner by viewModel.userBanner.collectAsStateWithLifecycle()
+  var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
+
+  val allMantras = remember(customMantras) {
+    ChakraCatalog.chakraMantras + ChakraCatalog.sacredMantras + customMantras
+  }
+
+  LaunchedEffect(Unit) {
+    viewModel.refreshLicenseStatus()
+    viewModel.refreshMantraAudioStatus()
+  }
+
+  LaunchedEffect(userBanner) {
+    if (userBanner != null) {
+      delay(3000L)
+      viewModel.clearBanner()
+    }
+  }
+
+  Box(modifier = Modifier.fillMaxSize()) {
+    NavHost(
+      navController = navController,
+      startDestination = TutaKillaRoutes.PORTADA,
+    ) {
+      composable(TutaKillaRoutes.PORTADA) {
+        PortadaScreen(
+          licenseStatus = licenseStatus,
+          onOpenChakras = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.refreshMantraAudioStatus()
+              navController.navigate(TutaKillaRoutes.CHAKRA_EXPLORER)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenMantras = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.refreshMantraAudioStatus()
+              navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenTutaKillaHub = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              navController.navigate(TutaKillaRoutes.TUTA_KILLA_HUB)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenInfo = { navController.navigate(TutaKillaRoutes.INFO) },
+          onOpenQrTest = { navController.navigate(TutaKillaRoutes.QR_TEST) },
+          onOpenLicense = {
+            viewModel.refreshLicenseStatus()
+            initialLicensePlan = LicensePlan.PRO
+            navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.CHAKRA_EXPLORER) {
+        ChakraExplorerScreen(
+          mantraVoiceSet = mantraVoiceSet,
+          mantraMusicSet = mantraMusicSet,
+          onSelectFrequency = { freq ->
+            viewModel.selectChakraFrequency(freq)
+            navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
+          },
+          onOpenMantras = {
+            viewModel.refreshMantraAudioStatus()
+            navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+          },
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.CHAKRA_CONFIG) {
+        val selectedMantra =
+          allMantras.firstOrNull { it.id == chakraConfig.selectedMantraId }
+            ?: ChakraCatalog.defaultMantraFor(chakraConfig.frequency)
+        val isPlayingVoicePrev =
+          previewState.playingMantraId == selectedMantra.id &&
+            previewState.playingKind == AudioKind.VOICE
+        val isPlayingMusicPrev =
+          previewState.playingMantraId == selectedMantra.id &&
+            previewState.playingKind == AudioKind.MUSIC
+
+        ChakraConfigScreen(
+          config = chakraConfig,
+          selectedMantra = selectedMantra,
+          allMantras = allMantras,
+          mantraVoiceSet = mantraVoiceSet,
+          mantraMusicSet = mantraMusicSet,
+          canUseVoice = licenseStatus.canUseVoice,
+          isPlayingVoicePreview = isPlayingVoicePrev,
+          isPlayingMusicPreview = isPlayingMusicPrev,
+          previewProgress = previewState.progress,
+          onSelectAudioStyle = { viewModel.updateChakraAudioStyle(it) },
+          onSelectBinauralPreset = { viewModel.updateChakraBinauralPreset(it) },
+          onSelectDuration = { viewModel.updateChakraDuration(it) },
+          onSelectVoiceRepeat = { viewModel.updateChakraVoiceRepeatSeconds(it) },
+          onSelectMantra = { viewModel.selectMantraForChakraSession(it) },
+          onOpenMantraStudio = { mantraId ->
+            viewModel.stopPreviewPlayback()
+            viewModel.openMantraStudio(mantraId)
+            navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+          },
+          onToggleVoicePreview = {
+            viewModel.toggleMantraPreview(selectedMantra.id, AudioKind.VOICE)
+          },
+          onToggleMusicPreview = {
+            viewModel.toggleMantraPreview(selectedMantra.id, AudioKind.MUSIC)
+          },
+          onUpgradeToPro = {
+            viewModel.stopPreviewPlayback()
+            initialLicensePlan = LicensePlan.PRO
+            navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+          onStartSession = { mode ->
+            viewModel.refreshLicenseStatus()
+            if (!viewModel.licenseStatus.value.canUseSessions) {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            } else if (viewModel.startChakraSession(mode, isTestMode = false)) {
+              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+            }
+          },
+          onBack = {
+            viewModel.stopPreviewPlayback()
+            navController.popBackStack()
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.MANTRA_HUB) {
+        MantraHubScreen(
+          customMantras = customMantras,
+          mantraVoiceSet = mantraVoiceSet,
+          mantraMusicSet = mantraMusicSet,
+          onOpenMantraStudio = { mantra ->
+            viewModel.openMantraStudio(mantra.id)
+            navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+          },
+          onUseMantraInSession = { mantra ->
+            val targetFreq =
+              mantra.linkedFrequencyId?.let { ChakraCatalog.findById(it) }
+                ?: ChakraCatalog.sevenChakras[2] // 528 Hz harmonic default
+            viewModel.selectChakraFrequency(targetFreq)
+            viewModel.selectMantraForChakraSession(mantra.id)
+            navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
+          },
+          onCreateCustomMantra = { title, tag, text, meaning ->
+            viewModel.createCustomMantra(title, tag, text, meaning)
+          },
+          onDeleteCustomMantra = { viewModel.deleteCustomMantra(it) },
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.MANTRA_STUDIO) {
+        val currentMantra =
+          allMantras.firstOrNull { it.id == mantraStudioState.mantraId }
+            ?: ChakraCatalog.chakraMantras.first()
+        MantraDetailStudioScreen(
+          mantra = currentMantra,
+          studioState = mantraStudioState,
+          previewState = previewState,
+          canUseVoice = licenseStatus.canUseVoice,
+          onStartRecording = { viewModel.startMantraRecording() },
+          onStopAndSaveRecording = { viewModel.stopAndSaveMantraRecording() },
+          onCancelRecording = { viewModel.cancelMantraRecording() },
+          onToggleVoicePreview = {
+            viewModel.toggleMantraPreview(currentMantra.id, AudioKind.VOICE)
+          },
+          onToggleMusicPreview = {
+            viewModel.toggleMantraPreview(currentMantra.id, AudioKind.MUSIC)
+          },
+          onImportAudio = { kind, uri -> viewModel.importAudioForMantra(currentMantra.id, kind, uri) },
+          onDeleteAudio = { kind -> viewModel.deleteAudioForMantra(currentMantra.id, kind) },
+          onPermissionResult = { granted, permanentlyDenied ->
+            if (!granted) viewModel.showMantraMicPermissionHelp(permanentlyDenied)
+          },
+          onPermissionGrantedOnResume = {
+            viewModel.dismissMantraPermissionHelp()
+            viewModel.startMantraRecording()
+          },
+          onUseMantraInSession = {
+            viewModel.closeMantraStudio()
+            val targetFreq =
+              currentMantra.linkedFrequencyId?.let { ChakraCatalog.findById(it) }
+                ?: chakraConfig.frequency
+            viewModel.selectChakraFrequency(targetFreq)
+            viewModel.selectMantraForChakraSession(currentMantra.id)
+            navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
+          },
+          onUpgradeToPro = {
+            viewModel.closeMantraStudio()
+            initialLicensePlan = LicensePlan.PRO
+            navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+          onBack = {
+            viewModel.closeMantraStudio()
+            navController.popBackStack()
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.TUTA_KILLA_HUB) {
+        TutaKillaHubScreen(
+          onSelectSession = { session ->
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.selectSession(session)
+              navController.navigate(TutaKillaRoutes.SESSION_SELECT)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.SESSION_SELECT) {
+        val todayIndex = TutaKillaAffirmations.todayDayIndex()
+        val hasTodayVoice = voiceDays.getOrNull(todayIndex) == true
+        val hasAvailableMusic = musicDays.any { it }
+        val isPlayingVoicePreview =
+          previewState.playingKind == AudioKind.VOICE &&
+            previewState.playingDayIndex != null
+        val isPlayingMusicPreview =
+          previewState.playingKind == AudioKind.MUSIC &&
+            previewState.playingDayIndex != null
+        SessionSelectScreen(
+          sessionType = activeSession,
+          canUseVoice = licenseStatus.canUseVoice,
+          hasTodayVoice = hasTodayVoice,
+          hasAvailableMusic = hasAvailableMusic,
+          isPlayingVoicePreview = isPlayingVoicePreview,
+          isPlayingMusicPreview = isPlayingMusicPreview,
+          previewProgress = previewState.progress,
+          onBackToPortada = {
+            viewModel.stopPreviewPlayback()
+            navController.popBackStack()
+          },
+          onOpenRecording = {
+            viewModel.stopPreviewPlayback()
+            viewModel.refreshWeekStatus()
+            navController.navigate(TutaKillaRoutes.RECORDING)
+          },
+          onOpenQrTest = {
+            viewModel.stopPreviewPlayback()
+            navController.navigate(TutaKillaRoutes.QR_TEST)
+          },
+          onUpgradeToPro = {
+            viewModel.stopPreviewPlayback()
+            initialLicensePlan = LicensePlan.PRO
+            navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+          onToggleVoicePreview = { viewModel.toggleTodayVoicePreview() },
+          onToggleMusicPreview = { viewModel.toggleAvailableMusicPreview() },
+          onStartSession = { mode ->
+            viewModel.refreshLicenseStatus()
+            if (!viewModel.licenseStatus.value.canUseSessions) {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            } else {
+              viewModel.startTherapySession(activeSession, mode, isTestMode = false)
+              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+            }
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.RECORDING) {
+        RecordingScreen(
+          sessionType = activeSession,
+          voiceDays = voiceDays,
+          musicDays = musicDays,
+          onBack = { navController.popBackStack() },
+          onSelectDay = { dayIndex ->
+            viewModel.openRecordingStudio(dayIndex)
+            navController.navigate(TutaKillaRoutes.DAY_RECORDING)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.DAY_RECORDING) {
+        val dayIdx = studioState.dayIndex.coerceIn(0, 6)
+        DayDetailRecordingScreen(
+          sessionType = activeSession,
+          studioState = studioState,
+          hasVoice = voiceDays.getOrNull(dayIdx) == true,
+          hasMusic = musicDays.getOrNull(dayIdx) == true,
+          previewState = previewState,
+          onBackToDays = {
+            viewModel.closeRecordingStudio()
+            navController.popBackStack()
+          },
+          onSwitchDay = { newDay -> viewModel.openRecordingStudio(newDay) },
+          onStartRecording = { viewModel.startInAppRecording() },
+          onStopAndSaveRecording = { viewModel.stopAndSaveInAppRecording() },
+          onCancelRecording = { viewModel.cancelActiveRecording() },
+          onToggleVoicePreview = { viewModel.toggleStudioPreview() },
+          onImportAudio = { kind, uri -> viewModel.importAudioForDay(dayIdx, kind, uri) },
+          onDeleteAudio = { kind -> viewModel.deleteAudioForDay(dayIdx, kind) },
+          onToggleMusicPreview = { viewModel.toggleCardPreview(dayIdx, AudioKind.MUSIC) },
+          onPermissionResult = { granted, permanentlyDenied ->
+            if (!granted) viewModel.showMicrophonePermissionHelp(permanentlyDenied)
+          },
+          onPermissionGrantedOnResume = {
+            viewModel.dismissPermissionHelp()
+            viewModel.startInAppRecording()
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.INFO) {
+        InfoScreen(
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          }
+        )
+      }
+
+      composable(TutaKillaRoutes.QR_TEST) {
+        QrTestScreen(
+          qrUrl = qrTestUrl,
+          onUrlChange = { viewModel.updateQrTestUrl(it) },
+          onPlayQuickSolfeggioTone = { hz -> viewModel.playQuickSolfeggioTone(hz) },
+          onStopQuickTone = { viewModel.stopQuickTonePreview() },
+          onStartQuickChakraTest = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.selectChakraFrequency(ChakraCatalog.sevenChakras[2]) // 528 Hz
+              if (viewModel.startChakraSession(PlaybackMode.SCREEN_ONLY, isTestMode = true)) {
+                navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+              }
+            } else {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onStartQuickSessionTest = { sessionType ->
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.startTherapySession(sessionType, PlaybackMode.SCREEN_ONLY, isTestMode = true)
+              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+            } else {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onBack = {
+            viewModel.stopQuickTonePreview()
+            navController.popBackStack()
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.LICENSE) {
+        LicenseScreen(
+          licenseStatus = licenseStatus,
+          activationFeedback = activationFeedback,
+          updateResult = updateResult,
+          initialSelectedPlan = initialLicensePlan,
+          onActivateCode = { viewModel.activateLicenseCode(it) },
+          onCheckUpdates = { viewModel.checkForUpdates() },
+          onClearFeedback = { viewModel.clearActivationFeedback() },
+          onBack = {
+            viewModel.clearActivationFeedback()
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.ACTIVE_SESSION) {
+        ActiveSessionScreen(
+          state = therapyState,
+          onPause = { viewModel.pauseTherapySession() },
+          onResume = { viewModel.resumeTherapySession() },
+          onExit = {
+            viewModel.stopTherapySession()
+            navController.popBackStack()
+          },
+        )
+      }
+    }
+
+    AnimatedVisibility(
+      visible = userBanner != null,
+      enter = fadeIn(),
+      exit = fadeOut(),
+      modifier =
+        Modifier
+          .align(Alignment.BottomCenter)
+          .windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+      userBanner?.let { msg ->
+        Surface(
+          shape = RoundedCornerShape(14.dp),
+          color = DeepNightCard.copy(alpha = 0.96f),
+          border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.65f)),
+          shadowElevation = 6.dp,
+        ) {
+          Text(
+            text = msg,
+            color = Color.White,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
+          )
+        }
+      }
+    }
+  }
+}

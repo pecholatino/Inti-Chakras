@@ -1,0 +1,385 @@
+package com.example.ui.screens
+
+import android.app.Activity
+import android.view.WindowManager
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.model.ChakraAudioStyle
+import com.example.model.PlaybackMode
+import com.example.ui.TherapySessionState
+import com.example.ui.theme.AmberPhraseBorder
+
+@Composable
+fun ActiveSessionScreen(
+  state: TherapySessionState,
+  onPause: () -> Unit,
+  onResume: () -> Unit,
+  onExit: () -> Unit,
+) {
+  val context = LocalContext.current
+
+  // Keep screen awake during synchronized light + audio therapy
+  DisposableEffect(Unit) {
+    val window = (context as? Activity)?.window
+    window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    onDispose {
+      window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    }
+  }
+
+  BackHandler {
+    onExit()
+  }
+
+  val textColor = if (state.isDarkText) Color.Black else Color.White
+  val minutes = state.remainingSeconds / 60
+  val secs = state.remainingSeconds % 60
+  val formattedTime = "$minutes:${secs.toString().padStart(2, '0')}"
+
+  val chakra = state.chakraFrequency
+  val headerTitle =
+    if (state.isChakraSession && chakra != null) "${chakra.hz} Hz • ${chakra.spanishName.uppercase()}"
+    else state.sessionType.title
+  val headerSubtitle =
+    if (state.isChakraSession && chakra != null) "${chakra.orderLabel} (${chakra.sanskritName})"
+    else state.sessionType.subtitle
+  val displayEmoji =
+    if (state.isChakraSession && chakra != null) chakra.emoji else state.sessionType.emoji
+
+  val freqDetailLine =
+    if (state.isChakraSession && chakra != null) {
+      if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
+        "Izq: ${"%.2f".format(state.leftFreqHz)} Hz | Der: ${"%.2f".format(state.rightFreqHz)} Hz"
+      } else {
+        "Tono Puro Solfeggio: ${chakra.hz}.0 Hz (Izq = Der)"
+      }
+    } else {
+      "Izq: 200.0 Hz | Der: ${"%.1f".format(200.0 + state.hzActual)} Hz"
+    }
+
+  val mainHzDisplay =
+    if (state.isChakraSession && chakra != null) {
+      if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
+        "${chakra.hz} Hz · Pulso ${"%.2f".format(state.binauralPreset.beatHz).trimEnd('0').trimEnd('.')} Hz"
+      } else {
+        "${chakra.hz} Hz • Luz Respiración"
+      }
+    } else {
+      "${"%.1f".format(state.hzActual)} Hz"
+    }
+
+  val guidingPhrase =
+    if (state.isChakraSession) {
+      state.activeMantra?.text ?: chakra?.defaultMantraText.orEmpty()
+    } else {
+      state.todayAffirmation.text
+    }
+
+  val modeLabel =
+    if (state.isChakraSession && chakra != null) {
+      when (state.mode) {
+        PlaybackMode.VOICE ->
+          "🔊 Mi voz recitando mantra cada ${state.voiceRepeatSeconds} seg"
+        PlaybackMode.MUSIC -> "🎵 Audio/música de mantra + ${chakra.hz} Hz"
+        PlaybackMode.SCREEN_ONLY -> "✨ Luz sincronizada + ${chakra.hz} Hz"
+      }
+    } else {
+      when (state.mode) {
+        PlaybackMode.VOICE ->
+          "🔊 con voz - Sonará tu voz de ${state.todayAffirmation.dayName} cada 45 seg"
+        PlaybackMode.MUSIC -> "🎵 con música - Tu música suave + tono binaural"
+        PlaybackMode.SCREEN_ONLY -> "✨ solo pantalla - Solo luz + sonido"
+      }
+    }
+
+  BoxWithConstraints(
+    modifier =
+      Modifier
+        .fillMaxSize()
+        .background(state.backgroundColor)
+        .windowInsetsPadding(WindowInsets.safeDrawing),
+    contentAlignment = Alignment.TopCenter,
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .widthIn(max = 420.dp)
+          .fillMaxWidth()
+          .heightIn(min = maxHeight)
+          .verticalScroll(rememberScrollState())
+          .padding(horizontal = 20.dp, vertical = 14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+      // Top indicator showing which Chakra or Tuta Killa session is running
+      Surface(
+        modifier = Modifier.fillMaxWidth().testTag("session_active_header"),
+        shape = RoundedCornerShape(16.dp),
+        color = textColor.copy(alpha = 0.10f),
+        border = BorderStroke(1.dp, textColor.copy(alpha = 0.22f)),
+      ) {
+        Column(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(
+            text = headerTitle,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 1.5.sp,
+            color = textColor,
+            textAlign = TextAlign.Center,
+          )
+          Text(
+            text = headerSubtitle,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = textColor.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+          )
+        }
+      }
+
+      Spacer(modifier = Modifier.height(10.dp))
+
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+      ) {
+        Text(text = displayEmoji, fontSize = 50.sp)
+
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Text(
+          text = state.phaseName,
+          fontSize = 15.sp,
+          fontWeight = FontWeight.Bold,
+          letterSpacing = 2.2.sp,
+          color = textColor.copy(alpha = 0.92f),
+          textAlign = TextAlign.Center,
+        )
+
+        Text(
+          text = formattedTime,
+          fontSize = 82.sp,
+          fontWeight = FontWeight.Black,
+          color = textColor,
+          lineHeight = 88.sp,
+        )
+
+        Text(
+          text = mainHzDisplay,
+          fontSize = 17.sp,
+          fontWeight = FontWeight.SemiBold,
+          color = textColor.copy(alpha = 0.92f),
+          textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(5.dp))
+
+        Text(
+          text = freqDetailLine,
+          fontSize = 12.sp,
+          color = textColor.copy(alpha = 0.72f),
+          textAlign = TextAlign.Center,
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text(
+          text = state.colorLabel,
+          fontSize = 13.sp,
+          color = textColor.copy(alpha = 0.85f),
+        )
+        Text(
+          text = state.rgbLabel,
+          fontSize = 11.5.sp,
+          color = textColor.copy(alpha = 0.62f),
+        )
+
+        Spacer(modifier = Modifier.height(14.dp))
+
+        // Guiding Mantra / Affirmation Box
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
+          color = textColor.copy(alpha = 0.10f),
+          border = BorderStroke(1.dp, textColor.copy(alpha = 0.22f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            if (state.isChakraSession) {
+              Text(
+                text = "🕉️ MANTRA GUÍA • ${state.activeMantra?.bijaOrTag ?: chakra?.bijaMantra.orEmpty()}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.sp,
+                color = textColor.copy(alpha = 0.8f),
+              )
+              Spacer(modifier = Modifier.height(4.dp))
+            }
+            Text(
+              text = "“$guidingPhrase”",
+              fontSize = 15.5.sp,
+              fontWeight = FontWeight.Bold,
+              fontStyle = FontStyle.Italic,
+              lineHeight = 22.sp,
+              color = textColor.copy(alpha = 0.95f),
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Surface(
+          shape = CircleShape,
+          color = textColor.copy(alpha = 0.14f),
+        ) {
+          Text(
+            text = modeLabel,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp),
+          )
+        }
+
+        if (state.isPaused) {
+          Spacer(modifier = Modifier.height(10.dp))
+          Text(
+            text = "⏸ PAUSADO",
+            fontSize = 14.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 2.sp,
+            color = textColor,
+          )
+        }
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          if (!state.isPaused) {
+            Surface(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .minimumInteractiveComponentSize()
+                  .clip(CircleShape)
+                  .clickable(onClick = onPause)
+                  .testTag("btn_sesion_pausar"),
+              shape = CircleShape,
+              color = Color.White,
+            ) {
+              Box(
+                modifier = Modifier.padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "⏸ Pausar",
+                  color = Color.Black,
+                  fontSize = 15.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+          } else {
+            Surface(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .minimumInteractiveComponentSize()
+                  .clip(CircleShape)
+                  .clickable(onClick = onResume)
+                  .testTag("btn_sesion_continuar"),
+              shape = CircleShape,
+              color = AmberPhraseBorder,
+            ) {
+              Box(
+                modifier = Modifier.padding(vertical = 14.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = "▶ Continuar",
+                  color = Color.Black,
+                  fontSize = 15.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+          }
+
+          Surface(
+            modifier =
+              Modifier
+                .weight(1f)
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(onClick = onExit)
+                .testTag("btn_sesion_salir"),
+            shape = CircleShape,
+            color = textColor.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, textColor.copy(alpha = 0.35f)),
+          ) {
+            Box(
+              modifier = Modifier.padding(vertical = 14.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "✕ Salir",
+                color = textColor,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+          }
+        }
+      }
+
+      Spacer(modifier = Modifier.height(4.dp))
+    }
+  }
+}
