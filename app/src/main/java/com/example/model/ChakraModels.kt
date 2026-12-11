@@ -19,6 +19,20 @@ enum class ChakraAudioStyle(
     title = "Solfeggio + Pulso Binaural",
     subtitle = "Frecuencia centrada + onda cerebral (usa audífonos)",
   ),
+  SOLFEGGIO_8D(
+    title = "8D Envolvente",
+    subtitle = "Rotación espacial 360° con la frecuencia Solfeggio (usa audífonos)",
+  ),
+}
+
+enum class Spatial8DSpeed(
+  val cycleSeconds: Double,
+  val label: String,
+  val shortDesc: String,
+) {
+  SLOW(12.0, "Suave 12s", "Giro meditativo lento"),
+  MEDIUM(8.0, "Armónico 8s", "Órbita 8D clásica"),
+  DYNAMIC(5.0, "Activo 5s", "Envolvente dinámico"),
 }
 
 enum class BinauralWavePreset(

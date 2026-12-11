@@ -4,6 +4,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
@@ -20,6 +21,8 @@ import kotlinx.coroutines.launch
  * 1) Classic Tuta Killa binaural entrainment (200 Hz left / 200 + beat Hz right).
  * 2) Pure Solfeggio tones (174..963 Hz equal in both ears).
  * 3) Centered Solfeggio + Binaural pulse (solfeggio - beat/2 left, solfeggio + beat/2 right).
+ * 4) 8D Spatial Envolvente (360° equal-power panning + interaural phase ITD + front/back depth
+ *    envelope + gentle sub-octave harmonic warmth around the exact Solfeggio frequency).
  *
  * Applies continuous phase accumulation, smooth fade-in, and equal-loudness attenuation
  * so higher Solfeggio frequencies (741, 852, 963 Hz) sound warm and gentle without clipping.
@@ -32,6 +35,8 @@ class BinauralEngine {
   @Volatile private var targetLeftHz: Double = 200.0
   @Volatile private var targetRightHz: Double = 214.0
   @Volatile private var targetAmplitudeScale: Double = 0.58
+  @Volatile private var isSpatial8DMode: Boolean = false
+  @Volatile private var targetOrbitHz: Double = 1.0 / 8.0
   @Volatile private var isPaused: Boolean = false
   @Volatile private var isRunning: Boolean = false
 
@@ -41,6 +46,7 @@ class BinauralEngine {
   /** Classic Tuta Killa mode: 200 Hz left carrier + (200 + beatHz) right carrier. */
   fun start(initialBeatHz: Double = 14.0) {
     val safeBeat = initialBeatHz.coerceIn(0.5, 40.0)
+    isSpatial8DMode = false
     startStereo(
       leftHz = defaultBaseFreqHz,
       rightHz = defaultBaseFreqHz + safeBeat,
@@ -56,11 +62,31 @@ class BinauralEngine {
   fun startSolfeggio(solfeggioHz: Double, binauralBeatHz: Double = 0.0) {
     val safeCarrier = solfeggioHz.coerceIn(80.0, 1200.0)
     val safeBeat = binauralBeatHz.coerceIn(0.0, 40.0)
+    isSpatial8DMode = false
     val left = if (safeBeat > 0.0) safeCarrier - (safeBeat / 2.0) else safeCarrier
     val right = if (safeBeat > 0.0) safeCarrier + (safeBeat / 2.0) else safeCarrier
     startStereo(
       leftHz = left,
       rightHz = right,
+      amplitudeScale = loudnessAdjustedScale(safeCarrier),
+    )
+  }
+
+  /**
+   * 8D Envolvente mode:
+   * Orbits the exact [solfeggioHz] frequency 360° around the listener's head using:
+   * - Constant-power stereo panning (velvety L/R sweep with soft presence floor)
+   * - Exact Interaural Time Difference (ITD ~0.35 ms max) via continuous phase offset
+   * - Front-to-back acoustic warmth modulation + subtle sub-octave harmonic body (14%)
+   */
+  fun startSolfeggio8D(solfeggioHz: Double, orbitCycleSeconds: Double = 8.0) {
+    val safeCarrier = solfeggioHz.coerceIn(80.0, 1200.0)
+    val safeCycle = orbitCycleSeconds.coerceIn(3.0, 20.0)
+    isSpatial8DMode = true
+    targetOrbitHz = 1.0 / safeCycle
+    startStereo(
+      leftHz = safeCarrier,
+      rightHz = safeCarrier,
       amplitudeScale = loudnessAdjustedScale(safeCarrier),
     )
   }
@@ -109,7 +135,10 @@ class BinauralEngine {
         val pcmBuffer = ShortArray(framesPerChunk * 2)
         var phaseLeft = 0.0
         var phaseRight = 0.0
+        var subPhase = 0.0
+        var orbitPhase = 0.0
         val twoPi = 2.0 * PI
+        val halfPi = PI / 2.0
         var currentGain = 0.0
         var smoothLeftHz = targetLeftHz
         var smoothRightHz = targetRightHz
@@ -123,27 +152,73 @@ class BinauralEngine {
           val desiredLeft = targetLeftHz
           val desiredRight = targetRightHz
           val maxAmplitude = targetAmplitudeScale * Short.MAX_VALUE
+          val spatial8D = isSpatial8DMode
+          val orbitInc = twoPi * targetOrbitHz / sampleRate
 
           for (i in 0 until framesPerChunk) {
             if (currentGain < 1.0) {
               currentGain = (currentGain + 0.00045).coerceAtMost(1.0)
             }
-            // Gentle frequency smoothing avoids clicks when beat Hz updates
             smoothLeftHz += (desiredLeft - smoothLeftHz) * 0.002
             smoothRightHz += (desiredRight - smoothRightHz) * 0.002
 
-            val phaseIncLeft = twoPi * smoothLeftHz / sampleRate
-            val phaseIncRight = twoPi * smoothRightHz / sampleRate
+            if (spatial8D) {
+              // 8D 360° spatial orbit around the listener's head
+              val pan = sin(orbitPhase)   // -1 (Left) .. +1 (Right)
+              val depth = cos(orbitPhase) // +1 (Front) .. -1 (Back)
 
-            val sampleL = (sin(phaseLeft) * maxAmplitude * currentGain).roundToInt().toShort()
-            val sampleR = (sin(phaseRight) * maxAmplitude * currentGain).roundToInt().toShort()
-            pcmBuffer[i * 2] = sampleL
-            pcmBuffer[i * 2 + 1] = sampleR
+              // Equal-power panning mapped softly to [0.10, 0.90] so wrap-around feels enveloping
+              val panNorm = 0.5 + 0.40 * pan
+              val gainL = cos(panNorm * halfPi)
+              val gainR = sin(panNorm * halfPi)
 
-            phaseLeft += phaseIncLeft
-            if (phaseLeft >= twoPi) phaseLeft -= twoPi
-            phaseRight += phaseIncRight
-            if (phaseRight >= twoPi) phaseRight -= twoPi
+              // Front-to-back acoustic envelope (warmer/softer behind head, brighter in front)
+              val depthEnv = 0.80 + 0.20 * depth
+
+              // Pure mathematical Interaural Time Difference (max ±0.35 ms) as exact phase offset
+              val maxItdSec = 0.00035
+              val itdRad = twoPi * smoothLeftHz * (maxItdSec * pan)
+
+              // Normalized Solfeggio fundamental (86%) + warm sub-octave body (14%) -> peak <= 1.0
+              val subMix = 0.10 + 0.04 * (1.0 - depth) * 0.5
+              val fundMix = 1.0 - subMix
+
+              val waveL = fundMix * sin(phaseLeft + itdRad) + subMix * sin(subPhase + itdRad * 0.5)
+              val waveR = fundMix * sin(phaseLeft - itdRad) + subMix * sin(subPhase - itdRad * 0.5)
+
+              val sampleL = (waveL * gainL * depthEnv * maxAmplitude * currentGain)
+                .roundToInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+              val sampleR = (waveR * gainR * depthEnv * maxAmplitude * currentGain)
+                .roundToInt()
+                .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
+                .toShort()
+
+              pcmBuffer[i * 2] = sampleL
+              pcmBuffer[i * 2 + 1] = sampleR
+
+              val phaseInc = twoPi * smoothLeftHz / sampleRate
+              phaseLeft += phaseInc
+              if (phaseLeft >= twoPi) phaseLeft -= twoPi
+              subPhase += phaseInc * 0.5
+              if (subPhase >= twoPi) subPhase -= twoPi
+              orbitPhase += orbitInc
+              if (orbitPhase >= twoPi) orbitPhase -= twoPi
+            } else {
+              val phaseIncLeft = twoPi * smoothLeftHz / sampleRate
+              val phaseIncRight = twoPi * smoothRightHz / sampleRate
+
+              val sampleL = (sin(phaseLeft) * maxAmplitude * currentGain).roundToInt().toShort()
+              val sampleR = (sin(phaseRight) * maxAmplitude * currentGain).roundToInt().toShort()
+              pcmBuffer[i * 2] = sampleL
+              pcmBuffer[i * 2 + 1] = sampleR
+
+              phaseLeft += phaseIncLeft
+              if (phaseLeft >= twoPi) phaseLeft -= twoPi
+              phaseRight += phaseIncRight
+              if (phaseRight >= twoPi) phaseRight -= twoPi
+            }
           }
 
           runCatching {

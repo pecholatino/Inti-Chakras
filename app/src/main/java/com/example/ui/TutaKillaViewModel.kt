@@ -23,8 +23,10 @@ import com.example.model.MantraCategory
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.SessionType
+import com.example.model.Spatial8DSpeed
 import com.example.model.TutaKillaAffirmations
 import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.Job
@@ -87,6 +89,7 @@ data class ChakraSessionConfig(
   val frequency: ChakraFrequency = ChakraCatalog.sevenChakras[2], // 528 Hz default
   val audioStyle: ChakraAudioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
   val binauralPreset: BinauralWavePreset = BinauralWavePreset.THETA,
+  val spatial8DSpeed: Spatial8DSpeed = Spatial8DSpeed.MEDIUM,
   val durationMinutes: Int = 15,
   val voiceRepeatSeconds: Int = 30,
   val selectedMantraId: String = ChakraCatalog.defaultMantraFor(ChakraCatalog.sevenChakras[2]).id,
@@ -101,6 +104,8 @@ data class TherapySessionState(
   val chakraFrequency: ChakraFrequency? = null,
   val chakraAudioStyle: ChakraAudioStyle = ChakraAudioStyle.PURE_SOLFEGGIO,
   val binauralPreset: BinauralWavePreset = BinauralWavePreset.THETA,
+  val spatial8DSpeed: Spatial8DSpeed = Spatial8DSpeed.MEDIUM,
+  val spatial8DAngleRad: Float = 0f,
   val activeMantra: MantraItem? = null,
   val voiceRepeatSeconds: Int = 45,
   val mode: PlaybackMode = PlaybackMode.SCREEN_ONLY,
@@ -268,6 +273,10 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun updateChakraBinauralPreset(preset: BinauralWavePreset) {
     _chakraConfig.update { it.copy(binauralPreset = preset) }
+  }
+
+  fun updateChakra8DSpeed(speed: Spatial8DSpeed) {
+    _chakraConfig.update { it.copy(spatial8DSpeed = speed) }
   }
 
   fun updateChakraDuration(minutes: Int) {
@@ -606,8 +615,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     val leftHz = if (isBinaural) freq.hz - (beatHz / 2.0) else freq.hz.toDouble()
     val rightHz = if (isBinaural) freq.hz + (beatHz / 2.0) else freq.hz.toDouble()
     val phaseLabel =
-      if (isBinaural) "${freq.hz} Hz + ${cfg.binauralPreset.label}"
-      else "TONO PURO • ${freq.hz} Hz"
+      when (cfg.audioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${freq.hz} Hz + ${cfg.binauralPreset.label}"
+        ChakraAudioStyle.SOLFEGGIO_8D -> "8D ENVOLVENTE • ${freq.hz} Hz"
+        ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${freq.hz} Hz"
+      }
 
     therapyStartMs = System.currentTimeMillis()
     therapyLastFrameMs = therapyStartMs
@@ -622,6 +634,8 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         chakraFrequency = freq,
         chakraAudioStyle = cfg.audioStyle,
         binauralPreset = cfg.binauralPreset,
+        spatial8DSpeed = cfg.spatial8DSpeed,
+        spatial8DAngleRad = 0f,
         activeMantra = mantra,
         voiceRepeatSeconds = cfg.voiceRepeatSeconds,
         mode = mode,
@@ -637,7 +651,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         isDarkText = freq.isLightColor,
       )
 
-    binauralEngine.startSolfeggio(freq.hz.toDouble(), beatHz)
+    when (cfg.audioStyle) {
+      ChakraAudioStyle.SOLFEGGIO_8D ->
+        binauralEngine.startSolfeggio8D(freq.hz.toDouble(), cfg.spatial8DSpeed.cycleSeconds)
+      ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+        binauralEngine.startSolfeggio(freq.hz.toDouble(), beatHz)
+      ChakraAudioStyle.PURE_SOLFEGGIO ->
+        binauralEngine.startSolfeggio(freq.hz.toDouble(), 0.0)
+    }
 
     if (mode == PlaybackMode.MUSIC && musicFile != null) {
       sessionExtraPlayer.playFile(file = musicFile, volume = 0.55f, looping = true)
@@ -692,21 +713,34 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             if (dt > 0.05 || dt < 0.0) dt = 0.016
             therapyLastFrameMs = now
 
+            var orbitAngleRad = state.spatial8DAngleRad
             val factor =
-              if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
-                // Synchronized gentle light pulse matching the active binaural beat Hz
-                val beat = state.binauralPreset.beatHz
-                therapyPhaseAccum += beat * dt
-                val phaseFrac = therapyPhaseAccum % 1.0
-                val isAlpha = beat in 7.5..12.5
-                val depth = if (isAlpha) 0.55 else 0.42
-                val pulse = 0.5 + 0.5 * sin(2.0 * PI * phaseFrac)
-                ((1.0 - depth) + (depth * pulse)).coerceIn(0.42, 1.0)
-              } else {
-                // Calm meditative breathing glow (~5.5 second cycle) for Pure Solfeggio tone
-                therapyPhaseAccum += 0.18 * dt
-                val breathe = 0.5 + 0.5 * sin(2.0 * PI * (therapyPhaseAccum % 1.0))
-                0.68 + (0.32 * breathe)
+              when (state.chakraAudioStyle) {
+                ChakraAudioStyle.SOLFEGGIO_BINAURAL -> {
+                  // Synchronized gentle light pulse matching the active binaural beat Hz
+                  val beat = state.binauralPreset.beatHz
+                  therapyPhaseAccum += beat * dt
+                  val phaseFrac = therapyPhaseAccum % 1.0
+                  val isAlpha = beat in 7.5..12.5
+                  val depth = if (isAlpha) 0.55 else 0.42
+                  val pulse = 0.5 + 0.5 * sin(2.0 * PI * phaseFrac)
+                  ((1.0 - depth) + (depth * pulse)).coerceIn(0.42, 1.0)
+                }
+                ChakraAudioStyle.SOLFEGGIO_8D -> {
+                  // Synchronized 360° spatial orbit glow matching the 8D rotation cycle
+                  val cycleSecs = state.spatial8DSpeed.cycleSeconds.coerceAtLeast(3.0)
+                  therapyPhaseAccum += (1.0 / cycleSecs) * dt
+                  val angle = 2.0 * PI * (therapyPhaseAccum % 1.0)
+                  orbitAngleRad = angle.toFloat()
+                  val depthGlow = 0.5 + 0.5 * cos(angle)
+                  (0.70 + (0.30 * depthGlow)).coerceIn(0.65, 1.0)
+                }
+                ChakraAudioStyle.PURE_SOLFEGGIO -> {
+                  // Calm meditative breathing glow (~5.5 second cycle) for Pure Solfeggio tone
+                  therapyPhaseAccum += 0.18 * dt
+                  val breathe = 0.5 + 0.5 * sin(2.0 * PI * (therapyPhaseAccum % 1.0))
+                  0.68 + (0.32 * breathe)
+                }
               }
 
             val r = (freq.rgb[0] * factor).roundToInt().coerceIn(0, 255)
@@ -719,6 +753,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
                 backgroundColor = Color(r, g, b),
                 isDarkText = luminance > 152.0,
                 rgbLabel = "RGB $r,$g,$b",
+                spatial8DAngleRad = orbitAngleRad,
               )
             }
           }
@@ -732,6 +767,18 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     stopPreviewPlayback()
     stopQuickTonePreview()
     binauralEngine.startSolfeggio(hz.toDouble(), 0.0)
+    quickToneJob =
+      viewModelScope.launch {
+        delay(durationMs)
+        binauralEngine.stop()
+      }
+  }
+
+  /** Short 8-second 8D Envolvente 360° preview tone for Quick Test (headphones recommended). */
+  fun playQuickSolfeggio8D(hz: Int, durationMs: Long = 8000L) {
+    stopPreviewPlayback()
+    stopQuickTonePreview()
+    binauralEngine.startSolfeggio8D(hz.toDouble(), 8.0)
     quickToneJob =
       viewModelScope.launch {
         delay(durationMs)
@@ -1257,10 +1304,13 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     }
     val resumedPhase =
       if (state.isChakraSession && state.chakraFrequency != null) {
-        if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
-          "${state.chakraFrequency.hz} Hz + ${state.binauralPreset.label}"
-        } else {
-          "TONO PURO • ${state.chakraFrequency.hz} Hz"
+        when (state.chakraAudioStyle) {
+          ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+            "${state.chakraFrequency.hz} Hz + ${state.binauralPreset.label}"
+          ChakraAudioStyle.SOLFEGGIO_8D ->
+            "8D ENVOLVENTE • ${state.chakraFrequency.hz} Hz"
+          ChakraAudioStyle.PURE_SOLFEGGIO ->
+            "TONO PURO • ${state.chakraFrequency.hz} Hz"
         }
       } else {
         val hz = state.hzActual

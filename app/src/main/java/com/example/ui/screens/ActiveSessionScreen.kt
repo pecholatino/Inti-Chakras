@@ -4,6 +4,7 @@ import android.app.Activity
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +35,9 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
@@ -45,6 +49,8 @@ import com.example.model.ChakraAudioStyle
 import com.example.model.PlaybackMode
 import com.example.ui.TherapySessionState
 import com.example.ui.theme.AmberPhraseBorder
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun ActiveSessionScreen(
@@ -85,10 +91,13 @@ fun ActiveSessionScreen(
 
   val freqDetailLine =
     if (state.isChakraSession && chakra != null) {
-      if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
-        "Izq: ${"%.2f".format(state.leftFreqHz)} Hz | Der: ${"%.2f".format(state.rightFreqHz)} Hz"
-      } else {
-        "Tono Puro Solfeggio: ${chakra.hz}.0 Hz (Izq = Der)"
+      when (state.chakraAudioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+          "Izq: ${"%.2f".format(state.leftFreqHz)} Hz | Der: ${"%.2f".format(state.rightFreqHz)} Hz"
+        ChakraAudioStyle.SOLFEGGIO_8D ->
+          "8D Envolvente 360° · ${chakra.hz} Hz · Giro ${state.spatial8DSpeed.cycleSeconds.toInt()}s (Audífonos)"
+        ChakraAudioStyle.PURE_SOLFEGGIO ->
+          "Tono Puro Solfeggio: ${chakra.hz}.0 Hz (Izq = Der)"
       }
     } else {
       "Izq: 200.0 Hz | Der: ${"%.1f".format(200.0 + state.hzActual)} Hz"
@@ -96,10 +105,13 @@ fun ActiveSessionScreen(
 
   val mainHzDisplay =
     if (state.isChakraSession && chakra != null) {
-      if (state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL) {
-        "${chakra.hz} Hz · Pulso ${"%.2f".format(state.binauralPreset.beatHz).trimEnd('0').trimEnd('.')} Hz"
-      } else {
-        "${chakra.hz} Hz • Luz Respiración"
+      when (state.chakraAudioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+          "${chakra.hz} Hz · Pulso ${"%.2f".format(state.binauralPreset.beatHz).trimEnd('0').trimEnd('.')} Hz"
+        ChakraAudioStyle.SOLFEGGIO_8D ->
+          "🌀 ${chakra.hz} Hz • 8D Envolvente"
+        ChakraAudioStyle.PURE_SOLFEGGIO ->
+          "${chakra.hz} Hz • Luz Respiración"
       }
     } else {
       "${"%.1f".format(state.hzActual)} Hz"
@@ -220,6 +232,14 @@ fun ActiveSessionScreen(
           color = textColor.copy(alpha = 0.72f),
           textAlign = TextAlign.Center,
         )
+
+        if (state.isChakraSession && state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_8D) {
+          Spacer(modifier = Modifier.height(10.dp))
+          Spatial8DOrbitVisualizer(
+            angleRad = state.spatial8DAngleRad,
+            accentColor = textColor,
+          )
+        }
 
         Spacer(modifier = Modifier.height(8.dp))
 
@@ -381,5 +401,67 @@ fun ActiveSessionScreen(
 
       Spacer(modifier = Modifier.height(4.dp))
     }
+  }
+}
+
+@Composable
+private fun Spatial8DOrbitVisualizer(
+  angleRad: Float,
+  accentColor: Color,
+) {
+  Row(
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.spacedBy(10.dp),
+    modifier = Modifier.testTag("visualizer_8d_orbit"),
+  ) {
+    Text(
+      text = "IZQ",
+      fontSize = 10.sp,
+      fontWeight = FontWeight.Black,
+      letterSpacing = 1.sp,
+      color = accentColor.copy(alpha = 0.7f),
+    )
+    Canvas(modifier = Modifier.size(68.dp)) {
+      val center = Offset(size.width / 2f, size.height / 2f)
+      val radius = size.minDimension * 0.38f
+
+      // Outer 360° orbit path
+      drawCircle(
+        color = accentColor.copy(alpha = 0.28f),
+        radius = radius,
+        center = center,
+        style = Stroke(width = 2.dp.toPx()),
+      )
+      // Subtle center head / listener marker
+      drawCircle(
+        color = accentColor.copy(alpha = 0.22f),
+        radius = 6.dp.toPx(),
+        center = center,
+      )
+
+      // Orbiting 8D sound source (sin = Left/Right, cos = Front/Back)
+      val x = center.x + radius * sin(angleRad.toDouble()).toFloat()
+      val y = center.y - radius * cos(angleRad.toDouble()).toFloat()
+      val dotCenter = Offset(x, y)
+
+      // Soft halo around the active sound point
+      drawCircle(
+        color = accentColor.copy(alpha = 0.25f),
+        radius = 10.dp.toPx(),
+        center = dotCenter,
+      )
+      drawCircle(
+        color = accentColor,
+        radius = 5.dp.toPx(),
+        center = dotCenter,
+      )
+    }
+    Text(
+      text = "DER",
+      fontSize = 10.sp,
+      fontWeight = FontWeight.Black,
+      letterSpacing = 1.sp,
+      color = accentColor.copy(alpha = 0.7f),
+    )
   }
 }

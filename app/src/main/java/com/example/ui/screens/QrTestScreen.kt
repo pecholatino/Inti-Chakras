@@ -96,6 +96,7 @@ fun QrTestScreen(
   qrUrl: String,
   onUrlChange: (String) -> Unit,
   onPlayQuickSolfeggioTone: (Int) -> Unit,
+  onPlayQuickSolfeggio8D: (Int) -> Unit,
   onStopQuickTone: () -> Unit,
   onStartQuickChakraTest: () -> Unit,
   onStartQuickSessionTest: (SessionType) -> Unit,
@@ -499,6 +500,13 @@ fun QrTestScreen(
               fgColor = Color.Black,
               testTag = "btn_test_tono_528",
               onClick = { onPlayQuickSolfeggioTone(528) },
+            )
+            QuickTestButton(
+              label = "🌀 Probar 8D Envolvente 528 Hz (8 seg • Audífonos)",
+              bgColor = Color(0xFF00ACC1),
+              fgColor = Color.White,
+              testTag = "btn_test_8d_528",
+              onClick = { onPlayQuickSolfeggio8D(528) },
             )
             QuickTestButton(
               label = "🌙 TEST Tuta Killa Sueño (60 seg)",

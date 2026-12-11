@@ -101,7 +101,7 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
       InfoCard(title = "✅ Cómo utilizar Inti Chakras (Paso a paso)") {
         InfoParagraph(
           "1. Entra a 🌈 7 Chakras y Solfeggio y elige la frecuencia o chakra que deseas armonizar (de 174 a 963 Hz).\n" +
-            "2. Elige entre Tono Puro Solfeggio (ideal incluso sin audífonos) o Solfeggio + Pulso Binaural (usa audífonos para el efecto binaural).\n" +
+            "2. Elige entre Tono Puro Solfeggio (ideal incluso sin audífonos), Solfeggio + Pulso Binaural o 8D Envolvente 360° (usa audífonos para Binaural y 8D).\n" +
             "3. Selecciona la duración (5 a 30 min) y el mantra guía que quieres ver o escuchar.\n" +
             "4. Baja la luz del cuarto, colócate cómodo, respira lento y deja que el color sincronizado y el sonido te guíen."
         )
@@ -126,7 +126,7 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
         }
       }
 
-      InfoCard(title = "🎧 Tono Puro vs. Solfeggio + Pulso Binaural") {
+      InfoCard(title = "🎧 Tono Puro, Binaural y 8D Envolvente") {
         StepBox(
           title = "1. Tono puro Solfeggio (Izq = Der)",
           body =
@@ -138,7 +138,12 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
             "Centra la frecuencia Solfeggio entre ambos oídos separando el oído izquierdo y derecho según el ritmo elegido: Delta (2 Hz), Theta (6 Hz), Schumann (7.83 Hz) o Alfa (10 Hz). La luz del chakra pulsa en sincronía exacta con ese ritmo.",
         )
         StepBox(
-          title = "3. Volumen cuidado en frecuencias agudas",
+          title = "3. Sonido 8D Envolvente 360° (Usa audífonos)",
+          body =
+            "Hace girar la frecuencia Solfeggio exacta elegida (174 a 963 Hz) en una órbita espacial continua de 360° alrededor de tu cabeza con paneo de potencia constante, desfase interaural suave y profundidad frente-atrás. Puedes elegir giro Suave (12s), Armónico (8s) o Activo (5s).",
+        )
+        StepBox(
+          title = "4. Volumen cuidado en frecuencias agudas",
           body =
             "Nuestro motor ajusta automáticamente la amplitud en frecuencias altas (741, 852 y 963 Hz) para que el sonido sea siempre dulce, cálido y sin fatiga auditiva.",
         )

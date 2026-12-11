@@ -57,6 +57,7 @@ import com.example.model.BinauralWavePreset
 import com.example.model.ChakraAudioStyle
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
+import com.example.model.Spatial8DSpeed
 import com.example.ui.ChakraSessionConfig
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.theme.CreamText
@@ -92,6 +93,7 @@ fun ChakraConfigScreen(
   previewProgress: Float,
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
   onSelectBinauralPreset: (BinauralWavePreset) -> Unit,
+  onSelect8DSpeed: (Spatial8DSpeed) -> Unit,
   onSelectDuration: (Int) -> Unit,
   onSelectVoiceRepeat: (Int) -> Unit,
   onSelectMantra: (String) -> Unit,
@@ -301,10 +303,22 @@ fun ChakraConfigScreen(
 
           Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             ChakraAudioStyle.entries.forEach { style ->
               val selected = config.audioStyle == style
+              val styleTitle =
+                when (style) {
+                  ChakraAudioStyle.PURE_SOLFEGGIO -> "🎵 Puro"
+                  ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "🎧 Binaural"
+                  ChakraAudioStyle.SOLFEGGIO_8D -> "🌀 8D 360°"
+                }
+              val styleSub =
+                when (style) {
+                  ChakraAudioStyle.PURE_SOLFEGGIO -> "${freq.hz} Hz"
+                  ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${freq.hz} + pulso"
+                  ChakraAudioStyle.SOLFEGGIO_8D -> "${freq.hz} envolvente"
+                }
               Surface(
                 modifier =
                   Modifier
@@ -322,26 +336,24 @@ fun ChakraConfigScreen(
                   ),
               ) {
                 Column(
-                  modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                  modifier = Modifier.padding(horizontal = 5.dp, vertical = 8.dp),
                   horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                   Text(
-                    text =
-                      if (style == ChakraAudioStyle.PURE_SOLFEGGIO) "🎵 Tono Puro"
-                      else "🎧 + Binaural",
-                    fontSize = 12.5.sp,
+                    text = styleTitle,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Black,
                     color = if (selected) MoonGold else Color.White,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                   )
                   Spacer(modifier = Modifier.height(2.dp))
                   Text(
-                    text =
-                      if (style == ChakraAudioStyle.PURE_SOLFEGGIO) "${freq.hz} Hz exactos"
-                      else "${freq.hz} Hz + pulso",
-                    fontSize = 10.5.sp,
+                    text = styleSub,
+                    fontSize = 9.5.sp,
                     color = MutedLavender,
                     textAlign = TextAlign.Center,
+                    maxLines = 1,
                   )
                 }
               }
@@ -376,6 +388,42 @@ fun ChakraConfigScreen(
                 ) {
                   Text(
                     text = preset.label,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (active) DeepNightCard else Color.White,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                  )
+                }
+              }
+            }
+          } else if (config.audioStyle == ChakraAudioStyle.SOLFEGGIO_8D) {
+            Text(
+              text = "Sonido envolvente 360° a ${freq.hz} Hz alrededor de tu cabeza (usa audífonos):",
+              fontSize = 11.sp,
+              color = CreamText.copy(alpha = 0.88f),
+            )
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Spatial8DSpeed.entries.forEach { speed ->
+                val active = config.spatial8DSpeed == speed
+                Surface(
+                  modifier =
+                    Modifier
+                      .clip(CircleShape)
+                      .clickable { onSelect8DSpeed(speed) }
+                      .testTag("opt_8d_${speed.name.lowercase()}"),
+                  shape = CircleShape,
+                  color = if (active) MoonGold else NightIndigoBg,
+                  border =
+                    BorderStroke(
+                      1.dp,
+                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                    ),
+                ) {
+                  Text(
+                    text = speed.label,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (active) DeepNightCard else Color.White,
@@ -688,7 +736,7 @@ fun ChakraConfigScreen(
       text = {
         Text(
           text =
-            "Tu Plan Básico incluye los 7 Chakras, 174/285 Hz, luz sincronizada, tono puro/binaural, mantras guía y música.\n\nPara grabar y escuchar tus mantras con tu propia voz, actualiza al Plan PRO."
+            "Tu Plan Básico incluye los 7 Chakras, 174/285 Hz, luz sincronizada, tono puro/binaural/8D, mantras guía y música.\n\nPara grabar y escuchar tus mantras con tu propia voz, actualiza al Plan PRO."
         )
       },
       confirmButton = {

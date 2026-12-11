@@ -218,6 +218,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           previewProgress = previewState.progress,
           onSelectAudioStyle = { viewModel.updateChakraAudioStyle(it) },
           onSelectBinauralPreset = { viewModel.updateChakraBinauralPreset(it) },
+          onSelect8DSpeed = { viewModel.updateChakra8DSpeed(it) },
           onSelectDuration = { viewModel.updateChakraDuration(it) },
           onSelectVoiceRepeat = { viewModel.updateChakraVoiceRepeatSeconds(it) },
           onSelectMantra = { viewModel.selectMantraForChakraSession(it) },
@@ -451,6 +452,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           qrUrl = qrTestUrl,
           onUrlChange = { viewModel.updateQrTestUrl(it) },
           onPlayQuickSolfeggioTone = { hz -> viewModel.playQuickSolfeggioTone(hz) },
+          onPlayQuickSolfeggio8D = { hz -> viewModel.playQuickSolfeggio8D(hz) },
           onStopQuickTone = { viewModel.stopQuickTonePreview() },
           onStartQuickChakraTest = {
             viewModel.refreshLicenseStatus()
