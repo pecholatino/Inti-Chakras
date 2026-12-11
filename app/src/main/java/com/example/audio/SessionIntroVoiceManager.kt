@@ -3,6 +3,8 @@ package com.example.audio
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
@@ -317,13 +319,39 @@ class SessionIntroVoiceManager(private val context: Context) {
     val existing = localTts
     if (existing != null && localTtsReady) return existing
 
-    val engine = initTtsEngine(null) ?: initTtsEngine("com.google.android.tts")
+    // Prefer Google Speech Services (com.google.android.tts) first for natural neural female
+    // Spanish voices instead of robotic OEM defaults; fall back to system default if unavailable.
+    val googleEngine = initTtsEngine("com.google.android.tts")
+    val engine =
+      if (googleEngine != null && hasAnySpanishVoice(googleEngine)) {
+        googleEngine
+      } else {
+        runCatching { googleEngine?.shutdown() }
+        initTtsEngine(null)
+      }
     if (engine != null) {
       localTts = engine
       localTtsReady = true
     }
     return engine
   }
+
+  private fun hasAnySpanishVoice(tts: TextToSpeech): Boolean {
+    val voices = runCatching { tts.voices }.getOrNull().orEmpty()
+    if (voices.any { it.locale?.language.equals("es", ignoreCase = true) }) return true
+    val avail = runCatching { tts.isLanguageAvailable(Locale.forLanguageTag("es-US")) }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+    return avail >= TextToSpeech.LANG_AVAILABLE
+  }
+
+  private fun isInternetAvailable(): Boolean =
+    runCatching {
+      val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+        ?: return false
+      val network = cm.activeNetwork ?: return false
+      val caps = cm.getNetworkCapabilities(network) ?: return false
+      caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+    }.getOrDefault(false)
 
   private fun configureSoothingSpanishVoice(tts: TextToSpeech) {
     runCatching {
@@ -334,15 +362,19 @@ class SessionIntroVoiceManager(private val context: Context) {
           .build()
       )
 
-      val bestVoice = selectBestSoothingSpanishVoice(tts)
+      val bestVoice = selectBestSoothingSpanishVoice(tts, allowNetwork = isInternetAvailable())
       if (bestVoice != null) {
+        runCatching { tts.setLanguage(bestVoice.locale) }
         tts.voice = bestVoice
-        Log.d(TAG, "Selected soothing local Spanish voice: ${bestVoice.name} (quality=${bestVoice.quality})")
+        Log.d(
+          TAG,
+          "Selected female Spanish voice: ${bestVoice.name} (quality=${bestVoice.quality}, network=${bestVoice.isNetworkConnectionRequired})",
+        )
       } else {
         val preferredLocales =
           listOf(
-            Locale.forLanguageTag("es-MX"),
             Locale.forLanguageTag("es-US"),
+            Locale.forLanguageTag("es-MX"),
             Locale.forLanguageTag("es-ES"),
           )
         for (locale in preferredLocales) {
@@ -353,16 +385,19 @@ class SessionIntroVoiceManager(private val context: Context) {
         }
       }
 
-      // Slow, gentle, serene cadence — distinctly warmer and calmer than default GPS voice.
-      tts.setSpeechRate(0.76f)
-      tts.setPitch(0.92f)
+      // Natural, warm, calm feminine cadence without metallic pitch/time-stretch distortion.
+      tts.setSpeechRate(0.86f)
+      tts.setPitch(1.03f)
     }.onFailure {
       Log.w(TAG, "Could not apply custom voice tuning to local TTS", it)
     }
   }
 
-  private fun selectBestSoothingSpanishVoice(tts: TextToSpeech): Voice? {
-    val spanishVoices =
+  private fun selectBestSoothingSpanishVoice(
+    tts: TextToSpeech,
+    allowNetwork: Boolean,
+  ): Voice? {
+    val allSpanishVoices =
       runCatching { tts.voices }
         .getOrNull()
         .orEmpty()
@@ -370,27 +405,89 @@ class SessionIntroVoiceManager(private val context: Context) {
           voice.locale?.language.equals("es", ignoreCase = true) &&
             !voice.features.contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)
         }
-    if (spanishVoices.isEmpty()) return null
+    if (allSpanishVoices.isEmpty()) return null
 
-    val femaleHints = listOf("sfb", "eef", "sfs", "esd", "esf", "f00", "female", "paulina", "monica", "elena", "laura", "sabina", "dalia", "paloma", "ana")
-    val maleHints = listOf("male", "jorge", "diego", "carlos", "sfd", "esb", "m00", "antonio", "raul")
-    val latamCountries = setOf("MX", "CO", "US", "AR", "PE", "CL", "EC", "VE")
+    val usableVoices =
+      if (allowNetwork) {
+        allSpanishVoices
+      } else {
+        allSpanishVoices.filter { !it.isNetworkConnectionRequired }.ifEmpty { allSpanishVoices }
+      }
 
-    return spanishVoices.maxByOrNull { voice ->
+    // Verified Google Android TTS (com.google.android.tts) female Spanish voice IDs:
+    // es-US: sfb (warm LatAm female), esf (soft LatAm female)
+    // es-ES: eea (soft female), eec (warm female), eee (gentle female), ana (female)
+    val confirmedGoogleFemaleIds = listOf("-x-sfb", "-x-esf", "-x-eea", "-x-eec", "-x-eee", "-x-ana")
+    val otherFemaleHints =
+      listOf(
+        "smtf", "f00", "f01", "f02", "smtl01", "smtl02", "female", "mujer",
+        "paulina", "monica", "elena", "laura", "sabina", "dalia", "paloma",
+        "lucia", "sofia", "carmen", "marisol", "isabella", "valentina", "camila", "maria",
+      )
+    // Verified MALE voice IDs (including Google es-us-x-esd / esc / sfd and es-es-x-eeb / eed / eef)
+    val confirmedMaleHints =
+      listOf(
+        "-x-esd", "-x-esc", "-x-sfd", "-x-sfe", "-x-eeb", "-x-eed", "-x-eef",
+        "smtm", "m00", "m01", "m02", "male", "hombre",
+        "jorge", "diego", "carlos", "antonio", "raul", "miguel", "pablo", "mateo", "enrique", "sergio", "alvaro",
+      )
+    val latamCountries = setOf("US", "MX", "CO", "AR", "PE", "CL", "EC", "VE")
+
+    return usableVoices.maxByOrNull { voice ->
       val lowerName = voice.name.lowercase()
+      val lowerFeatures = voice.features.orEmpty().joinToString(" ").lowercase()
+      val combined = "$lowerName $lowerFeatures"
+
       var score = 0
+
+      // Strongly prioritize confirmed female voices and strictly reject male voices
+      val isConfirmedMale =
+        confirmedMaleHints.any { hint ->
+          if (hint == "male") {
+            // Avoid matching "female" when checking for "male"
+            Regex("(?<!fe)\\bmale\\b").containsMatchIn(combined)
+          } else {
+            hint in combined
+          }
+        }
+      val isGoogleFemale = confirmedGoogleFemaleIds.any { it in lowerName }
+      val isOtherFemale = otherFemaleHints.any { it in combined }
+
+      when {
+        isConfirmedMale -> score -= 400
+        isGoogleFemale -> score += 160
+        isOtherFemale -> score += 100
+      }
+
+      // Avoid generic legacy fallback packs like "es-us-language" when neural voices exist
+      if (lowerName.endsWith("-language")) {
+        score -= 70
+      }
+
+      // Favor Google's HD Neural/WaveNet network female voices when online (far smoother than local)
+      if (allowNetwork && voice.isNetworkConnectionRequired && (isGoogleFemale || isOtherFemale)) {
+        score += 45
+      } else if (!allowNetwork && !voice.isNetworkConnectionRequired) {
+        score += 35
+      }
+
+      // Prefer specific smoothest female voices first: es-us-x-sfb / es-us-x-esf / es-es-x-eea
+      if ("-x-sfb" in lowerName) score += 28
+      else if ("-x-esf" in lowerName) score += 26
+      else if ("-x-eea" in lowerName) score += 22
+      else if ("-x-eec" in lowerName) score += 18
+
       score +=
         when {
-          voice.quality >= Voice.QUALITY_VERY_HIGH -> 45
-          voice.quality >= Voice.QUALITY_HIGH -> 30
+          voice.quality >= Voice.QUALITY_VERY_HIGH -> 35
+          voice.quality >= Voice.QUALITY_HIGH -> 25
           voice.quality >= Voice.QUALITY_NORMAL -> 10
-          else -> -25
+          else -> -30
         }
-      if (!voice.isNetworkConnectionRequired) score += 20
-      if (femaleHints.any { it in lowerName }) score += 22
-      if (maleHints.any { it in lowerName }) score -= 25
-      if (voice.locale?.country?.uppercase() in latamCountries) score += 10
-      else if (voice.locale?.country?.equals("ES", ignoreCase = true) == true) score += 6
+
+      if (voice.locale?.country?.uppercase() in latamCountries) score += 12
+      else if (voice.locale?.country?.equals("ES", ignoreCase = true) == true) score += 8
+
       score
     }
   }
@@ -478,7 +575,7 @@ class SessionIntroVoiceManager(private val context: Context) {
         val utteranceId = "${batchId}_phrase_$index"
         tts.speak(phrase, mode, params, utteranceId)
         if (index < phrases.lastIndex) {
-          val pauseMs = if (index == phrases.lastIndex - 1) 950L else 680L
+          val pauseMs = if (index == phrases.lastIndex - 1) 1050L else 760L
           tts.playSilentUtterance(pauseMs, TextToSpeech.QUEUE_ADD, "${batchId}_pause_$index")
         }
       }
