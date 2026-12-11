@@ -5,6 +5,8 @@ import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -25,13 +27,12 @@ import java.nio.ByteOrder
 import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 
 private const val TAG = "SessionIntroVoice"
 private const val TTS_TIMEOUT_MS = 40_000L
@@ -71,6 +72,8 @@ class SessionIntroVoiceManager(private val context: Context) {
 
   private var mediaPlayer: MediaPlayer? = null
   private var isPaused: Boolean = false
+
+  private val mainHandler = Handler(Looper.getMainLooper())
 
   @Volatile
   private var localTts: TextToSpeech? = null
@@ -282,35 +285,44 @@ class SessionIntroVoiceManager(private val context: Context) {
     }
   }
 
+  private suspend fun initTtsEngine(enginePackage: String? = null): TextToSpeech? =
+    withContext(Dispatchers.Main) {
+      val statusDeferred = CompletableDeferred<Int>()
+      val engine =
+        runCatching {
+          if (enginePackage == null) {
+            TextToSpeech(context.applicationContext) { status ->
+              statusDeferred.complete(status)
+            }
+          } else {
+            TextToSpeech(
+              context.applicationContext,
+              { status -> statusDeferred.complete(status) },
+              enginePackage,
+            )
+          }
+        }.getOrNull() ?: return@withContext null
+
+      val status = withTimeoutOrNull(LOCAL_TTS_INIT_TIMEOUT_MS) { statusDeferred.await() }
+      if (status == TextToSpeech.SUCCESS) {
+        configureSoothingSpanishVoice(engine)
+        engine
+      } else {
+        runCatching { engine.shutdown() }
+        null
+      }
+    }
+
   private suspend fun ensureLocalTts(): TextToSpeech? {
     val existing = localTts
     if (existing != null && localTtsReady) return existing
 
-    return withContext(Dispatchers.Main) {
-      withTimeoutOrNull(LOCAL_TTS_INIT_TIMEOUT_MS) {
-        suspendCancellableCoroutine<TextToSpeech?> { cont ->
-          var engineRef: TextToSpeech? = null
-          engineRef =
-            TextToSpeech(context.applicationContext) { status ->
-              val engine = engineRef
-              if (status == TextToSpeech.SUCCESS && engine != null) {
-                configureSoothingSpanishVoice(engine)
-                localTts = engine
-                localTtsReady = true
-                if (cont.isActive) cont.resume(engine)
-              } else {
-                runCatching { engine?.shutdown() }
-                if (cont.isActive) cont.resume(null)
-              }
-            }
-          cont.invokeOnCancellation {
-            if (!localTtsReady) {
-              runCatching { engineRef?.shutdown() }
-            }
-          }
-        }
-      }
+    val engine = initTtsEngine(null) ?: initTtsEngine("com.google.android.tts")
+    if (engine != null) {
+      localTts = engine
+      localTtsReady = true
     }
+    return engine
   }
 
   private fun configureSoothingSpanishVoice(tts: TextToSpeech) {
@@ -428,7 +440,7 @@ class SessionIntroVoiceManager(private val context: Context) {
               val callback = localTtsOnCompleted
               localTtsOnCompleted = null
               localTtsOnError = null
-              callback?.invoke()
+              mainHandler.post { callback?.invoke() }
             }
           }
 
@@ -439,7 +451,7 @@ class SessionIntroVoiceManager(private val context: Context) {
               val callback = localTtsOnError
               localTtsOnCompleted = null
               localTtsOnError = null
-              callback?.invoke("No se pudo reproducir la voz guía local.")
+              mainHandler.post { callback?.invoke("No se pudo reproducir la voz guía local.") }
             }
           }
 
@@ -449,7 +461,7 @@ class SessionIntroVoiceManager(private val context: Context) {
               val callback = localTtsOnError
               localTtsOnCompleted = null
               localTtsOnError = null
-              callback?.invoke("No se pudo reproducir la voz guía local.")
+              mainHandler.post { callback?.invoke("No se pudo reproducir la voz guía local.") }
             }
           }
         }
