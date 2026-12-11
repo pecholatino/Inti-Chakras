@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,6 +43,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +62,10 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
+import com.example.model.TreatmentAudioSlot
+import com.example.model.TreatmentAudioStudioState
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.TreatmentAudioStudioPanel
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -71,26 +77,56 @@ import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SlateCardSurface
 import com.example.ui.theme.SuccessEmerald
 
+enum class MantraHubTab {
+  WELCOME,
+  CLOSING,
+  CHAKRA,
+  SACRED,
+  CUSTOM,
+}
+
 @Composable
 fun MantraHubScreen(
   customMantras: List<MantraItem>,
   mantraVoiceSet: Set<String>,
   mantraMusicSet: Set<String>,
+  treatmentAudioState: TreatmentAudioStudioState,
+  initialTab: MantraHubTab = MantraHubTab.WELCOME,
+  onStartTreatmentRecording: (TreatmentAudioSlot) -> Unit,
+  onStopAndSaveTreatmentRecording: () -> Unit,
+  onCancelTreatmentRecording: () -> Unit,
+  onImportTreatmentAudio: (TreatmentAudioSlot, Uri) -> Unit,
+  onToggleTreatmentPreview: (TreatmentAudioSlot) -> Unit,
+  onDeleteTreatmentAudio: (TreatmentAudioSlot) -> Unit,
+  onTreatmentPermissionResult: (TreatmentAudioSlot, Boolean, Boolean) -> Unit,
+  onDismissTreatmentPermissionHelp: () -> Unit,
+  onStopTreatmentStudioOnExit: () -> Unit,
   onOpenMantraStudio: (MantraItem) -> Unit,
   onUseMantraInSession: (MantraItem) -> Unit,
   onCreateCustomMantra: (title: String, tag: String, text: String, meaning: String) -> Unit,
   onDeleteCustomMantra: (String) -> Unit,
   onBackToPortada: () -> Unit,
 ) {
-  var activeTab by remember { mutableStateOf(MantraCategory.CHAKRA) }
+  var activeTab by remember { mutableStateOf(initialTab) }
   var showCreateDialog by remember { mutableStateOf(false) }
   var deleteTarget by remember { mutableStateOf<MantraItem?>(null) }
 
+  LaunchedEffect(initialTab) {
+    activeTab = initialTab
+  }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      onStopTreatmentStudioOnExit()
+    }
+  }
+
   val displayedMantras =
     when (activeTab) {
-      MantraCategory.CHAKRA -> ChakraCatalog.chakraMantras
-      MantraCategory.SACRED -> ChakraCatalog.sacredMantras
-      MantraCategory.CUSTOM -> customMantras
+      MantraHubTab.CHAKRA -> ChakraCatalog.chakraMantras
+      MantraHubTab.SACRED -> ChakraCatalog.sacredMantras
+      MantraHubTab.CUSTOM -> customMantras
+      MantraHubTab.WELCOME, MantraHubTab.CLOSING -> emptyList()
     }
 
   Box(
@@ -176,7 +212,63 @@ fun MantraHubScreen(
         }
       }
 
-      // 3 Category tabs
+      // Dedicated 2 Tabs: Audio de Inicio (Bienvenida) & Audio de Cierre (Final)
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          val treatmentTabs =
+            listOf(
+              Triple(
+                MantraHubTab.WELCOME,
+                if (treatmentAudioState.hasWelcomeAudio) "🌅 Inicio • Bienvenida ✅"
+                else "🌅 Inicio • Bienvenida",
+                Color(0xFFF5D36F),
+              ),
+              Triple(
+                MantraHubTab.CLOSING,
+                if (treatmentAudioState.hasClosingAudio) "🌙 Cierre • Final ✅"
+                else "🌙 Cierre • Final",
+                Color(0xFFA78BFA),
+              ),
+            )
+          treatmentTabs.forEach { (tab, label, accent) ->
+            val selected = activeTab == tab
+            Surface(
+              modifier =
+                Modifier
+                  .weight(1f)
+                  .minimumInteractiveComponentSize()
+                  .clip(RoundedCornerShape(14.dp))
+                  .clickable { activeTab = tab }
+                  .testTag("tab_treatment_${tab.name.lowercase()}"),
+              shape = RoundedCornerShape(14.dp),
+              color = if (selected) accent else DeepNightCard,
+              border =
+                BorderStroke(
+                  if (selected) 1.5.dp else 1.dp,
+                  if (selected) accent else accent.copy(alpha = 0.45f),
+                ),
+            ) {
+              Box(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+                contentAlignment = Alignment.Center,
+              ) {
+                Text(
+                  text = label,
+                  color = if (selected) DeepNightCard else accent,
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.Black,
+                  maxLines = 1,
+                )
+              }
+            }
+          }
+        }
+      }
+
+      // 3 Mantra Category tabs
       item {
         Row(
           modifier = Modifier.fillMaxWidth(),
@@ -184,9 +276,9 @@ fun MantraHubScreen(
         ) {
           val tabs =
             listOf(
-              MantraCategory.CHAKRA to "🌈 Chakras (9)",
-              MantraCategory.SACRED to "🕉️ Sagrados (6)",
-              MantraCategory.CUSTOM to "✨ Míos (${customMantras.size})",
+              MantraHubTab.CHAKRA to "🌈 Chakras (9)",
+              MantraHubTab.SACRED to "🕉️ Sagrados (6)",
+              MantraHubTab.CUSTOM to "✨ Míos (${customMantras.size})",
             )
           tabs.forEach { (cat, label) ->
             val selected = activeTab == cat
@@ -223,7 +315,25 @@ fun MantraHubScreen(
         }
       }
 
-      if (displayedMantras.isEmpty()) {
+      if (activeTab == MantraHubTab.WELCOME || activeTab == MantraHubTab.CLOSING) {
+        val activeSlot =
+          if (activeTab == MantraHubTab.WELCOME) TreatmentAudioSlot.WELCOME
+          else TreatmentAudioSlot.CLOSING
+        item(key = "treatment_studio_${activeSlot.name}") {
+          TreatmentAudioStudioPanel(
+            slot = activeSlot,
+            state = treatmentAudioState,
+            onStartRecording = onStartTreatmentRecording,
+            onStopAndSaveRecording = onStopAndSaveTreatmentRecording,
+            onCancelRecording = onCancelTreatmentRecording,
+            onImportAudio = onImportTreatmentAudio,
+            onTogglePreview = onToggleTreatmentPreview,
+            onDeleteAudio = onDeleteTreatmentAudio,
+            onPermissionResult = onTreatmentPermissionResult,
+            onDismissPermissionHelp = onDismissTreatmentPermissionHelp,
+          )
+        }
+      } else if (displayedMantras.isEmpty()) {
         item {
           Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -287,7 +397,7 @@ fun MantraHubScreen(
       onDismiss = { showCreateDialog = false },
       onSave = { title, tag, text, meaning ->
         onCreateCustomMantra(title, tag, text, meaning)
-        activeTab = MantraCategory.CUSTOM
+        activeTab = MantraHubTab.CUSTOM
         showCreateDialog = false
       },
     )

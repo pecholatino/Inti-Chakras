@@ -36,6 +36,8 @@ class BinauralEngine {
   @Volatile private var targetRightHz: Double = 214.0
   @Volatile private var targetAmplitudeScale: Double = 0.58
   @Volatile private var targetDuckGain: Double = 1.0
+  @Volatile private var targetEnvelopeGain: Double = 1.0
+  @Volatile private var envelopeStepPerSample: Double = 1.0 / (44100.0 * 1.6)
   @Volatile private var isSpatial8DMode: Boolean = false
   @Volatile private var targetOrbitHz: Double = 1.0 / 8.0
   @Volatile private var isPaused: Boolean = false
@@ -45,13 +47,14 @@ class BinauralEngine {
   private var generatorJob: Job? = null
 
   /** Classic Tuta Killa mode: 200 Hz left carrier + (200 + beatHz) right carrier. */
-  fun start(initialBeatHz: Double = 14.0) {
+  fun start(initialBeatHz: Double = 14.0, startSilently: Boolean = false) {
     val safeBeat = initialBeatHz.coerceIn(0.5, 40.0)
     isSpatial8DMode = false
     startStereo(
       leftHz = defaultBaseFreqHz,
       rightHz = defaultBaseFreqHz + safeBeat,
       amplitudeScale = loudnessAdjustedScale(defaultBaseFreqHz),
+      startSilently = startSilently,
     )
   }
 
@@ -60,7 +63,11 @@ class BinauralEngine {
    * - When [binauralBeatHz] <= 0.0 -> pure Solfeggio sine wave in both channels.
    * - When [binauralBeatHz] > 0.0 -> centered binaural split around [solfeggioHz].
    */
-  fun startSolfeggio(solfeggioHz: Double, binauralBeatHz: Double = 0.0) {
+  fun startSolfeggio(
+    solfeggioHz: Double,
+    binauralBeatHz: Double = 0.0,
+    startSilently: Boolean = false,
+  ) {
     val safeCarrier = solfeggioHz.coerceIn(80.0, 1200.0)
     val safeBeat = binauralBeatHz.coerceIn(0.0, 40.0)
     isSpatial8DMode = false
@@ -70,6 +77,7 @@ class BinauralEngine {
       leftHz = left,
       rightHz = right,
       amplitudeScale = loudnessAdjustedScale(safeCarrier),
+      startSilently = startSilently,
     )
   }
 
@@ -80,7 +88,11 @@ class BinauralEngine {
    * - Exact Interaural Time Difference (ITD ~0.35 ms max) via continuous phase offset
    * - Front-to-back acoustic warmth modulation + subtle sub-octave harmonic body (14%)
    */
-  fun startSolfeggio8D(solfeggioHz: Double, orbitCycleSeconds: Double = 8.0) {
+  fun startSolfeggio8D(
+    solfeggioHz: Double,
+    orbitCycleSeconds: Double = 8.0,
+    startSilently: Boolean = false,
+  ) {
     val safeCarrier = solfeggioHz.coerceIn(80.0, 1200.0)
     val safeCycle = orbitCycleSeconds.coerceIn(3.0, 20.0)
     isSpatial8DMode = true
@@ -89,14 +101,23 @@ class BinauralEngine {
       leftHz = safeCarrier,
       rightHz = safeCarrier,
       amplitudeScale = loudnessAdjustedScale(safeCarrier),
+      startSilently = startSilently,
     )
   }
 
-  private fun startStereo(leftHz: Double, rightHz: Double, amplitudeScale: Double) {
+  private fun startStereo(
+    leftHz: Double,
+    rightHz: Double,
+    amplitudeScale: Double,
+    startSilently: Boolean = false,
+  ) {
     stop()
     targetLeftHz = leftHz
     targetRightHz = rightHz
     targetAmplitudeScale = amplitudeScale.coerceIn(0.18, 0.60)
+    targetDuckGain = 1.0
+    targetEnvelopeGain = if (startSilently) 0.0 else 1.0
+    envelopeStepPerSample = 1.0 / (sampleRate * 0.65)
     isPaused = false
     isRunning = true
 
@@ -140,7 +161,7 @@ class BinauralEngine {
         var orbitPhase = 0.0
         val twoPi = 2.0 * PI
         val halfPi = PI / 2.0
-        var currentGain = 0.0
+        var smoothEnvelopeGain = 0.0
         var smoothLeftHz = targetLeftHz
         var smoothRightHz = targetRightHz
         var smoothAmpScale = targetAmplitudeScale
@@ -156,18 +177,25 @@ class BinauralEngine {
           val desiredRight = targetRightHz
           val desiredAmpScale = targetAmplitudeScale
           val desiredDuck = targetDuckGain
+          val desiredEnvelope = targetEnvelopeGain
+          val envStep = envelopeStepPerSample
           val spatial8D = isSpatial8DMode
           val orbitInc = twoPi * targetOrbitHz / sampleRate
 
           for (i in 0 until framesPerChunk) {
-            if (currentGain < 1.0) {
-              currentGain = (currentGain + 0.00045).coerceAtMost(1.0)
+            if (smoothEnvelopeGain < desiredEnvelope) {
+              smoothEnvelopeGain = (smoothEnvelopeGain + envStep).coerceAtMost(desiredEnvelope)
+            } else if (smoothEnvelopeGain > desiredEnvelope) {
+              smoothEnvelopeGain = (smoothEnvelopeGain - envStep).coerceAtLeast(desiredEnvelope)
             }
+            // Cosine S-curve shaping for velvety fade-in / fade-out without clicks
+            val shapedEnvelope = 0.5 * (1.0 - cos(PI * smoothEnvelopeGain.coerceIn(0.0, 1.0)))
+
             smoothLeftHz += (desiredLeft - smoothLeftHz) * 0.0008
             smoothRightHz += (desiredRight - smoothRightHz) * 0.0008
             smoothAmpScale += (desiredAmpScale - smoothAmpScale) * 0.0004
             smoothDuckGain += (desiredDuck - smoothDuckGain) * 0.00018
-            val maxAmplitude = smoothAmpScale * smoothDuckGain * Short.MAX_VALUE
+            val maxAmplitude = smoothAmpScale * smoothDuckGain * shapedEnvelope * Short.MAX_VALUE
 
             if (spatial8D) {
               // 8D 360° spatial orbit around the listener's head
@@ -193,11 +221,11 @@ class BinauralEngine {
               val waveL = fundMix * sin(phaseLeft + itdRad) + subMix * sin(subPhase + itdRad * 0.5)
               val waveR = fundMix * sin(phaseLeft - itdRad) + subMix * sin(subPhase - itdRad * 0.5)
 
-              val sampleL = (waveL * gainL * depthEnv * maxAmplitude * currentGain)
+              val sampleL = (waveL * gainL * depthEnv * maxAmplitude)
                 .roundToInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()
-              val sampleR = (waveR * gainR * depthEnv * maxAmplitude * currentGain)
+              val sampleR = (waveR * gainR * depthEnv * maxAmplitude)
                 .roundToInt()
                 .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt())
                 .toShort()
@@ -216,8 +244,8 @@ class BinauralEngine {
               val phaseIncLeft = twoPi * smoothLeftHz / sampleRate
               val phaseIncRight = twoPi * smoothRightHz / sampleRate
 
-              val sampleL = (sin(phaseLeft) * maxAmplitude * currentGain).roundToInt().toShort()
-              val sampleR = (sin(phaseRight) * maxAmplitude * currentGain).roundToInt().toShort()
+              val sampleL = (sin(phaseLeft) * maxAmplitude).roundToInt().toShort()
+              val sampleR = (sin(phaseRight) * maxAmplitude).roundToInt().toShort()
               pcmBuffer[i * 2] = sampleL
               pcmBuffer[i * 2 + 1] = sampleR
 
@@ -266,9 +294,32 @@ class BinauralEngine {
     targetAmplitudeScale = loudnessAdjustedScale(safeCarrier)
   }
 
-  /** Gently lowers background frequency bed while the soothing intro voice speaks. */
+  /** Gently lowers background frequency bed while secondary audio plays. */
   fun setDucked(ducked: Boolean) {
     targetDuckGain = if (ducked) 0.36 else 1.0
+  }
+
+  /**
+   * Smoothly ramps the master frequency envelope to [targetGain] (0.0 = total silence,
+   * 1.0 = full program loudness) over [durationMs] using a cosine S-curve.
+   */
+  fun fadeTo(targetGain: Double, durationMs: Long = 1600L) {
+    val safeMs = durationMs.coerceAtLeast(80L)
+    envelopeStepPerSample = 1.0 / (sampleRate * (safeMs / 1000.0))
+    targetEnvelopeGain = targetGain.coerceIn(0.0, 1.0)
+  }
+
+  fun fadeIn(durationMs: Long = 1600L) {
+    fadeTo(1.0, durationMs)
+  }
+
+  fun fadeOut(durationMs: Long = 1600L) {
+    fadeTo(0.0, durationMs)
+  }
+
+  suspend fun fadeOutAndWait(durationMs: Long = 1600L) {
+    fadeOut(durationMs)
+    delay(durationMs + 80L)
   }
 
   /**

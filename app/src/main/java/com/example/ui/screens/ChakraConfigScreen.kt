@@ -97,6 +97,8 @@ fun ChakraConfigScreen(
   previewProgress: Float,
   introVoiceEnabled: Boolean,
   introVoiceState: IntroVoiceUiState,
+  hasWelcomeAudio: Boolean,
+  hasClosingAudio: Boolean,
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
   onSelectBinauralPreset: (BinauralWavePreset) -> Unit,
   onSelect8DSpeed: (Spatial8DSpeed) -> Unit,
@@ -105,6 +107,7 @@ fun ChakraConfigScreen(
   onSelectMantra: (String) -> Unit,
   onToggleIntroVoice: (Boolean) -> Unit,
   onPreviewIntroVoice: (IntroVoiceKey) -> Unit,
+  onOpenTreatmentAudioTabs: () -> Unit,
   onOpenMantraStudio: (String) -> Unit,
   onToggleVoicePreview: () -> Unit,
   onToggleMusicPreview: () -> Unit,
@@ -582,6 +585,48 @@ fun ChakraConfigScreen(
                   checkedTrackColor = MoonGold,
                 ),
             )
+          }
+
+          HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+          Surface(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onOpenTreatmentAudioTabs)
+                .testTag("btn_chakra_open_welcome_closing"),
+            shape = RoundedCornerShape(12.dp),
+            color = NightIndigoBg,
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "🌅 Inicio / 🌙 Cierre (Audio solo)",
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = MoonGold,
+                )
+                Text(
+                  text =
+                    "Inicio: ${if (hasWelcomeAudio) "✅ Listo" else "Opcional"}  •  Cierre: ${if (hasClosingAudio) "✅ Listo" else "Opcional"}",
+                  fontSize = 10.sp,
+                  color = MutedLavender,
+                )
+              }
+              Text(
+                text = "Grabar / Subir →",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Black,
+                color = MoonGoldWarm,
+              )
+            }
           }
         }
       }

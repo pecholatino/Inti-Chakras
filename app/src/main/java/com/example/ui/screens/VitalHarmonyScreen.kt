@@ -77,6 +77,8 @@ fun VitalHarmonyScreen(
   introVoiceEnabled: Boolean,
   introVoiceState: IntroVoiceUiState,
   hasCustomIntroAudio: Boolean,
+  hasWelcomeAudio: Boolean,
+  hasClosingAudio: Boolean,
   onSelectJourneyMode: (VitalJourneyMode) -> Unit,
   onSelectMinutesPerChakra: (Int) -> Unit,
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
@@ -86,6 +88,7 @@ fun VitalHarmonyScreen(
   onPreviewIntroVoice: (IntroVoiceKey) -> Unit,
   onImportCustomIntroAudio: (Uri) -> Unit,
   onDeleteCustomIntroAudio: () -> Unit,
+  onOpenTreatmentAudioTabs: () -> Unit,
   onStartVitalSession: (PlaybackMode) -> Unit,
   onOpenIndividualChakras: () -> Unit,
   onOpenMantras: () -> Unit,
@@ -654,6 +657,48 @@ fun VitalHarmonyScreen(
                   )
                 }
               }
+            }
+          }
+
+          HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+          Surface(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .minimumInteractiveComponentSize()
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onOpenTreatmentAudioTabs)
+                .testTag("btn_vital_open_welcome_closing"),
+            shape = RoundedCornerShape(12.dp),
+            color = NightIndigoBg,
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 11.dp, vertical = 9.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Column(modifier = Modifier.weight(1f)) {
+                Text(
+                  text = "🌅 Inicio / 🌙 Cierre del tratamiento",
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = MoonGold,
+                )
+                Text(
+                  text =
+                    "Inicio: ${if (hasWelcomeAudio) "✅ Listo" else "Opcional"}  •  Cierre: ${if (hasClosingAudio) "✅ Listo" else "Opcional"} (audio solo)",
+                  fontSize = 10.sp,
+                  color = MutedLavender,
+                )
+              }
+              Text(
+                text = "Configurar →",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                color = MoonGoldWarm,
+              )
             }
           }
         }

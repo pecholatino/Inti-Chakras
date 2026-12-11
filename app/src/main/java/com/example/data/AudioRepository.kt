@@ -80,7 +80,7 @@ class AudioRepository(private val context: Context) {
     uri: Uri,
   ): Result<File> {
     val dest = if (isVoice) voiceFile(session, dayIndex) else musicFile(session, dayIndex)
-    return importUriToFile(dest, uri)
+    return if (isVoice) importVoiceUriWithDsp(dest, uri) else importUriToFile(dest, uri)
   }
 
   fun deleteVoice(session: SessionType, dayIndex: Int) {
@@ -137,7 +137,7 @@ class AudioRepository(private val context: Context) {
     uri: Uri,
   ): Result<File> {
     val dest = if (isVoice) mantraVoiceFile(mantraId) else mantraMusicFile(mantraId)
-    return importUriToFile(dest, uri)
+    return if (isVoice) importVoiceUriWithDsp(dest, uri) else importUriToFile(dest, uri)
   }
 
   fun deleteMantraVoice(mantraId: String) {
@@ -196,11 +196,47 @@ class AudioRepository(private val context: Context) {
     }
   }
 
+  // --- Treatment Welcome (Inicio) & Closing (Cierre) Solo Audio Slots ---
+
+  private val treatmentAudioDir: File by lazy {
+    File(context.filesDir, "inti_chakras_treatment_audio").apply { mkdirs() }
+  }
+
+  fun welcomeAudioFile(): File = File(treatmentAudioDir, "tratamiento_bienvenida.wav")
+
+  fun closingAudioFile(): File = File(treatmentAudioDir, "tratamiento_cierre.wav")
+
+  fun treatmentAudioFile(isWelcome: Boolean): File =
+    if (isWelcome) welcomeAudioFile() else closingAudioFile()
+
+  fun hasWelcomeAudio(): Boolean {
+    val file = welcomeAudioFile()
+    return file.exists() && file.length() > 44L
+  }
+
+  fun hasClosingAudio(): Boolean {
+    val file = closingAudioFile()
+    return file.exists() && file.length() > 44L
+  }
+
+  fun commitTempTreatmentAudio(isWelcome: Boolean): Result<File> =
+    commitTempTo(treatmentAudioFile(isWelcome))
+
+  suspend fun importTreatmentAudioFromUri(isWelcome: Boolean, uri: Uri): Result<File> =
+    importVoiceUriWithDsp(treatmentAudioFile(isWelcome), uri)
+
+  fun deleteTreatmentAudio(isWelcome: Boolean) {
+    runCatching {
+      val file = treatmentAudioFile(isWelcome)
+      if (file.exists()) file.delete()
+    }
+  }
+
   // --- Shared Safe File Helpers ---
 
   private fun commitTempTo(dest: File): Result<File> = runCatching {
     val temp = tempVoiceFile()
-    require(temp.exists() && temp.length() > 0L) {
+    require(temp.exists() && temp.length() > 44L) {
       "No se capturó audio suficiente. Intenta hablar un poco más cerca del micrófono."
     }
     if (dest.exists()) dest.delete()
@@ -210,6 +246,39 @@ class AudioRepository(private val context: Context) {
     }
     dest
   }
+
+  suspend fun importVoiceUriWithDsp(dest: File, uri: Uri): Result<File> =
+    withContext(Dispatchers.IO) {
+      runCatching {
+        val rawTemp = File(dest.parentFile ?: baseDir, "import_raw_${System.currentTimeMillis()}")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+          FileOutputStream(rawTemp).use { output ->
+            input.copyTo(output)
+          }
+        } ?: throw IllegalStateException("No se pudo abrir el archivo seleccionado.")
+        if (rawTemp.length() <= 0L) {
+          rawTemp.delete()
+          throw IllegalStateException("El archivo de audio está vacío.")
+        }
+
+        val processed =
+          com.example.audio.AudioDspProcessor.processAudioFileToCleanWav(
+            sourceFile = rawTemp,
+            destFile = dest,
+          )
+        if (processed != null) {
+          rawTemp.delete()
+        } else {
+          // Fallback: keep raw uploaded file if device codec couldn't decode an exotic format
+          if (dest.exists()) dest.delete()
+          if (!rawTemp.renameTo(dest)) {
+            rawTemp.copyTo(dest, overwrite = true)
+            rawTemp.delete()
+          }
+        }
+        dest
+      }
+    }
 
   private suspend fun importUriToFile(dest: File, uri: Uri): Result<File> =
     withContext(Dispatchers.IO) {

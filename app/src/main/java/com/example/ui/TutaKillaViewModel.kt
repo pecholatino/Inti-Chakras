@@ -27,12 +27,17 @@ import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
+import com.example.model.TherapyStage
+import com.example.model.TreatmentAudioSlot
+import com.example.model.TreatmentAudioStudioState
 import com.example.model.TutaKillaAffirmations
 import com.example.model.VitalJourneyMode
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,6 +46,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AudioKind {
   VOICE,
@@ -138,6 +144,8 @@ data class TherapySessionState(
   val backgroundColor: Color = Color(0xFFFFF8D6),
   val isDarkText: Boolean = true,
   val todayAffirmation: DailyAffirmation = TutaKillaAffirmations.forToday(SessionType.SUENIO),
+  val stage: TherapyStage = TherapyStage.PROGRAM,
+  val lightMultiplier: Float = 1.0f,
 )
 
 class TutaKillaViewModel(application: Application) : AndroidViewModel(application) {
@@ -208,6 +216,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _mantraStudioState = MutableStateFlow(MantraStudioState())
   val mantraStudioState: StateFlow<MantraStudioState> = _mantraStudioState.asStateFlow()
 
+  private val _treatmentAudioState = MutableStateFlow(TreatmentAudioStudioState())
+  val treatmentAudioState: StateFlow<TreatmentAudioStudioState> = _treatmentAudioState.asStateFlow()
+
   // --- Shared Audio Preview, Recording Studio & Active Session State ---
   private val _previewState = MutableStateFlow(PreviewPlaybackState())
   val previewState: StateFlow<PreviewPlaybackState> = _previewState.asStateFlow()
@@ -228,6 +239,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private var voiceRepeatJob: Job? = null
   private var quickToneJob: Job? = null
   private var introVoiceJob: Job? = null
+  private var sessionOrchestratorJob: Job? = null
 
   private var therapyStartMs: Long = 0L
   private var therapyPhaseAccum: Double = 0.0
@@ -238,6 +250,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   init {
     refreshMantraAudioStatus()
+    refreshTreatmentAudioStatus()
   }
 
   fun allMantras(): List<MantraItem> =
@@ -250,6 +263,244 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     val all = allMantras()
     _mantraVoiceSet.value = all.filter { repository.hasMantraVoice(it.id) }.map { it.id }.toSet()
     _mantraMusicSet.value = all.filter { repository.hasMantraMusic(it.id) }.map { it.id }.toSet()
+  }
+
+  // --- Treatment Welcome (Inicio) & Closing (Cierre) Solo Audio Studio ---
+
+  fun refreshTreatmentAudioStatus() {
+    viewModelScope.launch {
+      val hasWelcome = repository.hasWelcomeAudio()
+      val hasClosing = repository.hasClosingAudio()
+      val (welcomeMs, closingMs) =
+        withContext(Dispatchers.IO) {
+          val w = if (hasWelcome) AudioPlayerManager.getAudioDurationMs(repository.welcomeAudioFile()) else 0L
+          val c = if (hasClosing) AudioPlayerManager.getAudioDurationMs(repository.closingAudioFile()) else 0L
+          w to c
+        }
+      _treatmentAudioState.update {
+        it.copy(
+          hasWelcomeAudio = hasWelcome,
+          hasClosingAudio = hasClosing,
+          welcomeDurationMs = welcomeMs,
+          closingDurationMs = closingMs,
+        )
+      }
+    }
+  }
+
+  fun startTreatmentAudioRecording(slot: TreatmentAudioSlot) {
+    stopPreviewPlayback()
+    stopIntroVoice()
+    stopQuickTonePreview()
+    val tempFile = repository.tempVoiceFile()
+    val result = recorder.startRecording(tempFile)
+    if (result.isFailure) {
+      _treatmentAudioState.update {
+        it.copy(
+          recordingSlot = null,
+          errorMessage = "No se pudo activar el micrófono. Intenta de nuevo o sube un audio.",
+          statusMessage = null,
+        )
+      }
+      return
+    }
+
+    val startMs = System.currentTimeMillis()
+    _treatmentAudioState.update {
+      it.copy(
+        recordingSlot = slot,
+        elapsedMs = 0L,
+        amplitudes = List(28) { 0.08f },
+        permissionNeededSlot = null,
+        errorMessage = null,
+        statusMessage = null,
+      )
+    }
+
+    recordingTickerJob?.cancel()
+    recordingTickerJob =
+      viewModelScope.launch {
+        while (isActive && _treatmentAudioState.value.recordingSlot == slot) {
+          val amp = recorder.getNormalizedAmplitude()
+          val elapsed = System.currentTimeMillis() - startMs
+          _treatmentAudioState.update { state ->
+            state.copy(elapsedMs = elapsed, amplitudes = state.amplitudes.drop(1) + amp)
+          }
+          delay(65L)
+        }
+      }
+  }
+
+  fun stopAndSaveTreatmentAudioRecording() {
+    val slot = _treatmentAudioState.value.recordingSlot ?: return
+    recordingTickerJob?.cancel()
+    recordingTickerJob = null
+
+    _treatmentAudioState.update {
+      it.copy(recordingSlot = null, isProcessingSlot = slot, errorMessage = null)
+    }
+
+    viewModelScope.launch {
+      val stopRes = withContext(Dispatchers.IO) { recorder.stopRecording() }
+      if (stopRes.isFailure) {
+        repository.discardTempRecording()
+        _treatmentAudioState.update {
+          it.copy(
+            isProcessingSlot = null,
+            errorMessage = "La grabación fue muy corta. Intenta hablar al menos 1 segundo.",
+          )
+        }
+        return@launch
+      }
+
+      val isWelcome = slot == TreatmentAudioSlot.WELCOME
+      val commitRes = withContext(Dispatchers.IO) { repository.commitTempTreatmentAudio(isWelcome) }
+      commitRes
+        .onSuccess { savedFile ->
+          val durMs =
+            recorder.lastTrimResult?.finalDurationMs
+              ?: withContext(Dispatchers.IO) { AudioPlayerManager.getAudioDurationMs(savedFile) }
+          val secsText = "%.1f".format(durMs / 1000.0)
+          refreshTreatmentAudioStatus()
+          val label = if (isWelcome) "Inicio" else "Cierre"
+          _treatmentAudioState.update {
+            it.copy(
+              isProcessingSlot = null,
+              errorMessage = null,
+              statusMessage = "✅ Audio de $label recortado (> -40 dB) con fade-in/out • $secsText s",
+            )
+          }
+          _userBanner.value = "✅ Audio de $label guardado ($secsText s)"
+        }
+        .onFailure { err ->
+          repository.discardTempRecording()
+          _treatmentAudioState.update {
+            it.copy(
+              isProcessingSlot = null,
+              errorMessage = err.message ?: "No se pudo guardar la grabación.",
+            )
+          }
+        }
+    }
+  }
+
+  fun cancelTreatmentAudioRecording() {
+    if (_treatmentAudioState.value.recordingSlot == null) return
+    recordingTickerJob?.cancel()
+    recordingTickerJob = null
+    recorder.stopAndRelease()
+    repository.discardTempRecording()
+    _treatmentAudioState.update {
+      it.copy(recordingSlot = null, elapsedMs = 0L, errorMessage = null)
+    }
+  }
+
+  fun importTreatmentAudio(slot: TreatmentAudioSlot, uri: Uri) {
+    stopPreviewPlayback()
+    stopIntroVoice()
+    val isWelcome = slot == TreatmentAudioSlot.WELCOME
+    _treatmentAudioState.update {
+      it.copy(isProcessingSlot = slot, errorMessage = null, statusMessage = null)
+    }
+    viewModelScope.launch {
+      repository
+        .importTreatmentAudioFromUri(isWelcome = isWelcome, uri = uri)
+        .onSuccess { savedFile ->
+          val durMs = withContext(Dispatchers.IO) { AudioPlayerManager.getAudioDurationMs(savedFile) }
+          val secsText = "%.1f".format(durMs / 1000.0)
+          refreshTreatmentAudioStatus()
+          val label = if (isWelcome) "Inicio" else "Cierre"
+          _treatmentAudioState.update {
+            it.copy(
+              isProcessingSlot = null,
+              errorMessage = null,
+              statusMessage = "✅ Audio de $label subido y recortado (> -40 dB) • $secsText s",
+            )
+          }
+          _userBanner.value = "✅ Audio de $label listo ($secsText s)"
+        }
+        .onFailure { err ->
+          val msg = err.message ?: "No se pudo importar el audio."
+          _treatmentAudioState.update { it.copy(isProcessingSlot = null, errorMessage = msg) }
+          _userBanner.value = msg
+        }
+    }
+  }
+
+  fun toggleTreatmentAudioPreview(slot: TreatmentAudioSlot) {
+    if (_treatmentAudioState.value.previewSlot == slot) {
+      stopPreviewPlayback()
+      return
+    }
+    stopPreviewPlayback()
+    stopIntroVoice()
+    val file = repository.treatmentAudioFile(slot == TreatmentAudioSlot.WELCOME)
+    if (!file.exists() || file.length() <= 44L) return
+
+    _treatmentAudioState.update {
+      it.copy(previewSlot = slot, previewProgress = 0f, errorMessage = null)
+    }
+    previewPlayer.playFile(
+      file = file,
+      volume = 1.0f,
+      looping = false,
+      onCompletion = {
+        previewTickerJob?.cancel()
+        _treatmentAudioState.update { it.copy(previewSlot = null, previewProgress = 0f) }
+      },
+      onError = { err ->
+        previewTickerJob?.cancel()
+        _treatmentAudioState.update {
+          it.copy(previewSlot = null, previewProgress = 0f, errorMessage = err)
+        }
+      },
+    )
+    previewTickerJob =
+      viewModelScope.launch {
+        while (isActive && _treatmentAudioState.value.previewSlot == slot) {
+          _treatmentAudioState.update { it.copy(previewProgress = previewPlayer.progressFraction()) }
+          delay(100L)
+        }
+      }
+  }
+
+  fun deleteTreatmentAudio(slot: TreatmentAudioSlot) {
+    stopPreviewPlayback()
+    val isWelcome = slot == TreatmentAudioSlot.WELCOME
+    repository.deleteTreatmentAudio(isWelcome)
+    refreshTreatmentAudioStatus()
+    val label = if (isWelcome) "Inicio" else "Cierre"
+    _treatmentAudioState.update {
+      it.copy(
+        statusMessage = "Audio de $label eliminado.",
+        errorMessage = null,
+      )
+    }
+    _userBanner.value = "Audio de $label eliminado."
+  }
+
+  fun showTreatmentMicPermissionHelp(slot: TreatmentAudioSlot, permanentlyDenied: Boolean) {
+    _treatmentAudioState.update {
+      it.copy(
+        permissionNeededSlot = slot,
+        isPermissionPermanentlyDenied = permanentlyDenied,
+      )
+    }
+  }
+
+  fun dismissTreatmentMicPermissionHelp() {
+    _treatmentAudioState.update {
+      it.copy(permissionNeededSlot = null, isPermissionPermanentlyDenied = false)
+    }
+  }
+
+  fun stopTreatmentStudioIfActive() {
+    if (_treatmentAudioState.value.recordingSlot != null) {
+      cancelTreatmentAudioRecording()
+    }
+    if (_treatmentAudioState.value.previewSlot != null) {
+      stopPreviewPlayback()
+    }
   }
 
   fun updateQrTestUrl(url: String) {
@@ -622,12 +873,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       .commitTempMantraRecording(mantraId)
       .onSuccess {
         refreshMantraAudioStatus()
+        val trimSecs =
+          recorder.lastTrimResult?.let { " • ${"%.1f".format(it.finalDurationMs / 1000.0)} s" } ?: ""
         _mantraStudioState.update {
           it.copy(
             phase = StudioPhase.SAVED,
             hasExistingVoice = true,
             errorMessage = null,
-            statusMessage = "✅ ¡Listo! Tu voz del mantra quedó guardada.",
+            statusMessage = "✅ ¡Listo! Voz recortada (> -40 dB) con fade-in/out$trimSecs",
           )
         }
       }
@@ -837,31 +1090,37 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         phaseName = phaseLabel,
         colorLabel = "${freq.orderLabel} · ${freq.bijaMantra}",
         rgbLabel = "RGB ${freq.rgb[0]},${freq.rgb[1]},${freq.rgb[2]}",
-        backgroundColor = freq.color,
-        isDarkText = freq.isLightColor,
+        backgroundColor = Color(14, 14, 24),
+        isDarkText = false,
+        stage = TherapyStage.WELCOME,
+        lightMultiplier = 0.05f,
       )
 
+    // Start frequency engine silently (gain = 0.0) so Bienvenida plays completely SOLO
     when (cfg.audioStyle) {
       ChakraAudioStyle.SOLFEGGIO_8D ->
-        binauralEngine.startSolfeggio8D(freq.hz.toDouble(), cfg.spatial8DSpeed.cycleSeconds)
+        binauralEngine.startSolfeggio8D(
+          freq.hz.toDouble(),
+          cfg.spatial8DSpeed.cycleSeconds,
+          startSilently = true,
+        )
       ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
-        binauralEngine.startSolfeggio(freq.hz.toDouble(), beatHz)
+        binauralEngine.startSolfeggio(freq.hz.toDouble(), beatHz, startSilently = true)
       ChakraAudioStyle.PURE_SOLFEGGIO ->
-        binauralEngine.startSolfeggio(freq.hz.toDouble(), 0.0)
+        binauralEngine.startSolfeggio(freq.hz.toDouble(), 0.0, startSilently = true)
     }
 
-    if (mode == PlaybackMode.MUSIC && musicFile != null) {
-      sessionExtraPlayer.playFile(file = musicFile, volume = 0.50f, looping = true)
-    }
-
+    val voiceFile = if (mode == PlaybackMode.VOICE) repository.mantraVoiceFile(mantra.id) else null
     val introKey = IntroVoiceKey.forChakra(cfg.audioStyle, isVitalJourney = false)
-    launchSessionIntroVoice(key = introKey) {
-      if (mode == PlaybackMode.VOICE && _therapyState.value.isActive) {
-        startMantraVoiceRepetitionLoop(mantra.id, cfg.voiceRepeatSeconds)
-      }
-    }
 
-    startChakraTherapyLoops()
+    startChakraFlickerLoop()
+    launchUnifiedTreatmentFlow(
+      introKey = introKey,
+      voiceFile = voiceFile,
+      voiceRepeatSeconds = cfg.voiceRepeatSeconds,
+      musicFile = musicFile,
+      startCountdownLoop = { startChakraCountdownLoop() },
+    )
     return true
   }
 
@@ -942,27 +1201,35 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         phaseName = phaseLabel,
         colorLabel = "Armonización Vital • 1/${sequence.size} · ${firstFreq.bijaMantra}",
         rgbLabel = "RGB ${firstFreq.rgb[0]},${firstFreq.rgb[1]},${firstFreq.rgb[2]}",
-        backgroundColor = firstFreq.color,
-        isDarkText = firstFreq.isLightColor,
+        backgroundColor = Color(14, 14, 24),
+        isDarkText = false,
+        stage = TherapyStage.WELCOME,
+        lightMultiplier = 0.05f,
       )
 
+    // Start frequency engine silently (gain = 0.0) so Bienvenida plays completely SOLO
     when (cfg.audioStyle) {
       ChakraAudioStyle.SOLFEGGIO_8D ->
-        binauralEngine.startSolfeggio8D(firstFreq.hz.toDouble(), cfg.spatial8DSpeed.cycleSeconds)
+        binauralEngine.startSolfeggio8D(
+          firstFreq.hz.toDouble(),
+          cfg.spatial8DSpeed.cycleSeconds,
+          startSilently = true,
+        )
       ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
-        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), beatHz)
+        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), beatHz, startSilently = true)
       ChakraAudioStyle.PURE_SOLFEGGIO ->
-        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), 0.0)
-    }
-
-    if (mode == PlaybackMode.MUSIC && musicFile != null) {
-      sessionExtraPlayer.playFile(file = musicFile, volume = 0.48f, looping = true)
+        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), 0.0, startSilently = true)
     }
 
     val introKey = IntroVoiceKey.forChakra(cfg.audioStyle, isVitalJourney = true)
-    launchSessionIntroVoice(key = introKey)
-
-    startChakraTherapyLoops()
+    startChakraFlickerLoop()
+    launchUnifiedTreatmentFlow(
+      introKey = introKey,
+      voiceFile = null,
+      voiceRepeatSeconds = 45,
+      musicFile = musicFile,
+      startCountdownLoop = { startChakraCountdownLoop() },
+    )
     return true
   }
 
@@ -993,12 +1260,23 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${nextFreq.hz} Hz"
       }
 
-    binauralEngine.updateSolfeggioTarget(
-      solfeggioHz = nextFreq.hz.toDouble(),
-      binauralBeatHz = beatHz,
-      is8D = is8D,
-      orbitCycleSeconds = state.spatial8DSpeed.cycleSeconds,
-    )
+    // Gentle fade-out leaving previous chakra and smooth fade-in entering next chakra
+    viewModelScope.launch {
+      if (_therapyState.value.stage == TherapyStage.PROGRAM) {
+        binauralEngine.fadeOut(750L)
+        delayWhileActiveAndNotPaused(750L)
+      }
+      if (!_therapyState.value.isActive) return@launch
+      binauralEngine.updateSolfeggioTarget(
+        solfeggioHz = nextFreq.hz.toDouble(),
+        binauralBeatHz = beatHz,
+        is8D = is8D,
+        orbitCycleSeconds = state.spatial8DSpeed.cycleSeconds,
+      )
+      if (_therapyState.value.stage == TherapyStage.PROGRAM) {
+        binauralEngine.fadeIn(850L)
+      }
+    }
 
     _therapyState.update {
       it.copy(
@@ -1016,22 +1294,214 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
-  private fun startMantraVoiceRepetitionLoop(mantraId: String, repeatSeconds: Int) {
+  /**
+   * Unified smooth treatment lifecycle for ALL treatments (Chakras, Armonización Vital, Tuta Killa):
+   * 1) Bienvenida with soft warm light + solo Bienvenida audio (or automatic intro voice) & fade-out.
+   * 2) Smooth crossfade into selected program (fade-in); if solo voice/mantra mode is active, loops
+   *    [Program for selected repeat interval -> smooth fade-out -> Solo Voice until detected real end
+   *     -> smooth crossfade back to Program] until total duration completes.
+   * 3) Smooth fade-out of program -> solo Cierre audio -> smooth final light & sound fade-out to zero.
+   */
+  private fun launchUnifiedTreatmentFlow(
+    introKey: IntroVoiceKey,
+    voiceFile: File?,
+    voiceRepeatSeconds: Int,
+    musicFile: File?,
+    startCountdownLoop: () -> Unit,
+  ) {
+    sessionOrchestratorJob?.cancel()
     voiceRepeatJob?.cancel()
-    val voiceFile = repository.mantraVoiceFile(mantraId)
-    val intervalMs = (repeatSeconds.coerceIn(15, 90)) * 1000L
-    voiceRepeatJob =
+    introVoiceJob?.cancel()
+
+    sessionOrchestratorJob =
       viewModelScope.launch {
-        while (isActive && _therapyState.value.isActive) {
-          if (!_therapyState.value.isPaused) {
-            sessionExtraPlayer.playFile(file = voiceFile, volume = 1.0f, looping = false)
+        // --- 1) BIENVENIDA (Soft light + SOLO audio, zero frequencies underneath) ---
+        _therapyState.update { it.copy(stage = TherapyStage.WELCOME) }
+        rampLightMultiplier(from = 0.05f, to = 0.42f, durationMs = 900L)
+
+        val customWelcome = repository.welcomeAudioFile()
+        if (repository.hasWelcomeAudio()) {
+          sessionExtraPlayer.playFileAndAwaitCompletion(customWelcome, volume = 1.0f)
+        } else if (_introVoiceEnabled.value) {
+          _introVoiceState.value = IntroVoiceUiState.Preparing
+          val preparedRes = introVoiceManager.prepareIntroVoice(introKey)
+          if (!_therapyState.value.isActive) {
+            _introVoiceState.value = IntroVoiceUiState.Idle
+            return@launch
           }
-          delay(intervalMs)
+          preparedRes
+            .onSuccess { prepared ->
+              introVoiceManager.playPreparedAndAwait(
+                prepared = prepared,
+                volume = 1.0f,
+                onStarted = { label -> _introVoiceState.value = IntroVoiceUiState.Speaking(label) },
+                onError = { err -> _introVoiceState.value = IntroVoiceUiState.Error(err) },
+              )
+            }
+            .onFailure { err ->
+              _introVoiceState.value =
+                IntroVoiceUiState.Error(err.message ?: "Voz guía no disponible en este momento.")
+            }
+          _introVoiceState.value = IntroVoiceUiState.Idle
+        } else {
+          delayWhileActiveAndNotPaused(750L)
+        }
+
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        // Smooth fade-out of welcome light before crossfading into the treatment program
+        rampLightMultiplier(from = 0.42f, to = 0.08f, durationMs = 850L)
+        delayWhileActiveAndNotPaused(180L)
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        // --- 2) CROSSFADE TO PROGRAM (Fade-in frequency + light + optional music) ---
+        _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_PROGRAM) }
+        therapyStartMs = System.currentTimeMillis()
+        therapyLastFrameMs = therapyStartMs
+
+        binauralEngine.fadeIn(1600L)
+        if (musicFile != null) {
+          sessionExtraPlayer.playFile(file = musicFile, volume = 0f, looping = true)
+          launch { sessionExtraPlayer.fadeVolume(from = 0f, to = 0.48f, durationMs = 1600L) }
+        }
+        rampLightMultiplier(from = 0.08f, to = 1.0f, durationMs = 1600L)
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        _therapyState.update { it.copy(stage = TherapyStage.PROGRAM) }
+        startCountdownLoop()
+
+        // --- 2B) MAIN TREATMENT LOOP ---
+        if (voiceFile != null && voiceFile.exists() && voiceFile.length() > 44L) {
+          val repeatMs = (voiceRepeatSeconds.coerceIn(15, 90)) * 1000L
+          while (isActive && _therapyState.value.isActive && _therapyState.value.remainingSeconds > 3) {
+            // Run selected program for the user-selected repeat interval
+            val keepRunning = delayWhileProgramActive(repeatMs, minRemainingSeconds = 3)
+            if (!keepRunning || !isActive || !_therapyState.value.isActive) break
+
+            // Crossfade smoothly OUT of program (frequencies -> 0.0 silence, light -> calm 0.16)
+            _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_VOICE) }
+            binauralEngine.fadeOut(1600L)
+            rampLightMultiplier(from = 1.0f, to = 0.16f, durationMs = 1600L)
+            delayWhileActiveAndNotPaused(160L)
+            if (!isActive || !_therapyState.value.isActive || _therapyState.value.remainingSeconds <= 1) {
+              break
+            }
+
+            // Play trimmed solo voice/mantra completely ALONE & detect exact natural end
+            _therapyState.update { it.copy(stage = TherapyStage.VOICE_SOLO) }
+            sessionExtraPlayer.playFileAndAwaitCompletion(voiceFile, volume = 1.0f)
+            delayWhileActiveAndNotPaused(180L)
+            if (!isActive || !_therapyState.value.isActive || _therapyState.value.remainingSeconds <= 2) {
+              break
+            }
+
+            // Crossfade smoothly BACK into selected program (frequencies -> 1.0, light -> 1.0)
+            _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_PROGRAM) }
+            binauralEngine.fadeIn(1600L)
+            rampLightMultiplier(from = 0.16f, to = 1.0f, durationMs = 1600L)
+            if (!isActive || !_therapyState.value.isActive) break
+            _therapyState.update { it.copy(stage = TherapyStage.PROGRAM) }
+          }
+          // Wait for final remaining seconds if we exited the voice loop near the end
+          while (isActive && _therapyState.value.isActive && _therapyState.value.remainingSeconds > 0) {
+            delay(150L)
+          }
+        } else {
+          // Screen-only or Music mode: run continuously until countdown reaches 0
+          while (isActive && _therapyState.value.isActive && _therapyState.value.remainingSeconds > 0) {
+            delay(150L)
+          }
+        }
+
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        // --- 3) CIERRE (Smooth fade-out of program -> SOLO Cierre audio -> final smooth fade-out) ---
+        therapySecondsJob?.cancel()
+        therapySecondsJob = null
+
+        _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_CLOSING) }
+        binauralEngine.fadeOut(1800L)
+        if (musicFile != null) {
+          launch { sessionExtraPlayer.fadeVolume(from = 0.48f, to = 0f, durationMs = 1800L) }
+        }
+        val startClosingLight = _therapyState.value.lightMultiplier
+        rampLightMultiplier(from = startClosingLight, to = 0.30f, durationMs = 1800L)
+        if (musicFile != null) {
+          sessionExtraPlayer.stop()
+        }
+        delayWhileActiveAndNotPaused(220L)
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        _therapyState.update { it.copy(stage = TherapyStage.CLOSING) }
+        val closingFile = repository.closingAudioFile()
+        if (repository.hasClosingAudio()) {
+          sessionExtraPlayer.playFileAndAwaitCompletion(closingFile, volume = 1.0f)
+          delayWhileActiveAndNotPaused(200L)
+        }
+        if (!isActive || !_therapyState.value.isActive) return@launch
+
+        // Final velvety fade-out of light to total serenity (sound already at 0.0, zero cuts)
+        rampLightMultiplier(
+          from = _therapyState.value.lightMultiplier,
+          to = 0.0f,
+          durationMs = 2200L,
+        )
+        delayWhileActiveAndNotPaused(250L)
+        if (_therapyState.value.isActive) {
+          stopTherapySession()
         }
       }
   }
 
-  private fun startChakraTherapyLoops() {
+  private suspend fun delayWhileActiveAndNotPaused(durationMs: Long) {
+    var elapsed = 0L
+    val tick = 50L
+    while (elapsed < durationMs && _therapyState.value.isActive) {
+      delay(tick)
+      if (!_therapyState.value.isPaused) {
+        elapsed += tick
+      }
+    }
+  }
+
+  private suspend fun delayWhileProgramActive(
+    durationMs: Long,
+    minRemainingSeconds: Int,
+  ): Boolean {
+    var elapsed = 0L
+    val tick = 100L
+    while (elapsed < durationMs && _therapyState.value.isActive) {
+      if (_therapyState.value.remainingSeconds <= minRemainingSeconds) return false
+      delay(tick)
+      if (!_therapyState.value.isPaused) {
+        elapsed += tick
+      }
+    }
+    return _therapyState.value.isActive && _therapyState.value.remainingSeconds > minRemainingSeconds
+  }
+
+  private suspend fun rampLightMultiplier(
+    from: Float,
+    to: Float,
+    durationMs: Long,
+  ) {
+    val steps = (durationMs / 32L).toInt().coerceAtLeast(1)
+    val stepDelay = (durationMs / steps).coerceAtLeast(16L)
+    var currentStep = 0
+    while (currentStep <= steps && _therapyState.value.isActive) {
+      if (!_therapyState.value.isPaused) {
+        val rawT = currentStep.toFloat() / steps.toFloat()
+        // Smooth cosine easing curve for natural light transitions
+        val eased = (0.5 * (1.0 - cos(PI * rawT))).toFloat()
+        val value = (from + (to - from) * eased).coerceIn(0f, 1f)
+        _therapyState.update { it.copy(lightMultiplier = value) }
+        currentStep++
+      }
+      if (currentStep <= steps) delay(stepDelay)
+    }
+  }
+
+  private fun startChakraCountdownLoop() {
     therapySecondsJob?.cancel()
     therapySecondsJob =
       viewModelScope.launch {
@@ -1039,8 +1509,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           delay(1000L)
           val state = _therapyState.value
           if (state.isPaused) continue
+          if (state.stage == TherapyStage.WELCOME ||
+            state.stage == TherapyStage.CROSSFADE_TO_CLOSING ||
+            state.stage == TherapyStage.CLOSING
+          ) {
+            continue
+          }
           if (state.remainingSeconds <= 1) {
-            stopTherapySession()
+            _therapyState.update { it.copy(remainingSeconds = 0) }
             break
           }
           val nextRemaining = state.remainingSeconds - 1
@@ -1061,7 +1537,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           }
         }
       }
+  }
 
+  private fun startChakraFlickerLoop() {
     therapyFlickerJob?.cancel()
     therapyFlickerJob =
       viewModelScope.launch {
@@ -1080,41 +1558,66 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             smoothBaseG += (freq.rgb[1] - smoothBaseG) * lerpRate
             smoothBaseB += (freq.rgb[2] - smoothBaseB) * lerpRate
 
+            val mult = state.lightMultiplier.toDouble().coerceIn(0.0, 1.0)
             var orbitAngleRad = state.spatial8DAngleRad
-            val factor =
-              when (state.chakraAudioStyle) {
-                ChakraAudioStyle.SOLFEGGIO_BINAURAL -> {
-                  // Synchronized gentle light pulse matching the active binaural beat Hz
-                  val beat = state.binauralPreset.beatHz
-                  therapyPhaseAccum += beat * dt
-                  val phaseFrac = therapyPhaseAccum % 1.0
-                  val isAlpha = beat in 7.5..12.5
-                  val depth = if (isAlpha) 0.55 else 0.42
-                  val pulse = 0.5 + 0.5 * sin(2.0 * PI * phaseFrac)
-                  ((1.0 - depth) + (depth * pulse)).coerceIn(0.42, 1.0)
+
+            val (r, g, b) =
+              when (state.stage) {
+                TherapyStage.WELCOME, TherapyStage.CLOSING -> {
+                  // Soft warm serene non-strobing ambient glow during Welcome & Closing
+                  val warmR = (255.0 * 0.72 + smoothBaseR * 0.28) * mult
+                  val warmG = (224.0 * 0.72 + smoothBaseG * 0.28) * mult
+                  val warmB = (176.0 * 0.72 + smoothBaseB * 0.28) * mult
+                  Triple(
+                    warmR.roundToInt().coerceIn(0, 255),
+                    warmG.roundToInt().coerceIn(0, 255),
+                    warmB.roundToInt().coerceIn(0, 255),
+                  )
                 }
-                ChakraAudioStyle.SOLFEGGIO_8D -> {
-                  // Synchronized 360° spatial orbit glow matching the 8D rotation cycle
-                  val cycleSecs = state.spatial8DSpeed.cycleSeconds.coerceAtLeast(3.0)
-                  therapyPhaseAccum += (1.0 / cycleSecs) * dt
-                  val angle = 2.0 * PI * (therapyPhaseAccum % 1.0)
-                  orbitAngleRad = angle.toFloat()
-                  val depthGlow = 0.5 + 0.5 * cos(angle)
-                  (0.70 + (0.30 * depthGlow)).coerceIn(0.65, 1.0)
+                TherapyStage.VOICE_SOLO -> {
+                  // Calm dimmed static chakra hue while patient listens to solo voice
+                  Triple(
+                    (smoothBaseR * mult).roundToInt().coerceIn(0, 255),
+                    (smoothBaseG * mult).roundToInt().coerceIn(0, 255),
+                    (smoothBaseB * mult).roundToInt().coerceIn(0, 255),
+                  )
                 }
-                ChakraAudioStyle.PURE_SOLFEGGIO -> {
-                  // Calm meditative breathing glow (~5.5 second cycle) for Pure Solfeggio tone
-                  therapyPhaseAccum += 0.18 * dt
-                  val breathe = 0.5 + 0.5 * sin(2.0 * PI * (therapyPhaseAccum % 1.0))
-                  0.68 + (0.32 * breathe)
+                else -> {
+                  val factor =
+                    when (state.chakraAudioStyle) {
+                      ChakraAudioStyle.SOLFEGGIO_BINAURAL -> {
+                        val beat = state.binauralPreset.beatHz
+                        therapyPhaseAccum += beat * dt
+                        val phaseFrac = therapyPhaseAccum % 1.0
+                        val isAlpha = beat in 7.5..12.5
+                        val depth = if (isAlpha) 0.55 else 0.42
+                        val pulse = 0.5 + 0.5 * sin(2.0 * PI * phaseFrac)
+                        ((1.0 - depth) + (depth * pulse)).coerceIn(0.42, 1.0)
+                      }
+                      ChakraAudioStyle.SOLFEGGIO_8D -> {
+                        val cycleSecs = state.spatial8DSpeed.cycleSeconds.coerceAtLeast(3.0)
+                        therapyPhaseAccum += (1.0 / cycleSecs) * dt
+                        val angle = 2.0 * PI * (therapyPhaseAccum % 1.0)
+                        orbitAngleRad = angle.toFloat()
+                        val depthGlow = 0.5 + 0.5 * cos(angle)
+                        (0.70 + (0.30 * depthGlow)).coerceIn(0.65, 1.0)
+                      }
+                      ChakraAudioStyle.PURE_SOLFEGGIO -> {
+                        therapyPhaseAccum += 0.18 * dt
+                        val breathe = 0.5 + 0.5 * sin(2.0 * PI * (therapyPhaseAccum % 1.0))
+                        0.68 + (0.32 * breathe)
+                      }
+                    }
+                  val totalFactor = factor * mult
+                  Triple(
+                    (smoothBaseR * totalFactor).roundToInt().coerceIn(0, 255),
+                    (smoothBaseG * totalFactor).roundToInt().coerceIn(0, 255),
+                    (smoothBaseB * totalFactor).roundToInt().coerceIn(0, 255),
+                  )
                 }
               }
 
-            val r = (smoothBaseR * factor).roundToInt().coerceIn(0, 255)
-            val g = (smoothBaseG * factor).roundToInt().coerceIn(0, 255)
-            val b = (smoothBaseB * factor).roundToInt().coerceIn(0, 255)
             val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
-
             _therapyState.update {
               it.copy(
                 backgroundColor = Color(r, g, b),
@@ -1286,12 +1789,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       .onSuccess {
         refreshWeekStatus()
         val dayName = TutaKillaAffirmations.forSession(session)[dayIndex].dayName
+        val trimSecs =
+          recorder.lastTrimResult?.let { " • ${"%.1f".format(it.finalDurationMs / 1000.0)} s" } ?: ""
         _studioState.update {
           it.copy(
             phase = StudioPhase.SAVED,
             hasExistingRecording = true,
             errorMessage = null,
-            statusMessage = "✅ ¡Listo! Tu voz de $dayName quedó guardada.",
+            statusMessage = "✅ ¡Listo! Voz de $dayName recortada (> -40 dB)$trimSecs",
           )
         }
       }
@@ -1416,6 +1921,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _previewState.value = PreviewPlaybackState()
     _studioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
     _mantraStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+    _treatmentAudioState.update { it.copy(previewSlot = null, previewProgress = 0f) }
   }
 
   fun importAudioForDay(dayIndex: Int, kind: AudioKind, uri: Uri) {
@@ -1537,41 +2043,29 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         phaseName = "BETA - Despierto",
         colorLabel = "BETA - 14.0 Hz",
         rgbLabel = "RGB 255,248,214",
-        backgroundColor = Color(0xFFFFF8D6),
-        isDarkText = true,
+        backgroundColor = Color(14, 14, 24),
+        isDarkText = false,
         todayAffirmation = affirmation,
+        stage = TherapyStage.WELCOME,
+        lightMultiplier = 0.05f,
       )
 
-    binauralEngine.start(14.0)
+    // Start binaural engine silently so Bienvenida plays completely SOLO
+    binauralEngine.start(14.0, startSilently = true)
 
-    if (mode == PlaybackMode.MUSIC && musicFile != null) {
-      sessionExtraPlayer.playFile(file = musicFile, volume = 0.5f, looping = true)
-    }
+    val voiceFile = if (mode == PlaybackMode.VOICE) repository.voiceFile(sessionType, today) else null
 
-    launchSessionIntroVoice(key = IntroVoiceKey.TUTA_KILLA_BINAURAL) {
-      if (mode == PlaybackMode.VOICE && _therapyState.value.isActive) {
-        startVoiceRepetitionLoop(sessionType, today)
-      }
-    }
-
-    startTherapyLoops()
+    startTutaKillaFlickerLoop()
+    launchUnifiedTreatmentFlow(
+      introKey = IntroVoiceKey.TUTA_KILLA_BINAURAL,
+      voiceFile = voiceFile,
+      voiceRepeatSeconds = 45,
+      musicFile = musicFile,
+      startCountdownLoop = { startTutaKillaCountdownLoop() },
+    )
   }
 
-  private fun startVoiceRepetitionLoop(sessionType: SessionType, dayIndex: Int) {
-    voiceRepeatJob?.cancel()
-    val voiceFile = repository.voiceFile(sessionType, dayIndex)
-    voiceRepeatJob =
-      viewModelScope.launch {
-        while (isActive && _therapyState.value.isActive) {
-          if (!_therapyState.value.isPaused) {
-            sessionExtraPlayer.playFile(file = voiceFile, volume = 1.0f, looping = false)
-          }
-          delay(45_000L)
-        }
-      }
-  }
-
-  private fun startTherapyLoops() {
+  private fun startTutaKillaCountdownLoop() {
     therapySecondsJob?.cancel()
     therapySecondsJob =
       viewModelScope.launch {
@@ -1579,8 +2073,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           delay(1000L)
           val state = _therapyState.value
           if (state.isPaused) continue
+          if (state.stage == TherapyStage.WELCOME ||
+            state.stage == TherapyStage.CROSSFADE_TO_CLOSING ||
+            state.stage == TherapyStage.CLOSING
+          ) {
+            continue
+          }
           if (state.remainingSeconds <= 1) {
-            stopTherapySession()
+            _therapyState.update { it.copy(remainingSeconds = 0) }
             break
           }
           val nextRemaining = state.remainingSeconds - 1
@@ -1605,7 +2105,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           }
         }
       }
+  }
 
+  private fun startTutaKillaFlickerLoop() {
     therapyFlickerJob?.cancel()
     therapyFlickerJob =
       viewModelScope.launch {
@@ -1619,19 +2121,48 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             var dt = (now - therapyLastFrameMs) / 1000.0
             if (dt > 0.05 || dt < 0.0) dt = 0.016
             therapyLastFrameMs = now
-            therapyPhaseAccum += hz * dt
-            val phaseFrac = therapyPhaseAccum % 1.0
-            val isAlphaBand = hz in 7.5..12.5
-            val fuerza = if (isAlphaBand) 0.85 else 0.55
-            val pulsoBajo = if (isAlphaBand) 0.05 else 0.45
-            val pulso = if (phaseFrac < 0.5) 1.0 else pulsoBajo
-            val baseRgb = colorForHz(hz)
-            var factor = (1.0 - fuerza) + (fuerza * pulso)
-            if (hz < 7.5 && factor < 0.35) factor = 0.35
 
-            val r = (baseRgb[0] * factor).roundToInt().coerceIn(0, 255)
-            val g = (baseRgb[1] * factor).roundToInt().coerceIn(0, 255)
-            val b = (baseRgb[2] * factor).roundToInt().coerceIn(0, 255)
+            val baseRgb = colorForHz(hz)
+            val mult = state.lightMultiplier.toDouble().coerceIn(0.0, 1.0)
+
+            val (r, g, b) =
+              when (state.stage) {
+                TherapyStage.WELCOME, TherapyStage.CLOSING -> {
+                  val warmR = (255.0 * 0.75 + baseRgb[0] * 0.25) * mult
+                  val warmG = (224.0 * 0.75 + baseRgb[1] * 0.25) * mult
+                  val warmB = (176.0 * 0.75 + baseRgb[2] * 0.25) * mult
+                  Triple(
+                    warmR.roundToInt().coerceIn(0, 255),
+                    warmG.roundToInt().coerceIn(0, 255),
+                    warmB.roundToInt().coerceIn(0, 255),
+                  )
+                }
+                TherapyStage.VOICE_SOLO -> {
+                  Triple(
+                    (baseRgb[0] * mult).roundToInt().coerceIn(0, 255),
+                    (baseRgb[1] * mult).roundToInt().coerceIn(0, 255),
+                    (baseRgb[2] * mult).roundToInt().coerceIn(0, 255),
+                  )
+                }
+                else -> {
+                  therapyPhaseAccum += hz * dt
+                  val phaseFrac = therapyPhaseAccum % 1.0
+                  val isAlphaBand = hz in 7.5..12.5
+                  val fuerza = if (isAlphaBand) 0.85 else 0.55
+                  val pulsoBajo = if (isAlphaBand) 0.05 else 0.45
+                  val pulso = if (phaseFrac < 0.5) 1.0 else pulsoBajo
+                  var factor = (1.0 - fuerza) + (fuerza * pulso)
+                  if (hz < 7.5 && factor < 0.35) factor = 0.35
+                  val totalFactor = factor * mult
+                  Triple(
+                    (baseRgb[0] * totalFactor).roundToInt().coerceIn(0, 255),
+                    (baseRgb[1] * totalFactor).roundToInt().coerceIn(0, 255),
+                    (baseRgb[2] * totalFactor).roundToInt().coerceIn(0, 255),
+                  )
+                }
+              }
+
+            val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
             val shortPhase =
               when {
                 hz >= 12.0 -> "BETA"
@@ -1644,7 +2175,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
               it.copy(
                 hzActual = hz,
                 backgroundColor = Color(r, g, b),
-                isDarkText = hz >= 8.0,
+                isDarkText = luminance > 152.0,
                 colorLabel = "$shortPhase - ${"%.1f".format(hz)} Hz",
                 rgbLabel = "RGB $r,$g,$b",
               )
@@ -1672,7 +2203,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     therapyLastFrameMs = System.currentTimeMillis()
     binauralEngine.resume()
     introVoiceManager.resume()
-    if (state.mode == PlaybackMode.MUSIC) {
+    if (state.mode == PlaybackMode.MUSIC ||
+      state.stage == TherapyStage.WELCOME ||
+      state.stage == TherapyStage.VOICE_SOLO ||
+      state.stage == TherapyStage.CLOSING
+    ) {
       sessionExtraPlayer.resume()
     }
     val resumedPhase =
@@ -1698,10 +2233,12 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun stopTherapySession() {
+    sessionOrchestratorJob?.cancel()
     therapySecondsJob?.cancel()
     therapyFlickerJob?.cancel()
     voiceRepeatJob?.cancel()
     introVoiceJob?.cancel()
+    sessionOrchestratorJob = null
     therapySecondsJob = null
     therapyFlickerJob = null
     voiceRepeatJob = null
@@ -1711,7 +2248,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     binauralEngine.stop()
     sessionExtraPlayer.stop()
     _introVoiceState.value = IntroVoiceUiState.Idle
-    _therapyState.update { it.copy(isActive = false, isPaused = false) }
+    _therapyState.update {
+      it.copy(
+        isActive = false,
+        isPaused = false,
+        stage = TherapyStage.PROGRAM,
+        lightMultiplier = 1.0f,
+      )
+    }
   }
 
   private fun calculateHz(type: SessionType, prog: Double): Double =
@@ -1764,6 +2308,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   override fun onCleared() {
     super.onCleared()
+    sessionOrchestratorJob?.cancel()
     recordingTickerJob?.cancel()
     previewTickerJob?.cancel()
     therapySecondsJob?.cancel()

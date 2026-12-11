@@ -87,6 +87,8 @@ class SessionIntroVoiceManager(private val context: Context) {
   private var localTtsOnCompleted: (() -> Unit)? = null
   @Volatile
   private var localTtsOnError: ((String) -> Unit)? = null
+  @Volatile
+  private var activeAwaitDeferred: CompletableDeferred<Boolean>? = null
 
   fun cachedFile(key: IntroVoiceKey): File = File(cacheDir, key.cacheFileName)
 
@@ -283,6 +285,39 @@ class SessionIntroVoiceManager(private val context: Context) {
           onCompleted = onCompleted,
           onError = onError,
         )
+      }
+    }
+  }
+
+  /**
+   * Plays [prepared] intro voice and suspends until it finishes naturally (or is stopped/cancelled).
+   */
+  suspend fun playPreparedAndAwait(
+    prepared: PreparedIntroVoice,
+    volume: Float = 1.0f,
+    onStarted: (String) -> Unit = {},
+    onError: (String) -> Unit = {},
+  ): Boolean {
+    val deferred = CompletableDeferred<Boolean>()
+    activeAwaitDeferred = deferred
+    playPrepared(
+      prepared = prepared,
+      volume = volume,
+      onStarted = onStarted,
+      onCompleted = { deferred.complete(true) },
+      onError = { err ->
+        onError(err)
+        deferred.complete(false)
+      },
+    )
+    return try {
+      deferred.await()
+    } finally {
+      if (activeAwaitDeferred === deferred) {
+        activeAwaitDeferred = null
+      }
+      if (!deferred.isCompleted) {
+        stop()
       }
     }
   }
@@ -662,6 +697,11 @@ class SessionIntroVoiceManager(private val context: Context) {
 
   fun stop() {
     isPaused = false
+    val pending = activeAwaitDeferred
+    activeAwaitDeferred = null
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(false)
+    }
     stopLocalTtsOnly()
     runCatching {
       mediaPlayer?.let { mp ->

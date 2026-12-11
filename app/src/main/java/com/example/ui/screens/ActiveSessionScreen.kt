@@ -275,7 +275,25 @@ fun ActiveSessionScreen(
         }
       }
 
-      if (introVoiceState !is IntroVoiceUiState.Idle) {
+      val stageBadge = state.stage.badgeLabel
+      if (stageBadge != null) {
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+          modifier = Modifier.testTag("badge_therapy_stage"),
+          shape = CircleShape,
+          color = textColor.copy(alpha = 0.16f),
+          border = BorderStroke(1.dp, textColor.copy(alpha = 0.34f)),
+        ) {
+          Text(
+            text = stageBadge,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.Black,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
+          )
+        }
+      } else if (introVoiceState !is IntroVoiceUiState.Idle) {
         Spacer(modifier = Modifier.height(6.dp))
         val voiceBadgeText =
           when (introVoiceState) {

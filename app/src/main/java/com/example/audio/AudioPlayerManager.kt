@@ -1,12 +1,18 @@
 package com.example.audio
 
 import android.media.AudioAttributes
+import android.media.MediaMetadataRetriever
 import android.media.MediaPlayer
 import java.io.File
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 
 class AudioPlayerManager {
 
-  private var mediaPlayer: MediaPlayer? = null
+  @Volatile private var mediaPlayer: MediaPlayer? = null
+  @Volatile private var activeCompletionDeferred: CompletableDeferred<Boolean>? = null
 
   fun playFile(
     file: File,
@@ -31,7 +37,8 @@ class AudioPlayerManager {
       )
       mp.setDataSource(file.absolutePath)
       mp.isLooping = looping
-      mp.setVolume(volume, volume)
+      val safeVol = volume.coerceIn(0f, 1f)
+      mp.setVolume(safeVol, safeVol)
       mp.setOnCompletionListener {
         if (!looping) {
           stop()
@@ -49,6 +56,65 @@ class AudioPlayerManager {
     }.onFailure {
       stop()
       onError("No se pudo reproducir el audio. Revisa el volumen del teléfono.")
+    }
+  }
+
+  /**
+   * Plays [file] once at [volume] and suspends until playback reaches its exact natural end
+   * (or stops cleanly if cancelled or interrupted via [stop]).
+   * Returns true if playback completed naturally, false on error or interruption.
+   */
+  suspend fun playFileAndAwaitCompletion(
+    file: File,
+    volume: Float = 1.0f,
+  ): Boolean {
+    val deferred = CompletableDeferred<Boolean>()
+    activeCompletionDeferred = deferred
+
+    withContext(Dispatchers.Main) {
+      playFile(
+        file = file,
+        volume = volume,
+        looping = false,
+        onCompletion = { deferred.complete(true) },
+        onError = { deferred.complete(false) },
+      )
+    }
+
+    return try {
+      deferred.await()
+    } finally {
+      if (activeCompletionDeferred === deferred) {
+        activeCompletionDeferred = null
+      }
+      if (!deferred.isCompleted) {
+        stop()
+      }
+    }
+  }
+
+  fun setVolume(volume: Float) {
+    val safeVol = volume.coerceIn(0f, 1f)
+    runCatching {
+      mediaPlayer?.setVolume(safeVol, safeVol)
+    }
+  }
+
+  suspend fun fadeVolume(
+    from: Float,
+    to: Float,
+    durationMs: Long = 1500L,
+    steps: Int = 30,
+  ) {
+    val safeSteps = steps.coerceAtLeast(1)
+    val stepDelay = (durationMs / safeSteps).coerceAtLeast(16L)
+    val startVol = from.coerceIn(0f, 1f)
+    val endVol = to.coerceIn(0f, 1f)
+    for (i in 0..safeSteps) {
+      val t = i.toFloat() / safeSteps.toFloat()
+      val v = startVol + (endVol - startVol) * t
+      setVolume(v)
+      if (i < safeSteps) delay(stepDelay)
     }
   }
 
@@ -80,6 +146,12 @@ class AudioPlayerManager {
     runCatching { mediaPlayer?.isPlaying == true }.getOrDefault(false)
 
   fun stop() {
+    val pending = activeCompletionDeferred
+    activeCompletionDeferred = null
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(false)
+    }
+
     val mp = mediaPlayer
     mediaPlayer = null
     if (mp != null) {
@@ -88,6 +160,30 @@ class AudioPlayerManager {
       }
       runCatching { mp.reset() }
       runCatching { mp.release() }
+    }
+  }
+
+  companion object {
+    /** Reads the duration in milliseconds of any WAV/MP3/M4A file safely. */
+    fun getAudioDurationMs(file: File): Long {
+      if (!file.exists() || file.length() <= 44L) return 0L
+      val wav = AudioDspProcessor.readWavFile(file)
+      if (wav != null && wav.sampleRate > 0 && wav.channels > 0) {
+        val frames = wav.samples.size / wav.channels
+        return (frames * 1000L) / wav.sampleRate
+      }
+      val retriever = MediaMetadataRetriever()
+      return try {
+        retriever.setDataSource(file.absolutePath)
+        retriever
+          .extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+          ?.toLongOrNull()
+          ?: 0L
+      } catch (_: Exception) {
+        0L
+      } finally {
+        runCatching { retriever.release() }
+      }
     }
   }
 }
