@@ -4,8 +4,10 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.util.Log
+import com.example.ai.ensureFirebaseAndAppCheck
 import com.example.model.IntroVoiceKey
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.InlineDataPart
 import com.google.firebase.ai.type.ResponseModality
@@ -22,7 +24,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "SessionIntroVoice"
-private const val TTS_TIMEOUT_MS = 28_000L
+private const val TTS_TIMEOUT_MS = 40_000L
 
 sealed interface IntroVoiceUiState {
   data object Idle : IntroVoiceUiState
@@ -42,14 +44,26 @@ class SessionIntroVoiceManager(private val context: Context) {
   private val cacheDir: File
     get() = File(context.filesDir, "intro_voices").apply { if (!exists()) mkdirs() }
 
-  private val ttsModel by lazy {
-    Firebase.ai.generativeModel(
-      modelName = "gemini-3.1-flash-tts-preview",
-      generationConfig =
-        generationConfig {
-          responseModalities = listOf(ResponseModality.AUDIO)
-        },
-    )
+  @Volatile
+  private var cachedTtsModel: GenerativeModel? = null
+
+  private fun getOrCreateTtsModel(): GenerativeModel {
+    cachedTtsModel?.let { return it }
+    val firebaseApp =
+      ensureFirebaseAndAppCheck(context)
+        ?: throw IllegalStateException(
+          "No se pudo iniciar el motor de voz automáticamente. Verifica la configuración de Firebase de la compilación."
+        )
+    val model =
+      Firebase.ai(app = firebaseApp).generativeModel(
+        modelName = "gemini-3.1-flash-tts-preview",
+        generationConfig =
+          generationConfig {
+            responseModalities = listOf(ResponseModality.AUDIO)
+          },
+      )
+    cachedTtsModel = model
+    return model
   }
 
   private var mediaPlayer: MediaPlayer? = null
@@ -74,6 +88,7 @@ class SessionIntroVoiceManager(private val context: Context) {
       }
 
       try {
+        val model = getOrCreateTtsModel()
         val prompt =
           "Habla en español latinoamericano con una voz humana femenina muy cálida, dulce, " +
             "susurrante, pausada y profundamente relajante, como una maestra experta en " +
@@ -83,7 +98,7 @@ class SessionIntroVoiceManager(private val context: Context) {
 
         val response =
           withTimeout(TTS_TIMEOUT_MS) {
-            ttsModel.generateContent(prompt)
+            model.generateContent(prompt)
           }
 
         val audioParts =
