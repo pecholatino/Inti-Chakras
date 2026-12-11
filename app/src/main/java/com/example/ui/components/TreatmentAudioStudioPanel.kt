@@ -178,16 +178,19 @@ fun TreatmentAudioStudioPanel(
             }
           }
 
-          if (hasAudio) {
-            Surface(shape = CircleShape, color = SuccessEmerald) {
-              Text(
-                text = "LISTO",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Black,
-                color = Color.White,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
-              )
-            }
+          Surface(
+            shape = CircleShape,
+            color = if (hasAudio) SuccessEmerald else Color.White.copy(alpha = 0.10f),
+            border =
+              if (hasAudio) null else BorderStroke(1.dp, Color.White.copy(alpha = 0.22f)),
+          ) {
+            Text(
+              text = if (hasAudio) "✅ GUARDADO" else "Sin grabar",
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Black,
+              color = if (hasAudio) Color.White else MutedLavender,
+              modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+            )
           }
         }
 
@@ -285,7 +288,7 @@ fun TreatmentAudioStudioPanel(
               onClick = onStopAndSaveRecording,
               modifier =
                 Modifier
-                  .weight(1.3f)
+                  .weight(1.4f)
                   .minimumInteractiveComponentSize()
                   .testTag("btn_treatment_stop_save_${slot.name.lowercase()}"),
               colors = ButtonDefaults.buttonColors(containerColor = SuccessEmerald),
@@ -299,10 +302,10 @@ fun TreatmentAudioStudioPanel(
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
-                text = "Detener y recortar",
+                text = "💾 DETENER Y GUARDAR",
                 color = Color.White,
                 fontWeight = FontWeight.Black,
-                fontSize = 12.5.sp,
+                fontSize = 12.sp,
               )
             }
 
@@ -470,8 +473,26 @@ fun TreatmentAudioStudioPanel(
           }
         }
 
-        // Saved audio playback & delete controls
+        // Saved audio confirmation + playback & delete controls
         if (hasAudio && !isRecordingThis && !isProcessingThis) {
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            color = SuccessEmerald.copy(alpha = 0.16f),
+            border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.55f)),
+          ) {
+            Text(
+              text =
+                state.statusMessage
+                  ?: "✅ Audio guardado (${"%.1f".format(durationMs / 1000.0)} s) • Se usará automáticamente en tus tratamientos.",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFFA7F3D0),
+              textAlign = TextAlign.Center,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            )
+          }
+
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -545,14 +566,16 @@ fun TreatmentAudioStudioPanel(
           }
         }
 
-        state.statusMessage?.let { msg ->
-          Text(
-            text = msg,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFFA7F3D0),
-            textAlign = TextAlign.Center,
-          )
+        if (!hasAudio || isRecordingThis || isProcessingThis) {
+          state.statusMessage?.let { msg ->
+            Text(
+              text = msg,
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = Color(0xFFA7F3D0),
+              textAlign = TextAlign.Center,
+            )
+          }
         }
         state.errorMessage?.let { err ->
           Text(

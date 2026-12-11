@@ -92,6 +92,32 @@ fun ActiveSessionScreen(
   val displayEmoji =
     if (state.isChakraSession && chakra != null) chakra.emoji else state.sessionType.emoji
 
+  val soundModeTitle =
+    if (state.isChakraSession && chakra != null) {
+      when (state.chakraAudioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_8D -> "🌀 SONIDO 8D ENVOLVENTE 360°"
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+          "🎧 SONIDO BINAURAL • ${state.binauralPreset.label.uppercase()}"
+        ChakraAudioStyle.PURE_SOLFEGGIO -> "🎵 SONIDO PURO SOLFEGGIO"
+      }
+    } else {
+      "🎧 SONIDO BINAURAL • ${state.sessionType.labelShort.uppercase()}"
+    }
+
+  val soundModeDetail =
+    if (state.isChakraSession && chakra != null) {
+      when (state.chakraAudioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_8D ->
+          "${chakra.hz} Hz • Giro espacial ${state.spatial8DSpeed.cycleSeconds.toInt()}s (Audífonos)"
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+          "${chakra.hz} Hz • Pulso ${"%.2f".format(state.binauralPreset.beatHz).trimEnd('0').trimEnd('.')} Hz (Audífonos)"
+        ChakraAudioStyle.PURE_SOLFEGGIO ->
+          "Frecuencia pura ${chakra.hz} Hz • Luz respiración"
+      }
+    } else {
+      "Pulso binaural ${"%.1f".format(state.hzActual)} Hz • Luz sincronizada"
+    }
+
   val freqDetailLine =
     if (state.isChakraSession && chakra != null) {
       when (state.chakraAudioStyle) {
@@ -163,32 +189,68 @@ fun ActiveSessionScreen(
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.SpaceBetween,
     ) {
-      // Top indicator showing which Chakra or Tuta Killa session is running
-      Surface(
-        modifier = Modifier.fillMaxWidth().testTag("session_active_header"),
-        shape = RoundedCornerShape(16.dp),
-        color = textColor.copy(alpha = 0.10f),
-        border = BorderStroke(1.dp, textColor.copy(alpha = 0.22f)),
+      // Prominent top title showing exact active Sound Type (Binaural, 8D 360°, Solfeggio Puro) + Chakra
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
       ) {
-        Column(
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("header_sound_mode_title"),
+          shape = RoundedCornerShape(16.dp),
+          color = textColor.copy(alpha = 0.18f),
+          border = BorderStroke(1.5.dp, textColor.copy(alpha = 0.38f)),
         ) {
-          Text(
-            text = headerTitle,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 1.5.sp,
-            color = textColor,
-            textAlign = TextAlign.Center,
-          )
-          Text(
-            text = headerSubtitle,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = textColor.copy(alpha = 0.85f),
-            textAlign = TextAlign.Center,
-          )
+          Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Text(
+              text = soundModeTitle,
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Black,
+              letterSpacing = 1.2.sp,
+              color = textColor,
+              textAlign = TextAlign.Center,
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+              text = soundModeDetail,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold,
+              color = textColor.copy(alpha = 0.88f),
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
+
+        // Chakra or Tuta Killa session subtitle card
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("session_active_header"),
+          shape = RoundedCornerShape(14.dp),
+          color = textColor.copy(alpha = 0.09f),
+          border = BorderStroke(1.dp, textColor.copy(alpha = 0.20f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Text(
+              text = headerTitle,
+              fontSize = 15.5.sp,
+              fontWeight = FontWeight.ExtraBold,
+              letterSpacing = 1.1.sp,
+              color = textColor,
+              textAlign = TextAlign.Center,
+            )
+            Text(
+              text = headerSubtitle,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = textColor.copy(alpha = 0.82f),
+              textAlign = TextAlign.Center,
+            )
+          }
         }
       }
 

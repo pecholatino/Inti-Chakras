@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -35,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Mic
@@ -48,6 +50,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -185,71 +188,255 @@ fun MantraDetailStudioScreen(
 
   val isPlayingMusic =
     previewState.playingMantraId == mantra.id && previewState.playingKind == AudioKind.MUSIC
+  val isRecordingNow = studioState.phase == StudioPhase.RECORDING
+  val hasAnySavedAudio = studioState.hasExistingVoice || studioState.hasExistingMusic
 
-  Box(
-    modifier =
-      Modifier
-        .fillMaxSize()
-        .background(NightIndigoBg),
-    contentAlignment = Alignment.TopCenter,
-  ) {
-    Column(
-      modifier =
-        Modifier
-          .widthIn(max = 420.dp)
-          .fillMaxSize()
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .verticalScroll(rememberScrollState())
-          .padding(horizontal = 16.dp, vertical = 8.dp),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      IntiChakrasCompactHeader()
-
-      Surface(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .clickable(onClick = onBack)
-            .testTag("btn_mantra_studio_volver"),
-        shape = CircleShape,
-        color = MoonGoldWarm.copy(alpha = 0.14f),
-        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.50f)),
-      ) {
-        Box(
-          modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-          contentAlignment = Alignment.Center,
-        ) {
-          Text(
-            text = "← VOLVER A MANTRAS",
-            color = MoonGoldWarm,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Bold,
-          )
-        }
-      }
-
-      // Voice Recording Studio Card for this Mantra
+  Scaffold(
+    containerColor = NightIndigoBg,
+    contentWindowInsets = WindowInsets.safeDrawing,
+    bottomBar = {
       Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
         color = DeepNightCard,
-        border = BorderStroke(1.5.dp, mantra.accentColor.copy(alpha = 0.65f)),
+        shadowElevation = 10.dp,
+        border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.28f)),
       ) {
-        Column(
-          modifier = Modifier.padding(14.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
+        Box(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .navigationBarsPadding()
+              .padding(horizontal = 14.dp, vertical = 10.dp),
+          contentAlignment = Alignment.Center,
         ) {
-          Surface(shape = CircleShape, color = mantra.accentColor.copy(alpha = 0.25f)) {
+          Column(
+            modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(7.dp),
+          ) {
+            if (isRecordingNow) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Button(
+                  onClick = onStopAndSaveRecording,
+                  modifier =
+                    Modifier
+                      .weight(1.4f)
+                      .height(50.dp)
+                      .testTag("btn_mantra_guardar_barra"),
+                  shape = RoundedCornerShape(14.dp),
+                  colors =
+                    ButtonDefaults.buttonColors(
+                      containerColor = SuccessEmerald,
+                      contentColor = Color.White,
+                    ),
+                ) {
+                  Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(20.dp))
+                  Spacer(modifier = Modifier.width(6.dp))
+                  Text("GUARDAR GRABACIÓN", fontSize = 13.5.sp, fontWeight = FontWeight.Black)
+                }
+
+                OutlinedButton(
+                  onClick = onCancelRecording,
+                  modifier = Modifier.height(50.dp),
+                  shape = RoundedCornerShape(14.dp),
+                  border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
+                ) {
+                  Text("Cancelar", color = MutedLavender, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+              }
+            } else {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                // Strategic Save status tab/pill so the user ALWAYS knows if their audio is saved
+                Surface(
+                  modifier =
+                    Modifier
+                      .weight(0.95f)
+                      .height(48.dp)
+                      .testTag("badge_mantra_estado_guardado"),
+                  shape = RoundedCornerShape(14.dp),
+                  color =
+                    if (hasAnySavedAudio) SuccessEmerald.copy(alpha = 0.20f)
+                    else Color.White.copy(alpha = 0.08f),
+                  border =
+                    BorderStroke(
+                      1.2.dp,
+                      if (hasAnySavedAudio) SuccessEmerald else Color.White.copy(alpha = 0.22f),
+                    ),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                  ) {
+                    if (hasAnySavedAudio) {
+                      Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = Color(0xFF6EE7B7),
+                        modifier = Modifier.size(16.dp),
+                      )
+                      Spacer(modifier = Modifier.width(4.dp))
+                    }
+                    Text(
+                      text =
+                        when {
+                          studioState.hasExistingVoice && studioState.hasExistingMusic -> "GUARDADO"
+                          studioState.hasExistingVoice -> "VOZ GUARDADA"
+                          studioState.hasExistingMusic -> "AUDIO GUARDADO"
+                          else -> "SIN GUARDAR"
+                        },
+                      color = if (hasAnySavedAudio) Color(0xFFA7F3D0) else MutedLavender,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Black,
+                      textAlign = TextAlign.Center,
+                      maxLines = 1,
+                    )
+                  }
+                }
+
+                // Always-visible practical CTA to use this mantra in a Chakra session
+                Button(
+                  onClick = onUseMantraInSession,
+                  modifier =
+                    Modifier
+                      .weight(1.45f)
+                      .height(48.dp)
+                      .testTag("btn_mantra_usar_sesion"),
+                  shape = RoundedCornerShape(14.dp),
+                  colors =
+                    ButtonDefaults.buttonColors(
+                      containerColor = MoonGold,
+                      contentColor = DeepNightCard,
+                    ),
+                ) {
+                  Text(
+                    text = "✨ Usar este mantra →",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+  ) { innerPadding ->
+    Box(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .padding(innerPadding),
+      contentAlignment = Alignment.TopCenter,
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .widthIn(max = 420.dp)
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        IntiChakrasCompactHeader()
+
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable(onClick = onBack)
+              .testTag("btn_mantra_studio_volver"),
+          shape = CircleShape,
+          color = MoonGoldWarm.copy(alpha = 0.14f),
+          border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.50f)),
+        ) {
+          Box(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            contentAlignment = Alignment.Center,
+          ) {
             Text(
-              text = "🕉️ ${mantra.bijaOrTag}",
-              color = Color.White,
-              fontSize = 11.5.sp,
-              fontWeight = FontWeight.Black,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+              text = "← VOLVER A MANTRAS",
+              color = MoonGoldWarm,
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
             )
           }
+        }
+
+        // Voice Recording Studio Card for this Mantra
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(22.dp),
+          color = DeepNightCard,
+          border = BorderStroke(1.5.dp, mantra.accentColor.copy(alpha = 0.65f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Surface(shape = CircleShape, color = mantra.accentColor.copy(alpha = 0.25f)) {
+                Text(
+                  text = "🕉️ ${mantra.bijaOrTag}",
+                  color = Color.White,
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.Black,
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+                )
+              }
+
+              Surface(
+                modifier = Modifier.testTag("badge_mantra_voz_estado"),
+                shape = CircleShape,
+                color =
+                  when {
+                    isRecordingNow -> RecordCoral.copy(alpha = 0.28f)
+                    studioState.hasExistingVoice -> SuccessEmerald.copy(alpha = 0.24f)
+                    else -> Color.White.copy(alpha = 0.08f)
+                  },
+                border =
+                  BorderStroke(
+                    1.dp,
+                    when {
+                      isRecordingNow -> RecordCoral
+                      studioState.hasExistingVoice -> SuccessEmerald
+                      else -> Color.White.copy(alpha = 0.20f)
+                    },
+                  ),
+              ) {
+                Text(
+                  text =
+                    when {
+                      isRecordingNow -> "● GRABANDO..."
+                      studioState.hasExistingVoice -> "✅ GUARDADO"
+                      else -> "Sin grabar"
+                    },
+                  color =
+                    when {
+                      isRecordingNow -> Color(0xFFFFD5DC)
+                      studioState.hasExistingVoice -> Color(0xFFA7F3D0)
+                      else -> MutedLavender
+                    },
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Black,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+              }
+            }
 
           Spacer(modifier = Modifier.height(6.dp))
 
@@ -436,17 +623,19 @@ fun MantraDetailStudioScreen(
               }
             }
 
-            if (studioState.statusMessage != null && studioState.hasExistingVoice && studioState.phase != StudioPhase.RECORDING) {
+            if (studioState.hasExistingVoice && studioState.phase != StudioPhase.RECORDING) {
               Surface(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
                 shape = RoundedCornerShape(12.dp),
                 color = SuccessEmerald.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.65f)),
               ) {
                 Text(
-                  text = studioState.statusMessage,
+                  text =
+                    studioState.statusMessage
+                      ?: "✅ Tu voz ya está guardada en tu teléfono y lista para tus sesiones.",
                   color = Color(0xFFA7F3D0),
-                  fontSize = 13.sp,
+                  fontSize = 12.5.sp,
                   fontWeight = FontWeight.Bold,
                   textAlign = TextAlign.Center,
                   modifier = Modifier.padding(9.dp),
@@ -457,13 +646,17 @@ fun MantraDetailStudioScreen(
             if (studioState.phase == StudioPhase.RECORDING) {
               Button(
                 onClick = onStopAndSaveRecording,
-                modifier = Modifier.fillMaxWidth().height(52.dp).testTag("btn_mantra_detener"),
+                modifier = Modifier.fillMaxWidth().height(54.dp).testTag("btn_mantra_detener"),
                 shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
+                colors =
+                  ButtonDefaults.buttonColors(
+                    containerColor = SuccessEmerald,
+                    contentColor = Color.White,
+                  ),
               ) {
-                Icon(Icons.Rounded.Stop, contentDescription = null, tint = RecordCoral)
+                Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = Color.White)
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("DETENER Y GUARDAR", fontSize = 15.sp, fontWeight = FontWeight.Black)
+                Text("💾 DETENER Y GUARDAR", fontSize = 15.5.sp, fontWeight = FontWeight.Black)
               }
               TextButton(onClick = onCancelRecording) {
                 Text("Cancelar grabación", color = MutedLavender, fontSize = 13.sp)
@@ -683,21 +876,8 @@ fun MantraDetailStudioScreen(
         }
       }
 
-      // Direct CTA to launch session with this Mantra
-      Button(
-        onClick = onUseMantraInSession,
-        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_mantra_usar_sesion"),
-        shape = RoundedCornerShape(14.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = MoonGold, contentColor = DeepNightCard),
-      ) {
-        Text(
-          text = "✨ Usar este mantra en una sesión Chakra",
-          fontSize = 14.sp,
-          fontWeight = FontWeight.Black,
-        )
-      }
-
-      Spacer(modifier = Modifier.height(10.dp))
+      Spacer(modifier = Modifier.height(12.dp))
+    }
     }
   }
 

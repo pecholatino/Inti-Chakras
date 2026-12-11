@@ -43,6 +43,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Mic
@@ -452,17 +453,19 @@ fun DayDetailRecordingScreen(
               }
             }
 
-            if (studioState.statusMessage != null && hasVoice && studioState.phase != StudioPhase.RECORDING) {
+            if (hasVoice && studioState.phase != StudioPhase.RECORDING) {
               Surface(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 shape = RoundedCornerShape(12.dp),
                 color = SuccessEmerald.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.6f)),
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.65f)),
               ) {
                 Text(
-                  text = studioState.statusMessage,
+                  text =
+                    studioState.statusMessage
+                      ?: "✅ Tu voz del ${affirmation.dayName} está guardada en tu teléfono y lista para la sesión.",
                   color = Color(0xFFA7F3D0),
-                  fontSize = 13.5.sp,
+                  fontSize = 13.sp,
                   fontWeight = FontWeight.Bold,
                   textAlign = TextAlign.Center,
                   modifier = Modifier.padding(10.dp),
@@ -481,19 +484,19 @@ fun DayDetailRecordingScreen(
                 shape = RoundedCornerShape(16.dp),
                 colors =
                   ButtonDefaults.buttonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black,
+                    containerColor = SuccessEmerald,
+                    contentColor = Color.White,
                   ),
               ) {
                 Icon(
-                  imageVector = Icons.Rounded.Stop,
+                  imageVector = Icons.Rounded.CheckCircle,
                   contentDescription = null,
-                  tint = RecordCoral,
-                  modifier = Modifier.size(24.dp),
+                  tint = Color.White,
+                  modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                  text = "DETENER Y GUARDAR",
+                  text = "💾 DETENER Y GUARDAR",
                   fontSize = 15.5.sp,
                   fontWeight = FontWeight.Black,
                 )
