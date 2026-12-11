@@ -98,6 +98,7 @@ fun QrTestScreen(
   onPlayQuickSolfeggioTone: (Int) -> Unit,
   onPlayQuickSolfeggio8D: (Int) -> Unit,
   onStopQuickTone: () -> Unit,
+  onStartQuickVitalTest: () -> Unit,
   onStartQuickChakraTest: () -> Unit,
   onStartQuickSessionTest: (SessionType) -> Unit,
   onBack: () -> Unit,
@@ -480,6 +481,13 @@ fun QrTestScreen(
               color = Color(0xFFD6D9EE),
             )
 
+            QuickTestButton(
+              label = "✨ TEST Armonización Vital (Todos los Chakras • 10s c/u)",
+              bgColor = MoonGold,
+              fgColor = DeepNightCard,
+              testTag = "btn_test_vital_harmony",
+              onClick = onStartQuickVitalTest,
+            )
             QuickTestButton(
               label = "🌈 Secuencia 7 Chakras (Luz + Tonos Solfeggio)",
               bgColor = Color(0xFF8E24AA),

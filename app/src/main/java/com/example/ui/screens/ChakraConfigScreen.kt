@@ -33,6 +33,8 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -53,8 +55,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.IntroVoiceUiState
 import com.example.model.BinauralWavePreset
 import com.example.model.ChakraAudioStyle
+import com.example.model.IntroVoiceKey
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.Spatial8DSpeed
@@ -91,12 +95,16 @@ fun ChakraConfigScreen(
   isPlayingVoicePreview: Boolean,
   isPlayingMusicPreview: Boolean,
   previewProgress: Float,
+  introVoiceEnabled: Boolean,
+  introVoiceState: IntroVoiceUiState,
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
   onSelectBinauralPreset: (BinauralWavePreset) -> Unit,
   onSelect8DSpeed: (Spatial8DSpeed) -> Unit,
   onSelectDuration: (Int) -> Unit,
   onSelectVoiceRepeat: (Int) -> Unit,
   onSelectMantra: (String) -> Unit,
+  onToggleIntroVoice: (Boolean) -> Unit,
+  onPreviewIntroVoice: (IntroVoiceKey) -> Unit,
   onOpenMantraStudio: (String) -> Unit,
   onToggleVoicePreview: () -> Unit,
   onToggleMusicPreview: () -> Unit,
@@ -510,6 +518,70 @@ fun ChakraConfigScreen(
                 }
               }
             }
+          }
+
+          HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+          val introKey = IntroVoiceKey.forChakra(config.audioStyle, isVitalJourney = false)
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "🎙️ Voz guía relajante al iniciar",
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+              )
+              Text(
+                text =
+                  when (introVoiceState) {
+                    is IntroVoiceUiState.Preparing -> "✨ Preparando voz real..."
+                    is IntroVoiceUiState.Speaking -> "🔊 Escuchando voz guía..."
+                    is IntroVoiceUiState.Error -> "⚠️ ${introVoiceState.message}"
+                    IntroVoiceUiState.Idle -> introKey.soundDescriptor
+                  },
+                fontSize = 10.sp,
+                color =
+                  when (introVoiceState) {
+                    is IntroVoiceUiState.Error -> Color(0xFFFFB4AB)
+                    is IntroVoiceUiState.Preparing, is IntroVoiceUiState.Speaking -> MoonGold
+                    IntroVoiceUiState.Idle -> MutedLavender
+                  },
+              )
+            }
+            if (introVoiceEnabled) {
+              Surface(
+                modifier =
+                  Modifier
+                    .clip(CircleShape)
+                    .clickable { onPreviewIntroVoice(introKey) }
+                    .testTag("btn_chakra_preview_intro_voice"),
+                shape = CircleShape,
+                color = SuccessEmerald.copy(alpha = 0.2f),
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.5f)),
+              ) {
+                Text(
+                  text = if (introVoiceState is IntroVoiceUiState.Speaking) "⏹️" else "▶ Oír",
+                  fontSize = 10.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFFA7F3D0),
+                  modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                )
+              }
+            }
+            Switch(
+              checked = introVoiceEnabled,
+              onCheckedChange = onToggleIntroVoice,
+              modifier = Modifier.padding(start = 6.dp).testTag("switch_chakra_intro_voice"),
+              colors =
+                SwitchDefaults.colors(
+                  checkedThumbColor = DeepNightCard,
+                  checkedTrackColor = MoonGold,
+                ),
+            )
           }
         }
       }

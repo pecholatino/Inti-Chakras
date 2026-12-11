@@ -69,6 +69,7 @@ fun ChakraExplorerScreen(
   mantraVoiceSet: Set<String>,
   mantraMusicSet: Set<String>,
   onSelectFrequency: (ChakraFrequency) -> Unit,
+  onOpenVitalHarmony: () -> Unit,
   onOpenMantras: () -> Unit,
   onBackToPortada: () -> Unit,
 ) {
@@ -154,6 +155,49 @@ fun ChakraExplorerScreen(
                 fontWeight = FontWeight.Bold,
               )
             }
+          }
+        }
+      }
+
+      // Shortcut card for full-chakra Armonización Vital journey
+      item {
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(14.dp))
+              .clickable(onClick = onOpenVitalHarmony)
+              .testTag("card_explorer_vital_harmony"),
+          shape = RoundedCornerShape(14.dp),
+          color = Color(0xFF232B52),
+          border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.6f)),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(text = "✨", fontSize = 22.sp)
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "ARMONIZACIÓN VITAL",
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Black,
+                color = MoonGold,
+              )
+              Text(
+                text = "Todos los Chakras en una sesión continua →",
+                fontSize = 11.sp,
+                color = CreamText,
+              )
+            }
+            Icon(
+              imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+              contentDescription = "Abrir Armonización Vital",
+              tint = MoonGold,
+              modifier = Modifier.size(22.dp),
+            )
           }
         }
       }

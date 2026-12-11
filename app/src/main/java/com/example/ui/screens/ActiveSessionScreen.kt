@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.audio.IntroVoiceUiState
 import com.example.model.ChakraAudioStyle
 import com.example.model.PlaybackMode
 import com.example.ui.TherapySessionState
@@ -55,6 +56,8 @@ import kotlin.math.sin
 @Composable
 fun ActiveSessionScreen(
   state: TherapySessionState,
+  introVoiceState: IntroVoiceUiState,
+  onNextVitalChakra: () -> Unit,
   onPause: () -> Unit,
   onResume: () -> Unit,
   onExit: () -> Unit,
@@ -185,6 +188,115 @@ fun ActiveSessionScreen(
             fontWeight = FontWeight.SemiBold,
             color = textColor.copy(alpha = 0.85f),
             textAlign = TextAlign.Center,
+          )
+        }
+      }
+
+      if (state.isVitalHarmonySession && state.vitalSequence.isNotEmpty()) {
+        Spacer(modifier = Modifier.height(8.dp))
+        val stageMin = state.vitalStageRemainingSeconds / 60
+        val stageSec = state.vitalStageRemainingSeconds % 60
+        val stageTimer = "$stageMin:${stageSec.toString().padStart(2, '0')}"
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("vital_journey_progress"),
+          shape = RoundedCornerShape(14.dp),
+          color = textColor.copy(alpha = 0.10f),
+          border = BorderStroke(1.dp, textColor.copy(alpha = 0.22f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "✨ ARMONIZACIÓN VITAL • ${state.vitalCurrentIndex + 1}/${state.vitalSequence.size}",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Black,
+                color = textColor,
+              )
+              Text(
+                text = "Chakra: $stageTimer",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = textColor.copy(alpha = 0.85f),
+              )
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(
+              horizontalArrangement = Arrangement.spacedBy(7.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              state.vitalSequence.forEachIndexed { idx, freq ->
+                val isCurrent = idx == state.vitalCurrentIndex
+                val isDone = idx < state.vitalCurrentIndex
+                Surface(
+                  modifier = Modifier.size(if (isCurrent) 16.dp else 11.dp),
+                  shape = CircleShape,
+                  color =
+                    when {
+                      isCurrent -> freq.color
+                      isDone -> freq.color.copy(alpha = 0.85f)
+                      else -> textColor.copy(alpha = 0.22f)
+                    },
+                  border =
+                    BorderStroke(
+                      if (isCurrent) 2.dp else 1.dp,
+                      if (isCurrent) textColor else textColor.copy(alpha = 0.35f),
+                    ),
+                ) {}
+              }
+            }
+            if (state.vitalCurrentIndex + 1 < state.vitalSequence.size) {
+              Spacer(modifier = Modifier.height(6.dp))
+              Surface(
+                modifier =
+                  Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onNextVitalChakra)
+                    .testTag("btn_vital_next_chakra"),
+                shape = CircleShape,
+                color = textColor.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, textColor.copy(alpha = 0.3f)),
+              ) {
+                Text(
+                  text = "⏭️ Pasar al siguiente chakra",
+                  fontSize = 10.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = textColor,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+              }
+            }
+          }
+        }
+      }
+
+      if (introVoiceState !is IntroVoiceUiState.Idle) {
+        Spacer(modifier = Modifier.height(6.dp))
+        val voiceBadgeText =
+          when (introVoiceState) {
+            is IntroVoiceUiState.Preparing -> "✨ Preparando voz guía de sanación..."
+            is IntroVoiceUiState.Speaking -> "🎙️ Escucha con los ojos cerrados • Voz guía activa"
+            is IntroVoiceUiState.Error -> "⚠️ ${introVoiceState.message}"
+            IntroVoiceUiState.Idle -> ""
+          }
+        Surface(
+          modifier = Modifier.testTag("badge_intro_voice_status"),
+          shape = CircleShape,
+          color = textColor.copy(alpha = 0.14f),
+          border = BorderStroke(1.dp, textColor.copy(alpha = 0.28f)),
+        ) {
+          Text(
+            text = voiceBadgeText,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = textColor,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
           )
         }
       }

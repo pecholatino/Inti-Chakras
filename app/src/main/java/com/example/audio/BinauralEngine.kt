@@ -35,6 +35,7 @@ class BinauralEngine {
   @Volatile private var targetLeftHz: Double = 200.0
   @Volatile private var targetRightHz: Double = 214.0
   @Volatile private var targetAmplitudeScale: Double = 0.58
+  @Volatile private var targetDuckGain: Double = 1.0
   @Volatile private var isSpatial8DMode: Boolean = false
   @Volatile private var targetOrbitHz: Double = 1.0 / 8.0
   @Volatile private var isPaused: Boolean = false
@@ -142,6 +143,8 @@ class BinauralEngine {
         var currentGain = 0.0
         var smoothLeftHz = targetLeftHz
         var smoothRightHz = targetRightHz
+        var smoothAmpScale = targetAmplitudeScale
+        var smoothDuckGain = targetDuckGain
 
         while (isActive && isRunning) {
           if (isPaused) {
@@ -151,7 +154,8 @@ class BinauralEngine {
 
           val desiredLeft = targetLeftHz
           val desiredRight = targetRightHz
-          val maxAmplitude = targetAmplitudeScale * Short.MAX_VALUE
+          val desiredAmpScale = targetAmplitudeScale
+          val desiredDuck = targetDuckGain
           val spatial8D = isSpatial8DMode
           val orbitInc = twoPi * targetOrbitHz / sampleRate
 
@@ -159,8 +163,11 @@ class BinauralEngine {
             if (currentGain < 1.0) {
               currentGain = (currentGain + 0.00045).coerceAtMost(1.0)
             }
-            smoothLeftHz += (desiredLeft - smoothLeftHz) * 0.002
-            smoothRightHz += (desiredRight - smoothRightHz) * 0.002
+            smoothLeftHz += (desiredLeft - smoothLeftHz) * 0.0008
+            smoothRightHz += (desiredRight - smoothRightHz) * 0.0008
+            smoothAmpScale += (desiredAmpScale - smoothAmpScale) * 0.0004
+            smoothDuckGain += (desiredDuck - smoothDuckGain) * 0.00018
+            val maxAmplitude = smoothAmpScale * smoothDuckGain * Short.MAX_VALUE
 
             if (spatial8D) {
               // 8D 360° spatial orbit around the listener's head
@@ -233,6 +240,35 @@ class BinauralEngine {
     val safeBeat = hz.coerceIn(0.5, 40.0)
     targetLeftHz = defaultBaseFreqHz
     targetRightHz = defaultBaseFreqHz + safeBeat
+  }
+
+  /**
+   * Smoothly glides to the next Chakra Solfeggio frequency without restarting AudioTrack
+   * (zero clicks or gaps during Armonización Vital multi-chakra journeys).
+   */
+  fun updateSolfeggioTarget(
+    solfeggioHz: Double,
+    binauralBeatHz: Double = 0.0,
+    is8D: Boolean = false,
+    orbitCycleSeconds: Double = 8.0,
+  ) {
+    val safeCarrier = solfeggioHz.coerceIn(80.0, 1200.0)
+    val safeBeat = binauralBeatHz.coerceIn(0.0, 40.0)
+    isSpatial8DMode = is8D
+    if (is8D) {
+      targetOrbitHz = 1.0 / orbitCycleSeconds.coerceIn(3.0, 20.0)
+      targetLeftHz = safeCarrier
+      targetRightHz = safeCarrier
+    } else {
+      targetLeftHz = if (safeBeat > 0.0) safeCarrier - (safeBeat / 2.0) else safeCarrier
+      targetRightHz = if (safeBeat > 0.0) safeCarrier + (safeBeat / 2.0) else safeCarrier
+    }
+    targetAmplitudeScale = loudnessAdjustedScale(safeCarrier)
+  }
+
+  /** Gently lowers background frequency bed while the soothing intro voice speaks. */
+  fun setDucked(ducked: Boolean) {
+    targetDuckGain = if (ducked) 0.36 else 1.0
   }
 
   /**

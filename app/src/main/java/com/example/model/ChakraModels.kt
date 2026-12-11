@@ -46,6 +46,137 @@ enum class BinauralWavePreset(
   ALPHA(10.0, "Alfa 10 Hz", "Calma y enfoque"),
 }
 
+enum class VitalJourneyMode(
+  val title: String,
+  val shortLabel: String,
+  val subtitle: String,
+  val emoji: String,
+) {
+  SEVEN_CHAKRAS_ASC(
+    title = "7 Chakras • Raíz a Corona",
+    shortLabel = "7 Chakras ↑",
+    subtitle = "396 → 963 Hz · Eleva tu vitalidad y energía total",
+    emoji = "🌈",
+  ),
+  FULL_SOLFEGGIO_9(
+    title = "Escala Completa • 9 Frecuencias",
+    shortLabel = "9 Tonos ↑",
+    subtitle = "174 → 963 Hz · Regeneración celular + 7 Chakras",
+    emoji = "🌌",
+  ),
+  SEVEN_CHAKRAS_DESC(
+    title = "7 Chakras • Corona a Raíz",
+    shortLabel = "7 Chakras ↓",
+    subtitle = "963 → 396 Hz · Calma profunda y enraizamiento",
+    emoji = "🌙",
+  );
+
+  fun sequence(): List<ChakraFrequency> =
+    when (this) {
+      SEVEN_CHAKRAS_ASC -> ChakraCatalog.sevenChakras
+      FULL_SOLFEGGIO_9 -> ChakraCatalog.baseSolfeggio + ChakraCatalog.sevenChakras
+      SEVEN_CHAKRAS_DESC -> ChakraCatalog.sevenChakras.reversed()
+    }
+}
+
+enum class IntroVoiceKey(
+  val cacheFileName: String,
+  val soundDescriptor: String,
+  val spokenScript: String,
+) {
+  PURE_SOLFEGGIO(
+    cacheFileName = "intro_v1_pure.wav",
+    soundDescriptor = "Sonido Puro Solfeggio",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Ahora comienza el sonido puro Solfeggio... " +
+        "Deja que su vibración limpie cada célula de tu ser... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  SOLFEGGIO_BINAURAL(
+    cacheFileName = "intro_v1_binaural.wav",
+    soundDescriptor = "Sonido Binaural",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Ahora comienza el sonido binaural en perfecta armonía... " +
+        "Siente cómo tu mente entra en calma profunda... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  SOLFEGGIO_8D(
+    cacheFileName = "intro_v1_8d.wav",
+    soundDescriptor = "Sonido Biofónico Total 8D",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Ahora te envuelve el sonido biofónico total en ocho D... " +
+        "Siente la energía rodearte por completo... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  VITAL_PURE(
+    cacheFileName = "intro_v1_vital_pure.wav",
+    soundDescriptor = "Armonización Vital • Sonido Puro",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido puro Solfeggio... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  VITAL_BINAURAL(
+    cacheFileName = "intro_v1_vital_binaural.wav",
+    soundDescriptor = "Armonización Vital • Sonido Binaural",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido binaural... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  VITAL_8D(
+    cacheFileName = "intro_v1_vital_8d.wav",
+    soundDescriptor = "Armonización Vital • Sonido Biofónico Total 8D",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido biofónico total en ocho D... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  ),
+  TUTA_KILLA_BINAURAL(
+    cacheFileName = "intro_v1_tutakilla.wav",
+    soundDescriptor = "Sonido Binaural Tuta Killa",
+    spokenScript =
+      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
+        "Respira lento... y profundo... " +
+        "Ahora te acompaña el sonido binaural de Tuta Killa... " +
+        "Suelta toda tensión... " +
+        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
+        "Disfruta tu momento de sanación.",
+  );
+
+  companion object {
+    fun forChakra(style: ChakraAudioStyle, isVitalJourney: Boolean): IntroVoiceKey =
+      if (isVitalJourney) {
+        when (style) {
+          ChakraAudioStyle.PURE_SOLFEGGIO -> VITAL_PURE
+          ChakraAudioStyle.SOLFEGGIO_BINAURAL -> VITAL_BINAURAL
+          ChakraAudioStyle.SOLFEGGIO_8D -> VITAL_8D
+        }
+      } else {
+        when (style) {
+          ChakraAudioStyle.PURE_SOLFEGGIO -> PURE_SOLFEGGIO
+          ChakraAudioStyle.SOLFEGGIO_BINAURAL -> SOLFEGGIO_BINAURAL
+          ChakraAudioStyle.SOLFEGGIO_8D -> SOLFEGGIO_8D
+        }
+      }
+  }
+}
+
 data class ChakraFrequency(
   val id: String,
   val hz: Int,

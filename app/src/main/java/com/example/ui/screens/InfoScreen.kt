@@ -100,10 +100,10 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
 
       InfoCard(title = "✅ Cómo utilizar Inti Chakras (Paso a paso)") {
         InfoParagraph(
-          "1. Entra a 🌈 7 Chakras y Solfeggio y elige la frecuencia o chakra que deseas armonizar (de 174 a 963 Hz).\n" +
-            "2. Elige entre Tono Puro Solfeggio (ideal incluso sin audífonos), Solfeggio + Pulso Binaural o 8D Envolvente 360° (usa audífonos para Binaural y 8D).\n" +
-            "3. Selecciona la duración (5 a 30 min) y el mantra guía que quieres ver o escuchar.\n" +
-            "4. Baja la luz del cuarto, colócate cómodo, respira lento y deja que el color sincronizado y el sonido te guíen."
+          "1. Para una sanación completa de todos tus centros energéticos, entra a ✨ Armonización Vital (Todos los Chakras) y elige el recorrido (7 Chakras ascendente, 9 tonos Solfeggio o descendente) y el tiempo por chakra.\n" +
+            "2. Si prefieres trabajar un centro específico, entra a 🌈 7 Chakras y Solfeggio (174 a 963 Hz).\n" +
+            "3. Elige entre Tono Puro Solfeggio, Solfeggio + Pulso Binaural o 8D Envolvente 360° (usa audífonos para Binaural y 8D).\n" +
+            "4. Al iniciar, una voz guía cálida y relajante te invitará a cerrar los ojos, respirar profundo y disfrutar tu momento de sanación mientras la luz y el sonido se sincronizan."
         )
         InfoMini(
           "Si prefieres las sesiones nocturnas progresivas de sueño o antiestrés, también las tienes en la tarjeta 🌙 Tuta Killa desde la portada."

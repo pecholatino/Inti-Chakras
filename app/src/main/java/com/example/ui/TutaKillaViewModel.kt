@@ -7,6 +7,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
+import com.example.audio.IntroVoiceUiState
+import com.example.audio.SessionIntroVoiceManager
 import com.example.audio.VoiceRecorderManager
 import com.example.data.AudioRepository
 import com.example.licensing.ActivationResult
@@ -19,12 +21,14 @@ import com.example.model.ChakraAudioStyle
 import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
 import com.example.model.DailyAffirmation
+import com.example.model.IntroVoiceKey
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
 import com.example.model.TutaKillaAffirmations
+import com.example.model.VitalJourneyMode
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -95,11 +99,25 @@ data class ChakraSessionConfig(
   val selectedMantraId: String = ChakraCatalog.defaultMantraFor(ChakraCatalog.sevenChakras[2]).id,
 )
 
+data class VitalHarmonyConfig(
+  val journeyMode: VitalJourneyMode = VitalJourneyMode.SEVEN_CHAKRAS_ASC,
+  val minutesPerChakra: Int = 2,
+  val audioStyle: ChakraAudioStyle = ChakraAudioStyle.SOLFEGGIO_8D,
+  val binauralPreset: BinauralWavePreset = BinauralWavePreset.THETA,
+  val spatial8DSpeed: Spatial8DSpeed = Spatial8DSpeed.MEDIUM,
+)
+
 data class TherapySessionState(
   val isActive: Boolean = false,
   val isPaused: Boolean = false,
   val isTestMode: Boolean = false,
   val isChakraSession: Boolean = false,
+  val isVitalHarmonySession: Boolean = false,
+  val vitalJourneyMode: VitalJourneyMode = VitalJourneyMode.SEVEN_CHAKRAS_ASC,
+  val vitalSequence: List<ChakraFrequency> = emptyList(),
+  val vitalCurrentIndex: Int = 0,
+  val vitalStageRemainingSeconds: Int = 0,
+  val vitalStageDurationSeconds: Int = 120,
   val sessionType: SessionType = SessionType.SUENIO,
   val chakraFrequency: ChakraFrequency? = null,
   val chakraAudioStyle: ChakraAudioStyle = ChakraAudioStyle.PURE_SOLFEGGIO,
@@ -133,6 +151,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val previewPlayer = AudioPlayerManager()
   private val sessionExtraPlayer = AudioPlayerManager()
   private val binauralEngine = BinauralEngine()
+  private val introVoiceManager = SessionIntroVoiceManager(application)
 
   private val _licenseStatus = MutableStateFlow(licenseManager.currentStatus())
   val licenseStatus: StateFlow<LicenseStatus> = _licenseStatus.asStateFlow()
@@ -173,6 +192,16 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _chakraConfig = MutableStateFlow(ChakraSessionConfig())
   val chakraConfig: StateFlow<ChakraSessionConfig> = _chakraConfig.asStateFlow()
 
+  private val _vitalConfig = MutableStateFlow(VitalHarmonyConfig())
+  val vitalConfig: StateFlow<VitalHarmonyConfig> = _vitalConfig.asStateFlow()
+
+  private val _introVoiceEnabled =
+    MutableStateFlow(prefs.getBoolean("intro_voice_enabled", true))
+  val introVoiceEnabled: StateFlow<Boolean> = _introVoiceEnabled.asStateFlow()
+
+  private val _introVoiceState = MutableStateFlow<IntroVoiceUiState>(IntroVoiceUiState.Idle)
+  val introVoiceState: StateFlow<IntroVoiceUiState> = _introVoiceState.asStateFlow()
+
   private val _mantraStudioState = MutableStateFlow(MantraStudioState())
   val mantraStudioState: StateFlow<MantraStudioState> = _mantraStudioState.asStateFlow()
 
@@ -195,10 +224,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private var therapySecondsJob: Job? = null
   private var voiceRepeatJob: Job? = null
   private var quickToneJob: Job? = null
+  private var introVoiceJob: Job? = null
 
   private var therapyStartMs: Long = 0L
   private var therapyPhaseAccum: Double = 0.0
   private var therapyLastFrameMs: Long = 0L
+  private var smoothBaseR: Double = 255.0
+  private var smoothBaseG: Double = 216.0
+  private var smoothBaseB: Double = 53.0
 
   init {
     refreshMantraAudioStatus()
@@ -277,6 +310,127 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   fun updateChakra8DSpeed(speed: Spatial8DSpeed) {
     _chakraConfig.update { it.copy(spatial8DSpeed = speed) }
+  }
+
+  fun updateVitalJourneyMode(mode: VitalJourneyMode) {
+    _vitalConfig.update { it.copy(journeyMode = mode) }
+  }
+
+  fun updateVitalMinutesPerChakra(minutes: Int) {
+    _vitalConfig.update { it.copy(minutesPerChakra = minutes.coerceIn(1, 10)) }
+  }
+
+  fun updateVitalAudioStyle(style: ChakraAudioStyle) {
+    _vitalConfig.update { it.copy(audioStyle = style) }
+  }
+
+  fun updateVitalBinauralPreset(preset: BinauralWavePreset) {
+    _vitalConfig.update { it.copy(binauralPreset = preset) }
+  }
+
+  fun updateVital8DSpeed(speed: Spatial8DSpeed) {
+    _vitalConfig.update { it.copy(spatial8DSpeed = speed) }
+  }
+
+  fun toggleIntroVoice(enabled: Boolean) {
+    _introVoiceEnabled.value = enabled
+    prefs.edit().putBoolean("intro_voice_enabled", enabled).apply()
+    if (!enabled) {
+      stopIntroVoice()
+    }
+  }
+
+  fun previewIntroVoice(key: IntroVoiceKey) {
+    if (_introVoiceState.value is IntroVoiceUiState.Speaking ||
+      _introVoiceState.value is IntroVoiceUiState.Preparing
+    ) {
+      stopIntroVoice()
+      return
+    }
+    stopPreviewPlayback()
+    stopQuickTonePreview()
+    introVoiceJob?.cancel()
+    introVoiceJob =
+      viewModelScope.launch {
+        _introVoiceState.value = IntroVoiceUiState.Preparing
+        val result = introVoiceManager.ensureVoiceFile(key)
+        result
+          .onSuccess { file ->
+            _introVoiceState.value = IntroVoiceUiState.Speaking
+            introVoiceManager.playFile(
+              file = file,
+              volume = 0.96f,
+              onCompleted = { _introVoiceState.value = IntroVoiceUiState.Idle },
+              onError = { err -> _introVoiceState.value = IntroVoiceUiState.Error(err) },
+            )
+          }
+          .onFailure { err ->
+            val msg = err.message ?: "No se pudo generar la voz guía."
+            _introVoiceState.value = IntroVoiceUiState.Error(msg)
+            _userBanner.value = msg
+          }
+      }
+  }
+
+  fun stopIntroVoice() {
+    introVoiceJob?.cancel()
+    introVoiceJob = null
+    introVoiceManager.stop()
+    binauralEngine.setDucked(false)
+    _introVoiceState.value = IntroVoiceUiState.Idle
+  }
+
+  private fun launchSessionIntroVoice(
+    key: IntroVoiceKey,
+    onFinished: () -> Unit = {},
+  ) {
+    introVoiceJob?.cancel()
+    introVoiceManager.stop()
+    if (!_introVoiceEnabled.value) {
+      binauralEngine.setDucked(false)
+      _introVoiceState.value = IntroVoiceUiState.Idle
+      onFinished()
+      return
+    }
+
+    binauralEngine.setDucked(true)
+    introVoiceJob =
+      viewModelScope.launch {
+        _introVoiceState.value = IntroVoiceUiState.Preparing
+        val result = introVoiceManager.ensureVoiceFile(key)
+        if (!_therapyState.value.isActive) {
+          binauralEngine.setDucked(false)
+          _introVoiceState.value = IntroVoiceUiState.Idle
+          return@launch
+        }
+        result
+          .onSuccess { file ->
+            _introVoiceState.value = IntroVoiceUiState.Speaking
+            introVoiceManager.playFile(
+              file = file,
+              volume = 0.96f,
+              onCompleted = {
+                binauralEngine.setDucked(false)
+                _introVoiceState.value = IntroVoiceUiState.Idle
+                onFinished()
+              },
+              onError = { err ->
+                binauralEngine.setDucked(false)
+                _introVoiceState.value = IntroVoiceUiState.Error(err)
+                onFinished()
+              },
+            )
+            if (_therapyState.value.isPaused) {
+              introVoiceManager.pause()
+            }
+          }
+          .onFailure { err ->
+            binauralEngine.setDucked(false)
+            val msg = err.message ?: "Voz guía no disponible sin conexión."
+            _introVoiceState.value = IntroVoiceUiState.Error(msg)
+            onFinished()
+          }
+      }
   }
 
   fun updateChakraDuration(minutes: Int) {
@@ -624,6 +778,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     therapyStartMs = System.currentTimeMillis()
     therapyLastFrameMs = therapyStartMs
     therapyPhaseAccum = 0.0
+    smoothBaseR = freq.rgb[0].toDouble()
+    smoothBaseG = freq.rgb[1].toDouble()
+    smoothBaseB = freq.rgb[2].toDouble()
 
     _therapyState.value =
       TherapySessionState(
@@ -631,6 +788,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         isPaused = false,
         isTestMode = isTestMode,
         isChakraSession = true,
+        isVitalHarmonySession = false,
+        vitalSequence = emptyList(),
+        vitalCurrentIndex = 0,
         chakraFrequency = freq,
         chakraAudioStyle = cfg.audioStyle,
         binauralPreset = cfg.binauralPreset,
@@ -661,13 +821,169 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     if (mode == PlaybackMode.MUSIC && musicFile != null) {
-      sessionExtraPlayer.playFile(file = musicFile, volume = 0.55f, looping = true)
-    } else if (mode == PlaybackMode.VOICE) {
-      startMantraVoiceRepetitionLoop(mantra.id, cfg.voiceRepeatSeconds)
+      sessionExtraPlayer.playFile(file = musicFile, volume = 0.50f, looping = true)
+    }
+
+    val introKey = IntroVoiceKey.forChakra(cfg.audioStyle, isVitalJourney = false)
+    launchSessionIntroVoice(key = introKey) {
+      if (mode == PlaybackMode.VOICE && _therapyState.value.isActive) {
+        startMantraVoiceRepetitionLoop(mantra.id, cfg.voiceRepeatSeconds)
+      }
     }
 
     startChakraTherapyLoops()
     return true
+  }
+
+  /**
+   * Starts **Armonización Vital — Todos los Chakras**:
+   * Automatically guides the user smoothly across all 7 Chakras (or all 9 Solfeggio frequencies),
+   * gliding audio frequencies & colors seamlessly with each Chakra's traditional Bija mantra.
+   */
+  fun startVitalHarmonySession(mode: PlaybackMode, isTestMode: Boolean = false): Boolean {
+    stopPreviewPlayback()
+    stopQuickTonePreview()
+    val currentLicense = licenseManager.currentStatus()
+    _licenseStatus.value = currentLicense
+    if (!currentLicense.canUseSessions) {
+      _userBanner.value = "Tu prueba de 7 días terminó. Activa un código para continuar."
+      return false
+    }
+
+    val cfg = _vitalConfig.value
+    val sequence = cfg.journeyMode.sequence()
+    if (sequence.isEmpty()) return false
+
+    val firstFreq = sequence.first()
+    val firstMantra = ChakraCatalog.defaultMantraFor(firstFreq)
+    val musicFile =
+      if (mode == PlaybackMode.MUSIC) {
+        repository.availableMantraMusicFile(firstMantra.id, allMantras().map { it.id })
+      } else null
+    if (mode == PlaybackMode.MUSIC && musicFile == null) {
+      _userBanner.value = "Primero sube una música en Mantras para usar esta opción."
+      return false
+    }
+
+    val stageSeconds = if (isTestMode) 10 else cfg.minutesPerChakra * 60
+    val totalSecs = stageSeconds * sequence.size
+    val isBinaural = cfg.audioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL
+    val beatHz = if (isBinaural) cfg.binauralPreset.beatHz else 0.0
+    val leftHz = if (isBinaural) firstFreq.hz - (beatHz / 2.0) else firstFreq.hz.toDouble()
+    val rightHz = if (isBinaural) firstFreq.hz + (beatHz / 2.0) else firstFreq.hz.toDouble()
+    val phaseLabel =
+      when (cfg.audioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${firstFreq.hz} Hz + ${cfg.binauralPreset.label}"
+        ChakraAudioStyle.SOLFEGGIO_8D -> "8D ENVOLVENTE • ${firstFreq.hz} Hz"
+        ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${firstFreq.hz} Hz"
+      }
+
+    therapyStartMs = System.currentTimeMillis()
+    therapyLastFrameMs = therapyStartMs
+    therapyPhaseAccum = 0.0
+    smoothBaseR = firstFreq.rgb[0].toDouble()
+    smoothBaseG = firstFreq.rgb[1].toDouble()
+    smoothBaseB = firstFreq.rgb[2].toDouble()
+
+    _therapyState.value =
+      TherapySessionState(
+        isActive = true,
+        isPaused = false,
+        isTestMode = isTestMode,
+        isChakraSession = true,
+        isVitalHarmonySession = true,
+        vitalJourneyMode = cfg.journeyMode,
+        vitalSequence = sequence,
+        vitalCurrentIndex = 0,
+        vitalStageRemainingSeconds = stageSeconds,
+        vitalStageDurationSeconds = stageSeconds,
+        chakraFrequency = firstFreq,
+        chakraAudioStyle = cfg.audioStyle,
+        binauralPreset = cfg.binauralPreset,
+        spatial8DSpeed = cfg.spatial8DSpeed,
+        spatial8DAngleRad = 0f,
+        activeMantra = firstMantra,
+        mode = mode,
+        totalSeconds = totalSecs,
+        remainingSeconds = totalSecs,
+        hzActual = if (isBinaural) beatHz else firstFreq.hz.toDouble(),
+        leftFreqHz = leftHz,
+        rightFreqHz = rightHz,
+        phaseName = phaseLabel,
+        colorLabel = "Armonización Vital • 1/${sequence.size} · ${firstFreq.bijaMantra}",
+        rgbLabel = "RGB ${firstFreq.rgb[0]},${firstFreq.rgb[1]},${firstFreq.rgb[2]}",
+        backgroundColor = firstFreq.color,
+        isDarkText = firstFreq.isLightColor,
+      )
+
+    when (cfg.audioStyle) {
+      ChakraAudioStyle.SOLFEGGIO_8D ->
+        binauralEngine.startSolfeggio8D(firstFreq.hz.toDouble(), cfg.spatial8DSpeed.cycleSeconds)
+      ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), beatHz)
+      ChakraAudioStyle.PURE_SOLFEGGIO ->
+        binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), 0.0)
+    }
+
+    if (mode == PlaybackMode.MUSIC && musicFile != null) {
+      sessionExtraPlayer.playFile(file = musicFile, volume = 0.48f, looping = true)
+    }
+
+    val introKey = IntroVoiceKey.forChakra(cfg.audioStyle, isVitalJourney = true)
+    launchSessionIntroVoice(key = introKey)
+
+    startChakraTherapyLoops()
+    return true
+  }
+
+  /** Manually jumps to the next Chakra stage during Armonización Vital. */
+  fun skipToNextVitalChakra() {
+    val state = _therapyState.value
+    if (!state.isActive || !state.isVitalHarmonySession) return
+    val nextIdx = state.vitalCurrentIndex + 1
+    if (nextIdx >= state.vitalSequence.size) return
+    val remainingStages = state.vitalSequence.size - nextIdx
+    val newTotalRemaining = remainingStages * state.vitalStageDurationSeconds
+    transitionToVitalStage(nextIdx, newTotalRemaining)
+  }
+
+  private fun transitionToVitalStage(nextIdx: Int, newTotalRemainingSeconds: Int) {
+    val state = _therapyState.value
+    val nextFreq = state.vitalSequence.getOrNull(nextIdx) ?: return
+    val nextMantra = ChakraCatalog.defaultMantraFor(nextFreq)
+    val isBinaural = state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL
+    val is8D = state.chakraAudioStyle == ChakraAudioStyle.SOLFEGGIO_8D
+    val beatHz = if (isBinaural) state.binauralPreset.beatHz else 0.0
+    val leftHz = if (isBinaural) nextFreq.hz - (beatHz / 2.0) else nextFreq.hz.toDouble()
+    val rightHz = if (isBinaural) nextFreq.hz + (beatHz / 2.0) else nextFreq.hz.toDouble()
+    val phaseLabel =
+      when (state.chakraAudioStyle) {
+        ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${nextFreq.hz} Hz + ${state.binauralPreset.label}"
+        ChakraAudioStyle.SOLFEGGIO_8D -> "8D ENVOLVENTE • ${nextFreq.hz} Hz"
+        ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${nextFreq.hz} Hz"
+      }
+
+    binauralEngine.updateSolfeggioTarget(
+      solfeggioHz = nextFreq.hz.toDouble(),
+      binauralBeatHz = beatHz,
+      is8D = is8D,
+      orbitCycleSeconds = state.spatial8DSpeed.cycleSeconds,
+    )
+
+    _therapyState.update {
+      it.copy(
+        vitalCurrentIndex = nextIdx,
+        vitalStageRemainingSeconds = it.vitalStageDurationSeconds,
+        remainingSeconds = newTotalRemainingSeconds.coerceAtLeast(1),
+        chakraFrequency = nextFreq,
+        activeMantra = nextMantra,
+        hzActual = if (isBinaural) beatHz else nextFreq.hz.toDouble(),
+        leftFreqHz = leftHz,
+        rightFreqHz = rightHz,
+        phaseName = if (it.isPaused) "⏸ PAUSADO" else phaseLabel,
+        colorLabel = "Armonización Vital • ${nextIdx + 1}/${it.vitalSequence.size} · ${nextFreq.bijaMantra}",
+      )
+    }
   }
 
   private fun startMantraVoiceRepetitionLoop(mantraId: String, repeatSeconds: Int) {
@@ -697,7 +1013,22 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             stopTherapySession()
             break
           }
-          _therapyState.update { it.copy(remainingSeconds = it.remainingSeconds - 1) }
+          val nextRemaining = state.remainingSeconds - 1
+          if (state.isVitalHarmonySession && state.vitalSequence.isNotEmpty()) {
+            val nextStageRem = state.vitalStageRemainingSeconds - 1
+            if (nextStageRem <= 0 && state.vitalCurrentIndex + 1 < state.vitalSequence.size) {
+              transitionToVitalStage(state.vitalCurrentIndex + 1, nextRemaining)
+            } else {
+              _therapyState.update {
+                it.copy(
+                  remainingSeconds = nextRemaining,
+                  vitalStageRemainingSeconds = nextStageRem.coerceAtLeast(1),
+                )
+              }
+            }
+          } else {
+            _therapyState.update { it.copy(remainingSeconds = nextRemaining) }
+          }
         }
       }
 
@@ -712,6 +1043,12 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             var dt = (now - therapyLastFrameMs) / 1000.0
             if (dt > 0.05 || dt < 0.0) dt = 0.016
             therapyLastFrameMs = now
+
+            // Smoothly cross-fade base RGB across Chakra transitions in Armonización Vital
+            val lerpRate = (dt * 1.4).coerceIn(0.02, 0.25)
+            smoothBaseR += (freq.rgb[0] - smoothBaseR) * lerpRate
+            smoothBaseG += (freq.rgb[1] - smoothBaseG) * lerpRate
+            smoothBaseB += (freq.rgb[2] - smoothBaseB) * lerpRate
 
             var orbitAngleRad = state.spatial8DAngleRad
             val factor =
@@ -743,9 +1080,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
                 }
               }
 
-            val r = (freq.rgb[0] * factor).roundToInt().coerceIn(0, 255)
-            val g = (freq.rgb[1] * factor).roundToInt().coerceIn(0, 255)
-            val b = (freq.rgb[2] * factor).roundToInt().coerceIn(0, 255)
+            val r = (smoothBaseR * factor).roundToInt().coerceIn(0, 255)
+            val g = (smoothBaseG * factor).roundToInt().coerceIn(0, 255)
+            val b = (smoothBaseB * factor).roundToInt().coerceIn(0, 255)
             val luminance = (0.299 * r + 0.587 * g + 0.114 * b)
 
             _therapyState.update {
@@ -1179,8 +1516,12 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
     if (mode == PlaybackMode.MUSIC && musicFile != null) {
       sessionExtraPlayer.playFile(file = musicFile, volume = 0.5f, looping = true)
-    } else if (mode == PlaybackMode.VOICE) {
-      startVoiceRepetitionLoop(sessionType, today)
+    }
+
+    launchSessionIntroVoice(key = IntroVoiceKey.TUTA_KILLA_BINAURAL) {
+      if (mode == PlaybackMode.VOICE && _therapyState.value.isActive) {
+        startVoiceRepetitionLoop(sessionType, today)
+      }
     }
 
     startTherapyLoops()
@@ -1289,6 +1630,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     if (!state.isActive || state.isPaused) return
     binauralEngine.pause()
     sessionExtraPlayer.pause()
+    introVoiceManager.pause()
     _therapyState.update { it.copy(isPaused = true, phaseName = "⏸ PAUSADO") }
   }
 
@@ -1299,6 +1641,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     therapyStartMs = System.currentTimeMillis() - (elapsedAlready * 1000L)
     therapyLastFrameMs = System.currentTimeMillis()
     binauralEngine.resume()
+    introVoiceManager.resume()
     if (state.mode == PlaybackMode.MUSIC) {
       sessionExtraPlayer.resume()
     }
@@ -1328,11 +1671,16 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     therapySecondsJob?.cancel()
     therapyFlickerJob?.cancel()
     voiceRepeatJob?.cancel()
+    introVoiceJob?.cancel()
     therapySecondsJob = null
     therapyFlickerJob = null
     voiceRepeatJob = null
+    introVoiceJob = null
+    introVoiceManager.stop()
+    binauralEngine.setDucked(false)
     binauralEngine.stop()
     sessionExtraPlayer.stop()
+    _introVoiceState.value = IntroVoiceUiState.Idle
     _therapyState.update { it.copy(isActive = false, isPaused = false) }
   }
 
@@ -1392,9 +1740,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     therapyFlickerJob?.cancel()
     voiceRepeatJob?.cancel()
     quickToneJob?.cancel()
+    introVoiceJob?.cancel()
     recorder.stopAndRelease()
     previewPlayer.stop()
     sessionExtraPlayer.stop()
+    introVoiceManager.release()
     binauralEngine.release()
   }
 }

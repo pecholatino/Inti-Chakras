@@ -56,6 +56,7 @@ import com.example.ui.theme.SuccessEmerald
 @Composable
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
+  onOpenVitalHarmony: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
   onOpenTutaKillaHub: () -> Unit,
@@ -177,17 +178,21 @@ fun PortadaScreen(
           textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(8.dp))
 
-        // Clean 4-card portada layout (no visual clutter)
+        // Clean Portada layout with flagship ARMONIZACIÓN VITAL card
         Column(
           modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(7.dp),
         ) {
+          PortadaVitalHeroCard(
+            onClick = onOpenVitalHarmony,
+          )
+
           PortadaCategoryCard(
             emoji = "🌈",
             title = "7 CHAKRAS Y SOLFEGGIO",
-            subtitle = "174 a 963 Hz • Luz por color + tono puro o binaural",
+            subtitle = "174 a 963 Hz • Puro, binaural o 8D 360° individual",
             accentColor = Color(0xFFFDD835),
             testTag = "card_chakras_solfeggio",
             onClick = onOpenChakras,
@@ -302,6 +307,63 @@ fun PortadaScreen(
                 .padding(horizontal = 12.dp, vertical = 4.dp)
                 .height(30.dp)
                 .testTag("img_logo_omar"),
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PortadaVitalHeroCard(onClick: () -> Unit) {
+  val rainbowBrush =
+    Brush.verticalGradient(
+      colors = ChakraCatalog.sevenChakras.map { it.color }
+    )
+  Surface(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .testTag("card_armonizacion_vital"),
+    shape = RoundedCornerShape(14.dp),
+    color = Color(0xFF232B52),
+    shadowElevation = 6.dp,
+    border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.65f)),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .width(5.dp)
+            .height(58.dp)
+            .background(rainbowBrush)
+      )
+      Row(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(text = "✨", fontSize = 23.sp)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column {
+          Text(
+            text = "ARMONIZACIÓN VITAL",
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.8.sp,
+            color = MoonGold,
+          )
+          Spacer(modifier = Modifier.height(1.dp))
+          Text(
+            text = "Todos los Chakras • Sanación y energización total",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = CreamText,
           )
         }
       }

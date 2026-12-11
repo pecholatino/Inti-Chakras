@@ -37,6 +37,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.configureAppCheck
 import com.example.licensing.LicensePlan
 import com.example.model.ChakraCatalog
 import com.example.model.PlaybackMode
@@ -56,6 +57,7 @@ import com.example.ui.screens.QrTestScreen
 import com.example.ui.screens.RecordingScreen
 import com.example.ui.screens.SessionSelectScreen
 import com.example.ui.screens.TutaKillaHubScreen
+import com.example.ui.screens.VitalHarmonyScreen
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.TutaKillaTheme
@@ -63,6 +65,7 @@ import kotlinx.coroutines.delay
 
 object TutaKillaRoutes {
   const val PORTADA = "portada"
+  const val VITAL_HARMONY = "vital_harmony"
   const val CHAKRA_EXPLORER = "chakra_explorer"
   const val CHAKRA_CONFIG = "chakra_config"
   const val MANTRA_HUB = "mantra_hub"
@@ -80,6 +83,8 @@ object TutaKillaRoutes {
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    // Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase AI calls
+    configureAppCheck(this, intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -103,6 +108,9 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val mantraVoiceSet by viewModel.mantraVoiceSet.collectAsStateWithLifecycle()
   val mantraMusicSet by viewModel.mantraMusicSet.collectAsStateWithLifecycle()
   val chakraConfig by viewModel.chakraConfig.collectAsStateWithLifecycle()
+  val vitalConfig by viewModel.vitalConfig.collectAsStateWithLifecycle()
+  val introVoiceEnabled by viewModel.introVoiceEnabled.collectAsStateWithLifecycle()
+  val introVoiceState by viewModel.introVoiceState.collectAsStateWithLifecycle()
   val mantraStudioState by viewModel.mantraStudioState.collectAsStateWithLifecycle()
   val previewState by viewModel.previewState.collectAsStateWithLifecycle()
   val studioState by viewModel.studioState.collectAsStateWithLifecycle()
@@ -138,6 +146,16 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.PORTADA) {
         PortadaScreen(
           licenseStatus = licenseStatus,
+          onOpenVitalHarmony = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.refreshMantraAudioStatus()
+              navController.navigate(TutaKillaRoutes.VITAL_HARMONY)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
           onOpenChakras = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
@@ -177,6 +195,43 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         )
       }
 
+      composable(TutaKillaRoutes.VITAL_HARMONY) {
+        VitalHarmonyScreen(
+          config = vitalConfig,
+          hasAnyMusic = mantraMusicSet.isNotEmpty(),
+          introVoiceEnabled = introVoiceEnabled,
+          introVoiceState = introVoiceState,
+          onSelectJourneyMode = { viewModel.updateVitalJourneyMode(it) },
+          onSelectMinutesPerChakra = { viewModel.updateVitalMinutesPerChakra(it) },
+          onSelectAudioStyle = { viewModel.updateVitalAudioStyle(it) },
+          onSelectBinauralPreset = { viewModel.updateVitalBinauralPreset(it) },
+          onSelect8DSpeed = { viewModel.updateVital8DSpeed(it) },
+          onToggleIntroVoice = { viewModel.toggleIntroVoice(it) },
+          onPreviewIntroVoice = { viewModel.previewIntroVoice(it) },
+          onStartVitalSession = { mode ->
+            viewModel.refreshLicenseStatus()
+            if (!viewModel.licenseStatus.value.canUseSessions) {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            } else if (viewModel.startVitalHarmonySession(mode, isTestMode = false)) {
+              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+            }
+          },
+          onOpenIndividualChakras = {
+            viewModel.stopIntroVoice()
+            navController.navigate(TutaKillaRoutes.CHAKRA_EXPLORER)
+          },
+          onOpenMantras = {
+            viewModel.stopIntroVoice()
+            viewModel.refreshMantraAudioStatus()
+            navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+          },
+          onBackToPortada = {
+            viewModel.stopIntroVoice()
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
       composable(TutaKillaRoutes.CHAKRA_EXPLORER) {
         ChakraExplorerScreen(
           mantraVoiceSet = mantraVoiceSet,
@@ -184,6 +239,10 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onSelectFrequency = { freq ->
             viewModel.selectChakraFrequency(freq)
             navController.navigate(TutaKillaRoutes.CHAKRA_CONFIG)
+          },
+          onOpenVitalHarmony = {
+            viewModel.refreshMantraAudioStatus()
+            navController.navigate(TutaKillaRoutes.VITAL_HARMONY)
           },
           onOpenMantras = {
             viewModel.refreshMantraAudioStatus()
@@ -216,14 +275,19 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           isPlayingVoicePreview = isPlayingVoicePrev,
           isPlayingMusicPreview = isPlayingMusicPrev,
           previewProgress = previewState.progress,
+          introVoiceEnabled = introVoiceEnabled,
+          introVoiceState = introVoiceState,
           onSelectAudioStyle = { viewModel.updateChakraAudioStyle(it) },
           onSelectBinauralPreset = { viewModel.updateChakraBinauralPreset(it) },
           onSelect8DSpeed = { viewModel.updateChakra8DSpeed(it) },
           onSelectDuration = { viewModel.updateChakraDuration(it) },
           onSelectVoiceRepeat = { viewModel.updateChakraVoiceRepeatSeconds(it) },
           onSelectMantra = { viewModel.selectMantraForChakraSession(it) },
+          onToggleIntroVoice = { viewModel.toggleIntroVoice(it) },
+          onPreviewIntroVoice = { viewModel.previewIntroVoice(it) },
           onOpenMantraStudio = { mantraId ->
             viewModel.stopPreviewPlayback()
+            viewModel.stopIntroVoice()
             viewModel.openMantraStudio(mantraId)
             navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
           },
@@ -235,6 +299,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           },
           onUpgradeToPro = {
             viewModel.stopPreviewPlayback()
+            viewModel.stopIntroVoice()
             initialLicensePlan = LicensePlan.PRO
             navController.navigate(TutaKillaRoutes.LICENSE)
           },
@@ -248,6 +313,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           },
           onBack = {
             viewModel.stopPreviewPlayback()
+            viewModel.stopIntroVoice()
             navController.popBackStack()
           },
         )
@@ -454,6 +520,16 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onPlayQuickSolfeggioTone = { hz -> viewModel.playQuickSolfeggioTone(hz) },
           onPlayQuickSolfeggio8D = { hz -> viewModel.playQuickSolfeggio8D(hz) },
           onStopQuickTone = { viewModel.stopQuickTonePreview() },
+          onStartQuickVitalTest = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              if (viewModel.startVitalHarmonySession(PlaybackMode.SCREEN_ONLY, isTestMode = true)) {
+                navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+              }
+            } else {
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
           onStartQuickChakraTest = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
@@ -500,6 +576,8 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.ACTIVE_SESSION) {
         ActiveSessionScreen(
           state = therapyState,
+          introVoiceState = introVoiceState,
+          onNextVitalChakra = { viewModel.skipToNextVitalChakra() },
           onPause = { viewModel.pauseTherapySession() },
           onResume = { viewModel.resumeTherapySession() },
           onExit = {
