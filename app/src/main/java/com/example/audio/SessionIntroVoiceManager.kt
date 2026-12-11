@@ -298,18 +298,38 @@ class SessionIntroVoiceManager(private val context: Context) {
     onStarted: (String) -> Unit = {},
     onError: (String) -> Unit = {},
   ): Boolean {
+    // Cancel any previous playback BEFORE registering the new awaitable deferred
+    stop()
     val deferred = CompletableDeferred<Boolean>()
     activeAwaitDeferred = deferred
-    playPrepared(
-      prepared = prepared,
-      volume = volume,
-      onStarted = onStarted,
-      onCompleted = { deferred.complete(true) },
-      onError = { err ->
-        onError(err)
-        deferred.complete(false)
-      },
-    )
+    when (prepared) {
+      is PreparedIntroVoice.AudioFile -> {
+        withContext(Dispatchers.Main) {
+          onStarted(prepared.sourceLabel)
+          playFileInternal(
+            file = prepared.file,
+            volume = volume,
+            onCompleted = { deferred.complete(true) },
+            onError = { err ->
+              onError(err)
+              deferred.complete(false)
+            },
+          )
+        }
+      }
+      is PreparedIntroVoice.LocalMeditationSpeech -> {
+        playLocalMeditationVoice(
+          key = prepared.key,
+          volume = volume,
+          onStarted = { onStarted("Voz guía serena local activa...") },
+          onCompleted = { deferred.complete(true) },
+          onError = { err ->
+            onError(err)
+            deferred.complete(false)
+          },
+        )
+      }
+    }
     return try {
       deferred.await()
     } finally {
@@ -317,7 +337,7 @@ class SessionIntroVoiceManager(private val context: Context) {
         activeAwaitDeferred = null
       }
       if (!deferred.isCompleted) {
-        stop()
+        stopPlaybackEnginesOnly()
       }
     }
   }
@@ -534,7 +554,7 @@ class SessionIntroVoiceManager(private val context: Context) {
     onCompleted: () -> Unit,
     onError: (String) -> Unit,
   ) {
-    stop()
+    stopPlaybackEnginesOnly()
     val tts = ensureLocalTts()
     if (tts == null) {
       withContext(Dispatchers.Main) {
@@ -624,6 +644,21 @@ class SessionIntroVoiceManager(private val context: Context) {
     onError: (String) -> Unit = {},
   ) {
     stop()
+    playFileInternal(
+      file = file,
+      volume = volume,
+      onCompleted = onCompleted,
+      onError = onError,
+    )
+  }
+
+  private fun playFileInternal(
+    file: File,
+    volume: Float = 0.96f,
+    onCompleted: () -> Unit = {},
+    onError: (String) -> Unit = {},
+  ) {
+    stopPlaybackEnginesOnly()
     if (!file.exists() || file.length() <= 1024L) {
       onError("Archivo de voz guía no disponible.")
       return
@@ -641,12 +676,12 @@ class SessionIntroVoiceManager(private val context: Context) {
           setVolume(volume, volume)
           setOnCompletionListener {
             isPaused = false
-            stop()
+            stopPlaybackEnginesOnly()
             onCompleted()
           }
           setOnErrorListener { _, _, _ ->
             isPaused = false
-            stop()
+            stopPlaybackEnginesOnly()
             onError("No se pudo reproducir la voz guía.")
             true
           }
@@ -657,7 +692,7 @@ class SessionIntroVoiceManager(private val context: Context) {
       isPaused = false
     } catch (e: Exception) {
       Log.e(TAG, "MediaPlayer failed for intro voice", e)
-      stop()
+      stopPlaybackEnginesOnly()
       onError("Error al reproducir la voz guía.")
     }
   }
@@ -671,8 +706,14 @@ class SessionIntroVoiceManager(private val context: Context) {
         }
       }
     }
-    // Local TTS cannot resume mid-sentence cleanly, so stop it calmly on pause.
-    stopLocalTtsOnly()
+    // Local TTS cannot resume mid-sentence cleanly; if local TTS was active, complete await cleanly
+    if (activeFinalUtteranceId != null) {
+      stopLocalTtsOnly()
+      val pending = activeAwaitDeferred
+      if (pending != null && !pending.isCompleted) {
+        pending.complete(false)
+      }
+    }
   }
 
   fun resume() {
@@ -695,13 +736,8 @@ class SessionIntroVoiceManager(private val context: Context) {
     }
   }
 
-  fun stop() {
+  private fun stopPlaybackEnginesOnly() {
     isPaused = false
-    val pending = activeAwaitDeferred
-    activeAwaitDeferred = null
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(false)
-    }
     stopLocalTtsOnly()
     runCatching {
       mediaPlayer?.let { mp ->
@@ -711,6 +747,15 @@ class SessionIntroVoiceManager(private val context: Context) {
       }
     }
     mediaPlayer = null
+  }
+
+  fun stop() {
+    val pending = activeAwaitDeferred
+    activeAwaitDeferred = null
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(false)
+    }
+    stopPlaybackEnginesOnly()
   }
 
   fun release() {

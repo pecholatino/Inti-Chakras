@@ -1315,9 +1315,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
     sessionOrchestratorJob =
       viewModelScope.launch {
-        // --- 1) BIENVENIDA (Soft light + SOLO audio, zero frequencies underneath) ---
+        // --- 1) BIENVENIDA (Soft warm light + SOLO audio, zero frequencies underneath) ---
         _therapyState.update { it.copy(stage = TherapyStage.WELCOME) }
-        rampLightMultiplier(from = 0.05f, to = 0.42f, durationMs = 900L)
+        rampLightMultiplier(from = 0.05f, to = 0.38f, durationMs = 850L)
 
         val customWelcome = repository.welcomeAudioFile()
         if (repository.hasWelcomeAudio()) {
@@ -1349,9 +1349,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
         if (!isActive || !_therapyState.value.isActive) return@launch
 
-        // Smooth fade-out of welcome light before crossfading into the treatment program
-        rampLightMultiplier(from = 0.42f, to = 0.08f, durationMs = 850L)
-        delayWhileActiveAndNotPaused(180L)
+        // Smooth fade-out of welcome light to 0 before entering the treatment program
+        rampLightMultiplier(from = 0.38f, to = 0.0f, durationMs = 850L)
+        delayWhileActiveAndNotPaused(220L)
         if (!isActive || !_therapyState.value.isActive) return@launch
 
         // --- 2) CROSSFADE TO PROGRAM (Fade-in frequency + light + optional music) ---
@@ -1359,12 +1359,12 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         therapyStartMs = System.currentTimeMillis()
         therapyLastFrameMs = therapyStartMs
 
-        binauralEngine.fadeIn(1600L)
+        binauralEngine.fadeIn(1500L)
         if (musicFile != null) {
           sessionExtraPlayer.playFile(file = musicFile, volume = 0f, looping = true)
-          launch { sessionExtraPlayer.fadeVolume(from = 0f, to = 0.48f, durationMs = 1600L) }
+          launch { sessionExtraPlayer.fadeVolume(from = 0f, to = 0.48f, durationMs = 1500L) }
         }
-        rampLightMultiplier(from = 0.08f, to = 1.0f, durationMs = 1600L)
+        rampLightMultiplier(from = 0.0f, to = 1.0f, durationMs = 1500L)
         if (!isActive || !_therapyState.value.isActive) return@launch
 
         _therapyState.update { it.copy(stage = TherapyStage.PROGRAM) }
@@ -1374,31 +1374,32 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         if (voiceFile != null && voiceFile.exists() && voiceFile.length() > 44L) {
           val repeatMs = (voiceRepeatSeconds.coerceIn(15, 90)) * 1000L
           while (isActive && _therapyState.value.isActive && _therapyState.value.remainingSeconds > 3) {
-            // Run selected program for the user-selected repeat interval
+            // Run selected program (sound + light) for the user-selected repeat interval
             val keepRunning = delayWhileProgramActive(repeatMs, minRemainingSeconds = 3)
             if (!keepRunning || !isActive || !_therapyState.value.isActive) break
 
-            // Crossfade smoothly OUT of program (frequencies -> 0.0 silence, light -> calm 0.16)
+            // Smoothly turn OFF program audio (0.0) and therapy light (0.0) before solo voice
             _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_VOICE) }
-            binauralEngine.fadeOut(1600L)
-            rampLightMultiplier(from = 1.0f, to = 0.16f, durationMs = 1600L)
-            delayWhileActiveAndNotPaused(160L)
+            binauralEngine.fadeOut(1400L)
+            rampLightMultiplier(from = 1.0f, to = 0.0f, durationMs = 1400L)
+            // Wait for AudioTrack hardware buffer (~200ms) to drain to 100% digital silence
+            delayWhileActiveAndNotPaused(260L)
             if (!isActive || !_therapyState.value.isActive || _therapyState.value.remainingSeconds <= 1) {
               break
             }
 
-            // Play trimmed solo voice/mantra completely ALONE & detect exact natural end
+            // Play trimmed solo voice/mantra completely ALONE (no sound, no light) & WAIT for end
             _therapyState.update { it.copy(stage = TherapyStage.VOICE_SOLO) }
             sessionExtraPlayer.playFileAndAwaitCompletion(voiceFile, volume = 1.0f)
-            delayWhileActiveAndNotPaused(180L)
+            delayWhileActiveAndNotPaused(220L)
             if (!isActive || !_therapyState.value.isActive || _therapyState.value.remainingSeconds <= 2) {
               break
             }
 
-            // Crossfade smoothly BACK into selected program (frequencies -> 1.0, light -> 1.0)
+            // Smoothly turn BACK ON selected program (frequencies -> 1.0, light -> 1.0)
             _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_PROGRAM) }
-            binauralEngine.fadeIn(1600L)
-            rampLightMultiplier(from = 0.16f, to = 1.0f, durationMs = 1600L)
+            binauralEngine.fadeIn(1400L)
+            rampLightMultiplier(from = 0.0f, to = 1.0f, durationMs = 1400L)
             if (!isActive || !_therapyState.value.isActive) break
             _therapyState.update { it.copy(stage = TherapyStage.PROGRAM) }
           }
@@ -1420,23 +1421,24 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         therapySecondsJob = null
 
         _therapyState.update { it.copy(stage = TherapyStage.CROSSFADE_TO_CLOSING) }
-        binauralEngine.fadeOut(1800L)
+        binauralEngine.fadeOut(1600L)
         if (musicFile != null) {
-          launch { sessionExtraPlayer.fadeVolume(from = 0.48f, to = 0f, durationMs = 1800L) }
+          launch { sessionExtraPlayer.fadeVolume(from = 0.48f, to = 0f, durationMs = 1600L) }
         }
         val startClosingLight = _therapyState.value.lightMultiplier
-        rampLightMultiplier(from = startClosingLight, to = 0.30f, durationMs = 1800L)
+        rampLightMultiplier(from = startClosingLight, to = 0.26f, durationMs = 1600L)
         if (musicFile != null) {
           sessionExtraPlayer.stop()
         }
-        delayWhileActiveAndNotPaused(220L)
+        // Wait for AudioTrack hardware buffer (~200ms) to drain to 100% silence before Cierre audio
+        delayWhileActiveAndNotPaused(260L)
         if (!isActive || !_therapyState.value.isActive) return@launch
 
         _therapyState.update { it.copy(stage = TherapyStage.CLOSING) }
         val closingFile = repository.closingAudioFile()
         if (repository.hasClosingAudio()) {
           sessionExtraPlayer.playFileAndAwaitCompletion(closingFile, volume = 1.0f)
-          delayWhileActiveAndNotPaused(200L)
+          delayWhileActiveAndNotPaused(220L)
         }
         if (!isActive || !_therapyState.value.isActive) return@launch
 
@@ -1444,7 +1446,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         rampLightMultiplier(
           from = _therapyState.value.lightMultiplier,
           to = 0.0f,
-          durationMs = 2200L,
+          durationMs = 2000L,
         )
         delayWhileActiveAndNotPaused(250L)
         if (_therapyState.value.isActive) {

@@ -22,6 +22,23 @@ class AudioPlayerManager {
     onError: (String) -> Unit = {},
   ) {
     stop()
+    startMediaPlayerInternal(
+      file = file,
+      volume = volume,
+      looping = looping,
+      onCompletion = onCompletion,
+      onError = onError,
+    )
+  }
+
+  private fun startMediaPlayerInternal(
+    file: File,
+    volume: Float,
+    looping: Boolean,
+    onCompletion: () -> Unit,
+    onError: (String) -> Unit,
+  ) {
+    releaseMediaPlayerOnly()
     if (!file.exists() || file.length() <= 0L) {
       onError("No se encontró el audio guardado.")
       return
@@ -41,12 +58,12 @@ class AudioPlayerManager {
       mp.setVolume(safeVol, safeVol)
       mp.setOnCompletionListener {
         if (!looping) {
-          stop()
+          releaseMediaPlayerOnly()
           onCompletion()
         }
       }
       mp.setOnErrorListener { _, _, _ ->
-        stop()
+        releaseMediaPlayerOnly()
         onError("No se pudo reproducir el audio. Revisa el volumen del teléfono.")
         true
       }
@@ -54,7 +71,7 @@ class AudioPlayerManager {
       mp.start()
       mediaPlayer = mp
     }.onFailure {
-      stop()
+      releaseMediaPlayerOnly()
       onError("No se pudo reproducir el audio. Revisa el volumen del teléfono.")
     }
   }
@@ -68,11 +85,13 @@ class AudioPlayerManager {
     file: File,
     volume: Float = 1.0f,
   ): Boolean {
+    // Clean up any previous playback BEFORE registering the new completion deferred
+    stop()
     val deferred = CompletableDeferred<Boolean>()
     activeCompletionDeferred = deferred
 
     withContext(Dispatchers.Main) {
-      playFile(
+      startMediaPlayerInternal(
         file = file,
         volume = volume,
         looping = false,
@@ -88,7 +107,7 @@ class AudioPlayerManager {
         activeCompletionDeferred = null
       }
       if (!deferred.isCompleted) {
-        stop()
+        releaseMediaPlayerOnly()
       }
     }
   }
@@ -145,13 +164,7 @@ class AudioPlayerManager {
   fun isPlaying(): Boolean =
     runCatching { mediaPlayer?.isPlaying == true }.getOrDefault(false)
 
-  fun stop() {
-    val pending = activeCompletionDeferred
-    activeCompletionDeferred = null
-    if (pending != null && !pending.isCompleted) {
-      pending.complete(false)
-    }
-
+  private fun releaseMediaPlayerOnly() {
     val mp = mediaPlayer
     mediaPlayer = null
     if (mp != null) {
@@ -161,6 +174,15 @@ class AudioPlayerManager {
       runCatching { mp.reset() }
       runCatching { mp.release() }
     }
+  }
+
+  fun stop() {
+    val pending = activeCompletionDeferred
+    activeCompletionDeferred = null
+    if (pending != null && !pending.isCompleted) {
+      pending.complete(false)
+    }
+    releaseMediaPlayerOnly()
   }
 
   companion object {
