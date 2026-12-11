@@ -2,9 +2,15 @@ package com.example.ui
 
 import android.app.Application
 import android.net.Uri
+import android.util.Log
 import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.ai.AssistantChatMessage
+import com.example.ai.RecommendedProgramType
+import com.example.ai.RecommendedProtocol
+import com.example.ai.TherapistAssistantEngine
+import com.example.ai.TherapistAssistantUiState
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
 import com.example.audio.IntroVoiceUiState
@@ -33,12 +39,15 @@ import com.example.model.TreatmentAudioStudioState
 import com.example.model.TutaKillaAffirmations
 import com.example.model.VitalJourneyMode
 import java.io.File
+import java.util.UUID
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -160,6 +169,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val sessionExtraPlayer = AudioPlayerManager()
   private val binauralEngine = BinauralEngine()
   private val introVoiceManager = SessionIntroVoiceManager(application)
+  private val assistantEngine = TherapistAssistantEngine(application)
 
   private val _licenseStatus = MutableStateFlow(licenseManager.currentStatus())
   val licenseStatus: StateFlow<LicenseStatus> = _licenseStatus.asStateFlow()
@@ -231,6 +241,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val _userBanner = MutableStateFlow<String?>(null)
   val userBanner: StateFlow<String?> = _userBanner.asStateFlow()
+
+  private val _assistantState = MutableStateFlow(TherapistAssistantUiState())
+  val assistantState: StateFlow<TherapistAssistantUiState> = _assistantState.asStateFlow()
+
+  private var assistantJob: Job? = null
 
   private var recordingTickerJob: Job? = null
   private var previewTickerJob: Job? = null
@@ -2308,8 +2323,151 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     return puntos.first().second
   }
 
+  // --- AI Therapist Assistant ---
+
+  fun sendAssistantMessage(rawPrompt: String) {
+    val prompt = rawPrompt.trim()
+    if (prompt.isEmpty() || _assistantState.value.isLoading) return
+
+    val userMsg =
+      AssistantChatMessage(
+        id = UUID.randomUUID().toString(),
+        isUser = true,
+        text = prompt,
+      )
+
+    _assistantState.update { state ->
+      val cleanedMessages =
+        if (state.lastFailedPrompt == prompt) state.messages.filterNot { it.isError }
+        else state.messages
+      val alreadyEndsWithPrompt = cleanedMessages.lastOrNull()?.let { it.isUser && it.text == prompt } == true
+      state.copy(
+        messages = if (alreadyEndsWithPrompt) cleanedMessages else cleanedMessages + userMsg,
+        isLoading = true,
+        lastFailedPrompt = null,
+      )
+    }
+
+    assistantJob?.cancel()
+    assistantJob =
+      viewModelScope.launch {
+        try {
+          val result =
+            assistantEngine.sendMessage(
+              userPrompt = prompt,
+              customMantras = _customMantras.value,
+              hasRecordedVoicesCount = _mantraVoiceSet.value.size,
+            )
+          val aiMsg =
+            AssistantChatMessage(
+              id = UUID.randomUUID().toString(),
+              isUser = false,
+              text = result.replyText,
+              protocol = result.protocol,
+            )
+          _assistantState.update { state ->
+            state.copy(
+              messages = state.messages + aiMsg,
+              isLoading = false,
+              lastFailedPrompt = null,
+            )
+          }
+        } catch (e: TimeoutCancellationException) {
+          Log.e("TutaKillaVM", "AI therapist assistant timed out", e)
+          appendAssistantError(
+            prompt = prompt,
+            message =
+              "El asistente tardó demasiado en responder. Verifica tu conexión a internet e intenta nuevamente.",
+          )
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Log.e("TutaKillaVM", "AI therapist assistant failed", e)
+          val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: "Error desconocido"
+          appendAssistantError(
+            prompt = prompt,
+            message = "No se pudo consultar al asistente IA ($detail). Revisa tu conexión e intenta de nuevo.",
+          )
+        }
+      }
+  }
+
+  private fun appendAssistantError(prompt: String, message: String) {
+    val errMsg =
+      AssistantChatMessage(
+        id = UUID.randomUUID().toString(),
+        isUser = false,
+        text = message,
+        isError = true,
+      )
+    _assistantState.update { state ->
+      state.copy(
+        messages = state.messages + errMsg,
+        isLoading = false,
+        lastFailedPrompt = prompt,
+      )
+    }
+  }
+
+  fun resetAssistantChat() {
+    assistantJob?.cancel()
+    assistantEngine.resetConversation()
+    _assistantState.value = TherapistAssistantUiState()
+  }
+
+  /**
+   * Auto-fills every recommended parameter into the corresponding session screen without starting
+   * playback automatically, so the therapist always reviews and presses Start manually.
+   */
+  fun applyRecommendedProtocol(protocol: RecommendedProtocol): RecommendedProgramType {
+    stopPreviewPlayback()
+    stopIntroVoice()
+    refreshMantraAudioStatus()
+    refreshTreatmentAudioStatus()
+
+    when (protocol.programType) {
+      RecommendedProgramType.CHAKRA -> {
+        val freq = ChakraCatalog.findById(protocol.frequencyId)
+        val mantraId =
+          protocol.mantraId?.takeIf { id -> allMantras().any { it.id == id } }
+            ?: ChakraCatalog.defaultMantraFor(freq).id
+        _chakraConfig.value =
+          ChakraSessionConfig(
+            frequency = freq,
+            audioStyle = protocol.audioStyle,
+            binauralPreset = protocol.binauralPreset,
+            spatial8DSpeed = protocol.spatial8DSpeed,
+            durationMinutes = protocol.durationMinutes,
+            voiceRepeatSeconds = protocol.voiceRepeatSeconds,
+            selectedMantraId = mantraId,
+          )
+        _userBanner.value =
+          "✨ Parámetros cargados (${freq.hz} Hz • ${protocol.durationMinutes} min). Revisa y pulsa Iniciar."
+      }
+      RecommendedProgramType.VITAL_HARMONY -> {
+        _vitalConfig.value =
+          VitalHarmonyConfig(
+            journeyMode = protocol.vitalJourneyMode,
+            minutesPerChakra = protocol.minutesPerChakra,
+            audioStyle = protocol.audioStyle,
+            binauralPreset = protocol.binauralPreset,
+            spatial8DSpeed = protocol.spatial8DSpeed,
+          )
+        _userBanner.value =
+          "✨ Armonización Vital configurada (${protocol.vitalJourneyMode.shortLabel}). Revisa y pulsa Iniciar."
+      }
+      RecommendedProgramType.TUTA_KILLA -> {
+        selectSession(protocol.tutaKillaSession)
+        _userBanner.value =
+          "✨ ${protocol.tutaKillaSession.title} (${protocol.tutaKillaSession.subtitle}) listo para revisar e iniciar."
+      }
+    }
+    return protocol.programType
+  }
+
   override fun onCleared() {
     super.onCleared()
+    assistantJob?.cancel()
     sessionOrchestratorJob?.cancel()
     recordingTickerJob?.cancel()
     previewTickerJob?.cancel()

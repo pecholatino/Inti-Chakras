@@ -57,6 +57,7 @@ import com.example.ui.theme.SuccessEmerald
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
   onOpenVitalHarmony: () -> Unit,
+  onOpenTherapistAssistant: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
   onOpenTutaKillaHub: () -> Unit,
@@ -187,6 +188,10 @@ fun PortadaScreen(
         ) {
           PortadaVitalHeroCard(
             onClick = onOpenVitalHarmony,
+          )
+
+          PortadaAiAssistantCard(
+            onClick = onOpenTherapistAssistant,
           )
 
           PortadaCategoryCard(
@@ -361,6 +366,81 @@ private fun PortadaVitalHeroCard(onClick: () -> Unit) {
           Spacer(modifier = Modifier.height(1.dp))
           Text(
             text = "Todos los Chakras • Sanación y energización total",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = CreamText,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PortadaAiAssistantCard(onClick: () -> Unit) {
+  val aiAccentBrush =
+    Brush.verticalGradient(
+      colors = listOf(Color(0xFF40E0D0), MoonGold)
+    )
+  Surface(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .testTag("card_asistente_ia"),
+    shape = RoundedCornerShape(14.dp),
+    color = Color(0xFF1A2A48),
+    shadowElevation = 5.dp,
+    border = BorderStroke(1.2.dp, Color(0xFF40E0D0).copy(alpha = 0.65f)),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .width(5.dp)
+            .height(56.dp)
+            .background(aiAccentBrush)
+      )
+      Row(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(text = "🤖", fontSize = 22.sp)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "ASISTENTE TERAPÉUTICO IA",
+              fontSize = 14.5.sp,
+              fontWeight = FontWeight.Black,
+              letterSpacing = 0.6.sp,
+              color = Color(0xFF99F6E4),
+            )
+            Surface(
+              shape = CircleShape,
+              color = MoonGold.copy(alpha = 0.22f),
+              border = BorderStroke(0.8.dp, MoonGold.copy(alpha = 0.65f)),
+            ) {
+              Text(
+                text = "AUTO",
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Black,
+                color = MoonGold,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              )
+            }
+          }
+          Spacer(modifier = Modifier.height(1.dp))
+          Text(
+            text = "Describe síntomas • Sugiere y configura tu sesión",
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = CreamText,

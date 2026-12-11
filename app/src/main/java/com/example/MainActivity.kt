@@ -10,15 +10,24 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -27,7 +36,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -36,7 +47,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.ai.RecommendedProgramType
 import com.example.ai.configureAppCheck
 import com.example.licensing.LicensePlan
 import com.example.model.ChakraCatalog
@@ -57,9 +70,11 @@ import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.QrTestScreen
 import com.example.ui.screens.RecordingScreen
 import com.example.ui.screens.SessionSelectScreen
+import com.example.ui.screens.TherapistAssistantScreen
 import com.example.ui.screens.TutaKillaHubScreen
 import com.example.ui.screens.VitalHarmonyScreen
 import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.TutaKillaTheme
 import kotlinx.coroutines.delay
@@ -79,6 +94,7 @@ object TutaKillaRoutes {
   const val QR_TEST = "qr_test"
   const val ACTIVE_SESSION = "active_session"
   const val LICENSE = "license"
+  const val THERAPIST_ASSISTANT = "therapist_assistant"
 }
 
 class MainActivity : ComponentActivity() {
@@ -123,6 +139,9 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val activationFeedback by viewModel.activationFeedback.collectAsStateWithLifecycle()
   val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
   val userBanner by viewModel.userBanner.collectAsStateWithLifecycle()
+  val assistantState by viewModel.assistantState.collectAsStateWithLifecycle()
+  val navBackStackEntry by navController.currentBackStackEntryAsState()
+  val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
   var initialMantraHubTab by remember { mutableStateOf(MantraHubTab.WELCOME) }
 
@@ -160,6 +179,9 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               initialLicensePlan = LicensePlan.PRO
               navController.navigate(TutaKillaRoutes.LICENSE)
             }
+          },
+          onOpenTherapistAssistant = {
+            navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
           },
           onOpenChakras = {
             viewModel.refreshLicenseStatus()
@@ -628,6 +650,92 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             navController.popBackStack()
           },
         )
+      }
+
+      composable(TutaKillaRoutes.THERAPIST_ASSISTANT) {
+        TherapistAssistantScreen(
+          state = assistantState,
+          onSendMessage = { viewModel.sendAssistantMessage(it) },
+          onApplyProtocol = { protocol ->
+            viewModel.refreshLicenseStatus()
+            if (!viewModel.licenseStatus.value.canUseSessions) {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            } else {
+              val destRoute =
+                when (viewModel.applyRecommendedProtocol(protocol)) {
+                  RecommendedProgramType.CHAKRA -> TutaKillaRoutes.CHAKRA_CONFIG
+                  RecommendedProgramType.VITAL_HARMONY -> TutaKillaRoutes.VITAL_HARMONY
+                  RecommendedProgramType.TUTA_KILLA -> TutaKillaRoutes.SESSION_SELECT
+                }
+              navController.navigate(destRoute) {
+                popUpTo(TutaKillaRoutes.THERAPIST_ASSISTANT) { inclusive = true }
+                launchSingleTop = true
+              }
+            }
+          },
+          onResetChat = { viewModel.resetAssistantChat() },
+          onBack = { navController.popBackStack() },
+        )
+      }
+    }
+
+    // Discreet floating AI Therapist Assistant button on configuration screens only
+    // (automatically hidden during active light+sound therapy, recording studios, and assistant screen)
+    val showFloatingAiButton =
+      currentRoute in
+        setOf(
+          TutaKillaRoutes.CHAKRA_EXPLORER,
+          TutaKillaRoutes.CHAKRA_CONFIG,
+          TutaKillaRoutes.VITAL_HARMONY,
+          TutaKillaRoutes.TUTA_KILLA_HUB,
+          TutaKillaRoutes.SESSION_SELECT,
+        )
+
+    AnimatedVisibility(
+      visible = showFloatingAiButton,
+      enter = fadeIn(),
+      exit = fadeOut(),
+      modifier =
+        Modifier
+          .align(Alignment.BottomEnd)
+          .windowInsetsPadding(WindowInsets.safeDrawing)
+          .padding(end = 16.dp, bottom = 16.dp),
+    ) {
+      Surface(
+        modifier =
+          Modifier
+            .minimumInteractiveComponentSize()
+            .clip(CircleShape)
+            .clickable {
+              viewModel.stopPreviewPlayback()
+              viewModel.stopIntroVoice()
+              navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
+            }
+            .testTag("fab_asistente_ia"),
+        shape = CircleShape,
+        color = Color(0xFF1A2A48),
+        border = BorderStroke(1.4.dp, Color(0xFF40E0D0).copy(alpha = 0.85f)),
+        shadowElevation = 8.dp,
+      ) {
+        Row(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.AutoAwesome,
+            contentDescription = "Abrir Asistente Terapéutico IA",
+            tint = MoonGold,
+            modifier = Modifier.size(18.dp),
+          )
+          Text(
+            text = "Guía IA",
+            color = Color(0xFF99F6E4),
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Black,
+          )
+        }
       }
     }
 
