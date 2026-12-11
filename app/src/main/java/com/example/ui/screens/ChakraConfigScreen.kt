@@ -538,8 +538,8 @@ fun ChakraConfigScreen(
               Text(
                 text =
                   when (introVoiceState) {
-                    is IntroVoiceUiState.Preparing -> "✨ Preparando voz real..."
-                    is IntroVoiceUiState.Speaking -> "🔊 Escuchando voz guía..."
+                    is IntroVoiceUiState.Preparing -> "✨ Preparando voz guía..."
+                    is IntroVoiceUiState.Speaking -> "🔊 ${introVoiceState.detail}"
                     is IntroVoiceUiState.Error -> "⚠️ ${introVoiceState.message}"
                     IntroVoiceUiState.Idle -> introKey.soundDescriptor
                   },

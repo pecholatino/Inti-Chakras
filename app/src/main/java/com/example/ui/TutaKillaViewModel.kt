@@ -202,6 +202,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _introVoiceState = MutableStateFlow<IntroVoiceUiState>(IntroVoiceUiState.Idle)
   val introVoiceState: StateFlow<IntroVoiceUiState> = _introVoiceState.asStateFlow()
 
+  private val _hasCustomIntroAudio = MutableStateFlow(introVoiceManager.hasCustomIntroAudio())
+  val hasCustomIntroAudio: StateFlow<Boolean> = _hasCustomIntroAudio.asStateFlow()
+
   private val _mantraStudioState = MutableStateFlow(MantraStudioState())
   val mantraStudioState: StateFlow<MantraStudioState> = _mantraStudioState.asStateFlow()
 
@@ -340,6 +343,29 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     }
   }
 
+  fun importCustomIntroAudio(uri: Uri) {
+    stopIntroVoice()
+    viewModelScope.launch {
+      introVoiceManager
+        .importCustomIntroAudio(uri)
+        .onSuccess {
+          _hasCustomIntroAudio.value = true
+          _introVoiceState.value = IntroVoiceUiState.Idle
+          _userBanner.value = "✅ Audio propio de voz guía cargado"
+        }
+        .onFailure { err ->
+          _userBanner.value = err.message ?: "No se pudo cargar el audio de voz guía"
+        }
+    }
+  }
+
+  fun deleteCustomIntroAudio() {
+    introVoiceManager.deleteCustomIntroAudio()
+    _hasCustomIntroAudio.value = false
+    _introVoiceState.value = IntroVoiceUiState.Idle
+    _userBanner.value = "Audio propio eliminado • Se usará voz guía automática"
+  }
+
   fun previewIntroVoice(key: IntroVoiceKey) {
     if (_introVoiceState.value is IntroVoiceUiState.Speaking ||
       _introVoiceState.value is IntroVoiceUiState.Preparing
@@ -353,13 +379,15 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     introVoiceJob =
       viewModelScope.launch {
         _introVoiceState.value = IntroVoiceUiState.Preparing
-        val result = introVoiceManager.ensureVoiceFile(key)
+        val result = introVoiceManager.prepareIntroVoice(key)
         result
-          .onSuccess { file ->
-            _introVoiceState.value = IntroVoiceUiState.Speaking
-            introVoiceManager.playFile(
-              file = file,
+          .onSuccess { prepared ->
+            introVoiceManager.playPrepared(
+              prepared = prepared,
               volume = 0.96f,
+              onStarted = { label ->
+                _introVoiceState.value = IntroVoiceUiState.Speaking(label)
+              },
               onCompleted = { _introVoiceState.value = IntroVoiceUiState.Idle },
               onError = { err -> _introVoiceState.value = IntroVoiceUiState.Error(err) },
             )
@@ -397,18 +425,20 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     introVoiceJob =
       viewModelScope.launch {
         _introVoiceState.value = IntroVoiceUiState.Preparing
-        val result = introVoiceManager.ensureVoiceFile(key)
+        val result = introVoiceManager.prepareIntroVoice(key)
         if (!_therapyState.value.isActive) {
           binauralEngine.setDucked(false)
           _introVoiceState.value = IntroVoiceUiState.Idle
           return@launch
         }
         result
-          .onSuccess { file ->
-            _introVoiceState.value = IntroVoiceUiState.Speaking
-            introVoiceManager.playFile(
-              file = file,
+          .onSuccess { prepared ->
+            introVoiceManager.playPrepared(
+              prepared = prepared,
               volume = 0.96f,
+              onStarted = { label ->
+                _introVoiceState.value = IntroVoiceUiState.Speaking(label)
+              },
               onCompleted = {
                 binauralEngine.setDucked(false)
                 _introVoiceState.value = IntroVoiceUiState.Idle
@@ -426,7 +456,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           }
           .onFailure { err ->
             binauralEngine.setDucked(false)
-            val msg = err.message ?: "Voz guía no disponible sin conexión."
+            val msg = err.message ?: "Voz guía no disponible en este momento."
             _introVoiceState.value = IntroVoiceUiState.Error(msg)
             onFinished()
           }

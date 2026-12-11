@@ -111,6 +111,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val vitalConfig by viewModel.vitalConfig.collectAsStateWithLifecycle()
   val introVoiceEnabled by viewModel.introVoiceEnabled.collectAsStateWithLifecycle()
   val introVoiceState by viewModel.introVoiceState.collectAsStateWithLifecycle()
+  val hasCustomIntroAudio by viewModel.hasCustomIntroAudio.collectAsStateWithLifecycle()
   val mantraStudioState by viewModel.mantraStudioState.collectAsStateWithLifecycle()
   val previewState by viewModel.previewState.collectAsStateWithLifecycle()
   val studioState by viewModel.studioState.collectAsStateWithLifecycle()
@@ -201,6 +202,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           hasAnyMusic = mantraMusicSet.isNotEmpty(),
           introVoiceEnabled = introVoiceEnabled,
           introVoiceState = introVoiceState,
+          hasCustomIntroAudio = hasCustomIntroAudio,
           onSelectJourneyMode = { viewModel.updateVitalJourneyMode(it) },
           onSelectMinutesPerChakra = { viewModel.updateVitalMinutesPerChakra(it) },
           onSelectAudioStyle = { viewModel.updateVitalAudioStyle(it) },
@@ -208,6 +210,8 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onSelect8DSpeed = { viewModel.updateVital8DSpeed(it) },
           onToggleIntroVoice = { viewModel.toggleIntroVoice(it) },
           onPreviewIntroVoice = { viewModel.previewIntroVoice(it) },
+          onImportCustomIntroAudio = { viewModel.importCustomIntroAudio(it) },
+          onDeleteCustomIntroAudio = { viewModel.deleteCustomIntroAudio() },
           onStartVitalSession = { mode ->
             viewModel.refreshLicenseStatus()
             if (!viewModel.licenseStatus.value.canUseSessions) {

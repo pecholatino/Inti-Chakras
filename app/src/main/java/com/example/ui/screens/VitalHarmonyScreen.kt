@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -73,6 +76,7 @@ fun VitalHarmonyScreen(
   hasAnyMusic: Boolean,
   introVoiceEnabled: Boolean,
   introVoiceState: IntroVoiceUiState,
+  hasCustomIntroAudio: Boolean,
   onSelectJourneyMode: (VitalJourneyMode) -> Unit,
   onSelectMinutesPerChakra: (Int) -> Unit,
   onSelectAudioStyle: (ChakraAudioStyle) -> Unit,
@@ -80,6 +84,8 @@ fun VitalHarmonyScreen(
   onSelect8DSpeed: (Spatial8DSpeed) -> Unit,
   onToggleIntroVoice: (Boolean) -> Unit,
   onPreviewIntroVoice: (IntroVoiceKey) -> Unit,
+  onImportCustomIntroAudio: (Uri) -> Unit,
+  onDeleteCustomIntroAudio: () -> Unit,
   onStartVitalSession: (PlaybackMode) -> Unit,
   onOpenIndividualChakras: () -> Unit,
   onOpenMantras: () -> Unit,
@@ -89,6 +95,10 @@ fun VitalHarmonyScreen(
   val totalMinutes = sequence.size * config.minutesPerChakra
   val activeIntroKey = IntroVoiceKey.forChakra(config.audioStyle, isVitalJourney = true)
   val spectrumColors = sequence.map { it.color }
+  val customIntroPicker =
+    rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+      if (uri != null) onImportCustomIntroAudio(uri)
+    }
 
   Box(
     modifier =
@@ -543,10 +553,15 @@ fun VitalHarmonyScreen(
               Text(
                 text =
                   when (introVoiceState) {
-                    is IntroVoiceUiState.Preparing -> "✨ Preparando voz cálida real..."
-                    is IntroVoiceUiState.Speaking -> "🔊 Escuchando voz guía relajante..."
+                    is IntroVoiceUiState.Preparing -> "✨ Preparando voz cálida..."
+                    is IntroVoiceUiState.Speaking -> "🔊 ${introVoiceState.detail}"
                     is IntroVoiceUiState.Error -> "⚠️ ${introVoiceState.message}"
-                    IntroVoiceUiState.Idle -> "Voz relajante adaptada a ${activeIntroKey.soundDescriptor}"
+                    IntroVoiceUiState.Idle ->
+                      if (hasCustomIntroAudio) {
+                        "Audio propio cargado • listo sin internet"
+                      } else {
+                        "Voz relajante adaptada a ${activeIntroKey.soundDescriptor}"
+                      }
                   },
                 fontSize = 10.5.sp,
                 color =
@@ -571,28 +586,74 @@ fun VitalHarmonyScreen(
           }
 
           if (introVoiceEnabled) {
-            Surface(
-              modifier =
-                Modifier
-                  .clip(CircleShape)
-                  .clickable { onPreviewIntroVoice(activeIntroKey) }
-                  .testTag("btn_vital_preview_intro_voice"),
-              shape = CircleShape,
-              color = SuccessEmerald.copy(alpha = 0.18f),
-              border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.55f)),
+            FlowRow(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              Text(
-                text =
-                  when (introVoiceState) {
-                    is IntroVoiceUiState.Preparing -> "⏳ Generando voz guía..."
-                    is IntroVoiceUiState.Speaking -> "⏹️ Detener vista previa"
-                    else -> "🎧 Escuchar voz guía de inicio"
-                  },
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = Color(0xFFA7F3D0),
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-              )
+              Surface(
+                modifier =
+                  Modifier
+                    .clip(CircleShape)
+                    .clickable { onPreviewIntroVoice(activeIntroKey) }
+                    .testTag("btn_vital_preview_intro_voice"),
+                shape = CircleShape,
+                color = SuccessEmerald.copy(alpha = 0.18f),
+                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.55f)),
+              ) {
+                Text(
+                  text =
+                    when (introVoiceState) {
+                      is IntroVoiceUiState.Preparing -> "⏳ Preparando voz..."
+                      is IntroVoiceUiState.Speaking -> "⏹️ Detener vista previa"
+                      else -> "🎧 Escuchar voz guía"
+                    },
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = Color(0xFFA7F3D0),
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+              }
+
+              Surface(
+                modifier =
+                  Modifier
+                    .clip(CircleShape)
+                    .clickable { customIntroPicker.launch(arrayOf("audio/*")) }
+                    .testTag("btn_vital_import_intro_voice"),
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.08f),
+                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
+              ) {
+                Text(
+                  text = if (hasCustomIntroAudio) "📂 Cambiar audio propio" else "📂 Audio propio (MP3)",
+                  fontSize = 10.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  color = MoonGold,
+                  modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
+              }
+
+              if (hasCustomIntroAudio) {
+                Surface(
+                  modifier =
+                    Modifier
+                      .clip(CircleShape)
+                      .clickable { onDeleteCustomIntroAudio() }
+                      .testTag("btn_vital_delete_intro_voice"),
+                  shape = CircleShape,
+                  color = Color(0xFF4C1D24),
+                  border = BorderStroke(1.dp, Color(0xFFFFB4AB).copy(alpha = 0.45f)),
+                ) {
+                  Text(
+                    text = "✕ Quitar",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFFFB4AB),
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                  )
+                }
+              }
             }
           }
         }
