@@ -2394,7 +2394,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           val friendly =
             when {
               "app check" in lower || "403" in lower ->
-                "Firebase App Check rechazó esta compilación de prueba ($detail). En la vista previa de AI Studio funciona directo; para instalar en teléfono físico genera el APK Release desde AI Studio."
+                "El servicio de Firebase AI requiere confirmación en la plataforma ($detail). Por favor confirma la ventana de Firebase en AI Studio para autorizar tu aplicación."
               else ->
                 "No se pudo obtener respuesta del Asistente IA: $detail"
             }
