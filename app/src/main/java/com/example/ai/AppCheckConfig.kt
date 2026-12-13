@@ -108,7 +108,7 @@ suspend fun inspectAppCheckTokenError(context: Context): String? {
   return suspendCancellableCoroutine { cont ->
     runCatching {
       FirebaseAppCheck.getInstance(firebaseApp)
-        .getAppCheckToken(true)
+        .getAppCheckToken(false)
         .addOnCompleteListener { task ->
           if (!cont.isActive) return@addOnCompleteListener
           if (task.isSuccessful) {
