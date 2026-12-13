@@ -90,6 +90,7 @@ data class AssistantChatMessage(
   val text: String,
   val protocol: RecommendedProtocol? = null,
   val isError: Boolean = false,
+  val appCheckDebugToken: String? = null,
 )
 
 data class QuickSymptomPrompt(

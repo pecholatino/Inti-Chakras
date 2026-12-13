@@ -12,6 +12,9 @@ import com.example.ai.RecommendedProgramType
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantEngine
 import com.example.ai.TherapistAssistantUiState
+import com.example.ai.getOrCreateLocalDebugToken
+import com.example.ai.hasRecaptchaSiteKey
+import com.example.ai.wasLaunchedWithIntentDebugToken
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
 import com.example.audio.IntroVoiceUiState
@@ -2392,25 +2395,50 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           Log.e("TutaKillaVM", "AI therapist assistant failed", e)
           val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
           val lower = detail.lowercase()
+          val isAppCheckOrAuth =
+            "app check" in lower || "attestation" in lower || "403" in lower
+          val isExternalApkWithoutRecaptcha =
+            isAppCheckOrAuth &&
+              !wasLaunchedWithIntentDebugToken() &&
+              !hasRecaptchaSiteKey(getApplication())
+          val debugTokenForCard =
+            if (isExternalApkWithoutRecaptcha) {
+              getOrCreateLocalDebugToken(getApplication())
+            } else {
+              null
+            }
           val friendly =
             when {
-              "app check" in lower || "403" in lower ->
-                "El servicio de Firebase AI requiere confirmación en la plataforma ($detail). Por favor confirma la ventana de Firebase en AI Studio para autorizar tu aplicación."
+              isExternalApkWithoutRecaptcha ->
+                "Firebase App Check bloqueó la conexión en este APK instalado desde GitHub ($detail).\n\n" +
+                  "Motivo: al instalarse fuera de AI Studio, tu teléfono usa su propio token de depuración local que aún no está autorizado en Firebase Console.\n\n" +
+                  "Solución rápida (sin recompilar): copia el código de abajo, abre Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token, pégalo y luego pulsa Reintentar."
+              isAppCheckOrAuth ->
+                "El servicio de Firebase AI rechazó la autorización ($detail). Verifica en AI Studio o en Firebase Console (App Check) que la app esté autorizada."
               else ->
                 "No se pudo obtener respuesta del Asistente IA: $detail"
             }
-          appendAssistantError(prompt = prompt, message = friendly)
+          appendAssistantError(
+            prompt = prompt,
+            message = friendly,
+            appCheckDebugToken = debugTokenForCard,
+          )
         }
       }
   }
 
-  private fun appendAssistantError(prompt: String, message: String) {
+  private fun appendAssistantError(
+    prompt: String,
+    message: String,
+    appCheckDebugToken: String? = null,
+  ) {
     val errMsg =
       AssistantChatMessage(
         id = UUID.randomUUID().toString(),
         isUser = false,
         text = message,
         isError = true,
+        appCheckDebugToken = appCheckDebugToken,
       )
     _assistantState.update { state ->
       state.copy(

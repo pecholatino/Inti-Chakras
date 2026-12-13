@@ -9,6 +9,7 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import java.util.UUID
 
 private const val TAG = "AppCheckInit"
 
@@ -21,6 +22,40 @@ private val initLock = Any()
 
 @Volatile
 private var appCheckConfigured: Boolean = false
+
+@Volatile
+private var launchedWithIntentDebugToken: Boolean = false
+
+@Volatile
+private var activeLocalDebugToken: String? = null
+
+fun wasLaunchedWithIntentDebugToken(): Boolean = launchedWithIntentDebugToken
+
+fun hasRecaptchaSiteKey(context: Context): Boolean =
+  !resolveStringResource(context.applicationContext ?: context, RECAPTCHA_SITE_KEY_RES).isNullOrBlank()
+
+/**
+ * Returns the persistent App Check debug UUID stored on this device when running an external
+ * debug APK (e.g. GitHub Actions build) without an AI Studio Intent token or reCAPTCHA site key.
+ */
+fun getOrCreateLocalDebugToken(context: Context): String? {
+  val appContext = context.applicationContext ?: context
+  val firebaseApp = ensureFirebaseInitialized(appContext) ?: return activeLocalDebugToken
+  val prefs =
+    appContext.getSharedPreferences(
+      "$DEBUG_STORE_PREFIX${firebaseApp.persistenceKey}",
+      Context.MODE_PRIVATE,
+    )
+  val existing = prefs.getString(DEBUG_SECRET_KEY, null)?.takeIf { it.isNotBlank() }
+  if (existing != null) {
+    activeLocalDebugToken = existing
+    return existing
+  }
+  val generated = UUID.randomUUID().toString()
+  prefs.edit().putString(DEBUG_SECRET_KEY, generated).commit()
+  activeLocalDebugToken = generated
+  return generated
+}
 
 /**
  * Ensures the default [FirebaseApp] is automatically initialized with zero user intervention.
@@ -102,6 +137,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
     val siteKey = resolveStringResource(appContext, RECAPTCHA_SITE_KEY_RES)
 
     if (BuildConfig.DEBUG && !debugToken.isNullOrEmpty()) {
+      launchedWithIntentDebugToken = true
       val persistenceKey = firebaseApp.persistenceKey
       val prefs =
         appContext.getSharedPreferences(
@@ -110,6 +146,7 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         )
       // Synchronous commit() ensures DebugAppCheckProviderFactory reads the secret immediately.
       prefs.edit().putString(DEBUG_SECRET_KEY, debugToken).commit()
+      activeLocalDebugToken = debugToken
       Log.d(TAG, "App Check debug secret configured successfully from intent extra.")
 
       synchronized(initLock) {
@@ -130,12 +167,15 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         }
       }
     } else {
+      // Standalone debug APK (e.g. GitHub Actions): ensure a stable, readable UUID debug token
+      // is persisted synchronously before DebugAppCheckProviderFactory initializes.
+      val localToken = getOrCreateLocalDebugToken(appContext)
       synchronized(initLock) {
         if (!appCheckConfigured) {
           FirebaseAppCheck.getInstance(firebaseApp)
             .installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
           appCheckConfigured = true
-          Log.d(TAG, "Fallback DebugAppCheckProviderFactory installed.")
+          Log.d(TAG, "Standalone DebugAppCheckProviderFactory installed (token=${localToken?.take(8)}...).")
         }
       }
     }

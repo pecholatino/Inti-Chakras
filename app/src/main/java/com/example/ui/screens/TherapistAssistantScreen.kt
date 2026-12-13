@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -43,6 +44,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
@@ -53,11 +55,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -409,6 +414,58 @@ private fun ChatMessageBubble(
           lineHeight = 19.5.sp,
           color = if (message.isError) Color(0xFFFFE4E6) else CreamText,
         )
+
+        message.appCheckDebugToken?.let { token ->
+          val clipboardManager = LocalClipboardManager.current
+          var copiedToken by remember(token) { mutableStateOf(false) }
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFF1A1423),
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.50f)),
+          ) {
+            Column(
+              modifier = Modifier.padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text(
+                text = "🔑 Token de depuración de este teléfono:",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MoonGold,
+              )
+              Text(
+                text = token,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = Color.White,
+              )
+              OutlinedButton(
+                onClick = {
+                  clipboardManager.setText(AnnotatedString(token))
+                  copiedToken = true
+                },
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.65f)),
+                modifier = Modifier.height(40.dp).testTag("btn_ai_copiar_debug_token"),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.ContentCopy,
+                  contentDescription = null,
+                  tint = MoonGold,
+                  modifier = Modifier.size(15.dp),
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                  text = if (copiedToken) "✅ Token copiado" else "Copiar token",
+                  color = MoonGold,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+          }
+        }
 
         if (onRetry != null) {
           Button(
