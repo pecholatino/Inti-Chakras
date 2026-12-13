@@ -365,7 +365,7 @@ fun MantraDetailStudioScreen(
             contentAlignment = Alignment.Center,
           ) {
             Text(
-              text = "← VOLVER A MANTRAS",
+              text = "← VOLVER",
               color = MoonGoldWarm,
               fontSize = 12.5.sp,
               fontWeight = FontWeight.Bold,

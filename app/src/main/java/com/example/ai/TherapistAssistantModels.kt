@@ -14,6 +14,13 @@ enum class RecommendedProgramType(val label: String, val emoji: String) {
   TUTA_KILLA("Tuta Killa • Sueño y Calma", "🌙"),
 }
 
+data class SuggestedMantra(
+  val title: String,
+  val tag: String,
+  val text: String,
+  val meaning: String = "",
+)
+
 data class RecommendedProtocol(
   val title: String,
   val programType: RecommendedProgramType,
@@ -30,6 +37,7 @@ data class RecommendedProtocol(
   val recommendedPlaybackMode: PlaybackMode = PlaybackMode.VOICE,
   val sessionTips: String = "",
   val quickTreatmentId: String? = null,
+  val suggestedMantra: SuggestedMantra? = null,
 ) {
   fun summaryChips(): List<String> {
     val chips = mutableListOf<String>()
@@ -59,6 +67,9 @@ data class RecommendedProtocol(
   }
 
   fun mantraDisplayLabel(): String? {
+    if (suggestedMantra != null) {
+      return "${suggestedMantra.tag} — ${suggestedMantra.title}"
+    }
     if (programType != RecommendedProgramType.CHAKRA) return null
     val allBuiltin = ChakraCatalog.chakraMantras + ChakraCatalog.sacredMantras
     val found =

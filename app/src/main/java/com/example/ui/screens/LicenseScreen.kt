@@ -145,9 +145,9 @@ fun LicenseScreen(
       EffectiveTier.TRIAL_PRO ->
         "Tienes todas las funciones desbloqueadas durante 7 días. Cuando quieras, activa tu Plan Básico o PRO sin perder tus grabaciones."
       EffectiveTier.PAID_BASIC ->
-        "Tienes los 7 Chakras, 174/285 Hz, luz sincronizada, tono puro/binaural, música y sesiones Tuta Killa. Si quieres grabar tu propia voz en mantras y frases, sube a Plan PRO."
+        "Tienes los 7 Chakras, 10 tratamientos rápidos, 174/285 Hz, luz sincronizada, binaural/8D, música y Tuta Killa. Si quieres el Asistente Terapéutico IA y grabar tu propia voz en mantras, sube a Plan PRO."
       EffectiveTier.PAID_PRO ->
-        "Tienes acceso completo a los 7 Chakras, Solfeggio, estudio de mantras con tu voz, sesiones Tuta Killa y actualizaciones."
+        "Tienes acceso completo: Asistente Terapéutico IA, grabar tu voz en mantras, 10 tratamientos rápidos, 7 Chakras, Solfeggio, Tuta Killa y actualizaciones."
     }
 
   Box(
@@ -330,7 +330,7 @@ fun LicenseScreen(
             PlanOptionBox(
               modifier = Modifier.weight(1f),
               title = "Plan Básico",
-              desc = "7 Chakras + 174/285 Hz + luz + binaural + música + Tuta Killa (sin grabar voz)",
+              desc = "10 tratamientos rápidos + Chakras + luz + binaural/8D + música + Tuta Killa (sin IA ni grabar voz)",
               selected = selectedPlan == LicensePlan.BASIC,
               accentColor = HealingGreenDarkEnd,
               testTag = "plan_opt_basico",
@@ -339,7 +339,7 @@ fun LicenseScreen(
             PlanOptionBox(
               modifier = Modifier.weight(1f),
               title = "👑 Plan PRO",
-              desc = "Todo incluido + grabar tu propia voz en mantras y 7 días + mejoras",
+              desc = "Todo incluido + Asistente Terapéutico IA + grabar tu propia voz en mantras y mejoras",
               selected = selectedPlan == LicensePlan.PRO,
               accentColor = SuccessEmerald,
               testTag = "plan_opt_pro",

@@ -2554,6 +2554,75 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     return result
   }
 
+  fun notifyAiProRequired() {
+    _userBanner.value = "🔒 El Asistente Terapéutico IA es exclusivo del Plan PRO."
+  }
+
+  /**
+   * Saves (or reuses) the AI-generated mantra for this consultation, links it to the protocol's
+   * Solfeggio frequency, pre-configures ChakraConfig, and opens the Recording Studio directly
+   * with the AI-suggested mantra text ready to read and record.
+   */
+  fun prepareAiSuggestedMantraForRecording(protocol: RecommendedProtocol): Boolean {
+    stopPreviewPlayback()
+    stopIntroVoice()
+    refreshLicenseStatus()
+    val status = _licenseStatus.value
+    if (!status.canUseSessions || !status.canUseVoice) {
+      _userBanner.value = "👑 Grabar tu voz con el Asistente IA es parte del Plan PRO."
+      return false
+    }
+
+    val freq = ChakraCatalog.findById(protocol.frequencyId)
+    val suggested = protocol.suggestedMantra
+    val targetMantra: MantraItem =
+      if (suggested != null && suggested.text.isNotBlank()) {
+        val cleanText = suggested.text.trim()
+        val existing =
+          _customMantras.value.firstOrNull {
+            it.text.trim().equals(cleanText, ignoreCase = true)
+          }
+        if (existing != null) {
+          existing
+        } else {
+          val created =
+            MantraItem(
+              id = "custom_${System.currentTimeMillis()}",
+              title = suggested.title.trim().ifEmpty { "Mantra sugerido IA" },
+              bijaOrTag = suggested.tag.trim().ifEmpty { "IA MANTRA" }.uppercase().take(16),
+              text = cleanText,
+              meaning =
+                suggested.meaning.trim().ifEmpty { "Mantra creado para acompañar esta sesión" },
+              category = MantraCategory.CUSTOM,
+              linkedFrequencyId = freq.id,
+              accentColor = freq.color,
+            )
+          val updated = listOf(created) + _customMantras.value
+          _customMantras.value = updated
+          repository.saveCustomMantras(updated)
+          refreshMantraAudioStatus()
+          created
+        }
+      } else {
+        findMantraById(
+          protocol.mantraId ?: ChakraCatalog.defaultMantraFor(freq).id
+        )
+      }
+
+    _chakraConfig.value =
+      ChakraSessionConfig(
+        frequency = freq,
+        audioStyle = protocol.audioStyle,
+        binauralPreset = protocol.binauralPreset,
+        spatial8DSpeed = protocol.spatial8DSpeed,
+        durationMinutes = protocol.durationMinutes,
+        voiceRepeatSeconds = protocol.voiceRepeatSeconds,
+        selectedMantraId = targetMantra.id,
+      )
+    openMantraStudio(targetMantra.id)
+    return true
+  }
+
   override fun onCleared() {
     super.onCleared()
     assistantJob?.cancel()

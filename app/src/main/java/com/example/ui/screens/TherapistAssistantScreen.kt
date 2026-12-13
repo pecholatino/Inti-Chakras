@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -96,6 +97,7 @@ fun TherapistAssistantScreen(
   state: TherapistAssistantUiState,
   onSendMessage: (String) -> Unit,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
+  onRecordSuggestedMantra: (RecommendedProtocol) -> Unit,
   onActivatePhoneDebugToken: () -> Unit,
   onResetChat: () -> Unit,
   onBack: () -> Unit,
@@ -337,6 +339,7 @@ fun TherapistAssistantScreen(
             ChatMessageBubble(
               message = msg,
               onApplyProtocol = onApplyProtocol,
+              onRecordSuggestedMantra = onRecordSuggestedMantra,
               onActivatePhoneDebugToken = onActivatePhoneDebugToken,
               onRetry =
                 if (msg.isError && state.lastFailedPrompt != null) {
@@ -363,6 +366,7 @@ fun TherapistAssistantScreen(
 private fun ChatMessageBubble(
   message: AssistantChatMessage,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
+  onRecordSuggestedMantra: (RecommendedProtocol) -> Unit,
   onActivatePhoneDebugToken: () -> Unit,
   onRetry: (() -> Unit)?,
 ) {
@@ -509,6 +513,7 @@ private fun ChatMessageBubble(
           ProtocolSuggestionCard(
             protocol = protocol,
             onApplyProtocol = { onApplyProtocol(protocol) },
+            onRecordSuggestedMantra = { onRecordSuggestedMantra(protocol) },
           )
         }
       }
@@ -521,6 +526,7 @@ private fun ChatMessageBubble(
 private fun ProtocolSuggestionCard(
   protocol: RecommendedProtocol,
   onApplyProtocol: () -> Unit,
+  onRecordSuggestedMantra: () -> Unit,
 ) {
   Surface(
     modifier = Modifier.fillMaxWidth().testTag("card_ai_protocolo_sugerido"),
@@ -600,13 +606,97 @@ private fun ProtocolSuggestionCard(
         }
       }
 
-      protocol.mantraDisplayLabel()?.let { mantraLabel ->
-        Text(
-          text = "🕉️ Mantra sugerido: $mantraLabel",
-          fontSize = 11.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          color = Color(0xFFE9D5FF),
-        )
+      val suggestedMantra = protocol.suggestedMantra
+      if (suggestedMantra != null) {
+        Surface(
+          modifier = Modifier.fillMaxWidth().testTag("card_ai_mantra_sugerido"),
+          shape = RoundedCornerShape(12.dp),
+          color = Color(0xFF211A36),
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.50f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "🕉️ MANTRA SUGERIDO PARA LEER O GRABAR",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.5.sp,
+                color = MoonGold,
+              )
+              Surface(
+                shape = CircleShape,
+                color = MoonGold.copy(alpha = 0.16f),
+              ) {
+                Text(
+                  text = suggestedMantra.tag,
+                  fontSize = 9.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  color = MoonGold,
+                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                )
+              }
+            }
+
+            Text(
+              text = "“${suggestedMantra.text}”",
+              fontSize = 13.5.sp,
+              lineHeight = 19.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color.White,
+            )
+
+            if (suggestedMantra.meaning.isNotBlank()) {
+              Text(
+                text = suggestedMantra.meaning,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                color = MutedLavender,
+              )
+            }
+
+            OutlinedButton(
+              onClick = onRecordSuggestedMantra,
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .height(44.dp)
+                  .testTag("btn_ai_grabar_mantra"),
+              shape = RoundedCornerShape(11.dp),
+              border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.72f)),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Mic,
+                contentDescription = null,
+                tint = MoonGold,
+                modifier = Modifier.size(17.dp),
+              )
+              Spacer(modifier = Modifier.width(6.dp))
+              Text(
+                text = "Grabar este mantra (opcional)",
+                color = MoonGold,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+      } else {
+        protocol.mantraDisplayLabel()?.let { mantraLabel ->
+          Text(
+            text = "🕉️ Mantra sugerido: $mantraLabel",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFFE9D5FF),
+          )
+        }
       }
 
       if (protocol.sessionTips.isNotBlank()) {

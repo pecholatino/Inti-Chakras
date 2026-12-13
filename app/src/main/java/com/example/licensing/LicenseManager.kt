@@ -28,6 +28,9 @@ data class LicenseStatus(
   val canUseVoice: Boolean
     get() = tier == EffectiveTier.TRIAL_PRO || tier == EffectiveTier.PAID_PRO
 
+  val canUseAiAssistant: Boolean
+    get() = tier == EffectiveTier.TRIAL_PRO || tier == EffectiveTier.PAID_PRO
+
   val shortBadgeText: String
     get() =
       when (tier) {

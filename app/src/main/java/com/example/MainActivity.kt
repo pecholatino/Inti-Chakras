@@ -196,7 +196,14 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenTherapistAssistant = {
-            navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
+            } else {
+              viewModel.notifyAiProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
           },
           onOpenChakras = {
             viewModel.refreshLicenseStatus()
@@ -696,6 +703,14 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               }
             }
           },
+          onRecordSuggestedMantra = { protocol ->
+            if (viewModel.prepareAiSuggestedMantraForRecording(protocol)) {
+              navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
           onResetChat = { viewModel.resetAssistantChat() },
           onActivatePhoneDebugToken = { viewModel.activatePhoneDebugTokenMode() },
           onBack = { navController.popBackStack() },
@@ -729,15 +744,16 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
     // Discreet floating AI Therapist Assistant button on configuration screens only
     // (automatically hidden during active light+sound therapy, recording studios, and assistant screen)
     val showFloatingAiButton =
-      currentRoute in
-        setOf(
-          TutaKillaRoutes.CHAKRA_EXPLORER,
-          TutaKillaRoutes.CHAKRA_CONFIG,
-          TutaKillaRoutes.VITAL_HARMONY,
-          TutaKillaRoutes.TUTA_KILLA_HUB,
-          TutaKillaRoutes.SESSION_SELECT,
-          TutaKillaRoutes.QUICK_TREATMENTS,
-        )
+      licenseStatus.canUseAiAssistant &&
+        currentRoute in
+          setOf(
+            TutaKillaRoutes.CHAKRA_EXPLORER,
+            TutaKillaRoutes.CHAKRA_CONFIG,
+            TutaKillaRoutes.VITAL_HARMONY,
+            TutaKillaRoutes.TUTA_KILLA_HUB,
+            TutaKillaRoutes.SESSION_SELECT,
+            TutaKillaRoutes.QUICK_TREATMENTS,
+          )
 
     AnimatedVisibility(
       visible = showFloatingAiButton,

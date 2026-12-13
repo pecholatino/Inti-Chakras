@@ -153,6 +153,32 @@ class TherapistAssistantEngine(context: Context) {
                 "Si el caso coincide con uno de los 10 Protocolos Rápidos offline de Inti Chakras, pon su ID exacto (ej. qt_presion_arterial). Si requiere un protocolo diferente a medida, déjalo null.",
               nullable = true,
             ),
+          "suggestedMantra" to
+            Schema.obj(
+              properties =
+                mapOf(
+                  "title" to
+                    Schema.string(
+                      description =
+                        "Nombre breve y evocador del mantra creado para este caso (ej. Mantra de Calma Profunda)."
+                    ),
+                  "tag" to
+                    Schema.string(
+                      description =
+                        "Etiqueta corta en MAYÚSCULAS de 1-2 palabras (ej. CALMA, ARRAIGO, SANACIÓN, ALIVIO)."
+                    ),
+                  "text" to
+                    Schema.string(
+                      description =
+                        "Frase o mantra personalizado creado específicamente para este paciente en este momento, en español natural, cálido y rítmico (1 a 2 frases breves en primera persona, listas para leer en voz alta y grabar)."
+                    ),
+                  "meaning" to
+                    Schema.string(
+                      description =
+                        "Intención terapéutica breve (1 frase) explicando por qué ayuda en esta sesión."
+                    ),
+                ),
+            ),
         ),
       optionalProperties =
         listOf(
@@ -245,7 +271,7 @@ class TherapistAssistantEngine(context: Context) {
         - MUSIC: cuando el paciente prefiere acompañamiento musical suave/cuencos.
         - SCREEN_ONLY: cuando conviene silencio vocal (solo luz + frecuencias).
 
-        4. Siempre que el terapeuta describa síntomas, objetivo o pida ajuste de protocolo, devuelve hasProtocol=true y rellena todos los campos pertinentes de protocol con valores exactos del catálogo.
+        4. Siempre que el terapeuta describa síntomas, objetivo o pida ajuste de protocolo, devuelve hasProtocol=true, rellena todos los campos pertinentes de protocol con valores exactos del catálogo y CREA siempre `suggestedMantra`: un mantra o afirmación terapéutica única, específica para lo que siente este paciente ahora (no tiene que ser de la lista de la app), redactada en español cálido y pausado para que el terapeuta pueda leerla o grabarla con su voz en la sesión.
         """.trimIndent()
       )
     }
@@ -434,6 +460,27 @@ class TherapistAssistantEngine(context: Context) {
     val rawQuickId = obj.optString("quickTreatmentId").takeIf { it.isNotBlank() && it != "null" }
     val matchedQuick = QuickTreatmentCatalog.findById(rawQuickId)
 
+    val suggestedMantraObj = obj.optJSONObject("suggestedMantra")
+    val suggestedMantraText =
+      suggestedMantraObj?.optString("text")?.trim()?.takeIf { it.isNotBlank() && it != "null" }
+    val suggestedMantra =
+      if (suggestedMantraObj != null && suggestedMantraText != null) {
+        SuggestedMantra(
+          title =
+            suggestedMantraObj.optString("title").trim().takeIf { it.isNotBlank() && it != "null" }
+              ?: "Mantra terapéutico sugerido",
+          tag =
+            suggestedMantraObj.optString("tag").trim().takeIf { it.isNotBlank() && it != "null" }
+              ?.uppercase()?.take(16) ?: "IA MANTRA",
+          text = suggestedMantraText,
+          meaning =
+            suggestedMantraObj.optString("meaning").trim().takeIf { it.isNotBlank() && it != "null" }
+              ?: "Mantra creado para acompañar esta sesión.",
+        )
+      } else {
+        null
+      }
+
     return RecommendedProtocol(
       title = title,
       programType = programType,
@@ -450,6 +497,7 @@ class TherapistAssistantEngine(context: Context) {
       recommendedPlaybackMode = playbackMode,
       sessionTips = tips,
       quickTreatmentId = matchedQuick?.id,
+      suggestedMantra = suggestedMantra,
     )
   }
 

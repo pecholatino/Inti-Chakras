@@ -54,6 +54,7 @@ import com.example.model.ChakraCatalog
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
+import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SlateCardSurface
@@ -210,17 +211,20 @@ fun PortadaScreen(
             onClick = onOpenQuickTreatments,
           )
 
-          // 2nd Hero Card: Asistente Terapéutico IA (exact same size & structure)
+          // 2nd Hero Card: Asistente Terapéutico IA (exact same size & structure; locked for Plan Básico / Expired)
+          val canUseAi = licenseStatus.canUseAiAssistant
           PortadaHeroFeatureCard(
-            emoji = "🤖",
-            eyebrow = "GUÍA TERAPÉUTICA",
-            badgeText = "AUTO",
-            badgeColor = MoonGold,
+            emoji = if (canUseAi) "🤖" else "🔒",
+            eyebrow = if (canUseAi) "GUÍA TERAPÉUTICA" else "EXCLUSIVO PLAN PRO",
+            badgeText = if (canUseAi) "AUTO" else "🔒 SOLO PRO",
+            badgeColor = if (canUseAi) MoonGold else RecordCoral,
             title = "ASISTENTE TERAPÉUTICO IA",
-            titleColor = Color(0xFF99F6E4),
-            subtitle = "Describe síntomas • Sugiere y configura tu sesión",
-            containerColor = Color(0xFF17263F),
-            accentStart = Color(0xFF40E0D0),
+            titleColor = if (canUseAi) Color(0xFF99F6E4) else MoonGoldWarm,
+            subtitle =
+              if (canUseAi) "Describe síntomas • Sugiere y configura tu sesión"
+              else "Toca para activar Plan PRO y desbloquear la Guía IA",
+            containerColor = if (canUseAi) Color(0xFF17263F) else Color(0xFF1B1F35),
+            accentStart = if (canUseAi) Color(0xFF40E0D0) else MoonGoldWarm,
             accentEnd = MoonGold,
             testTag = "card_asistente_ia",
             onClick = onOpenTherapistAssistant,
