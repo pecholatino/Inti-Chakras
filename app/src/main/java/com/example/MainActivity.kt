@@ -50,7 +50,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.ai.RecommendedProgramType
-import com.example.ai.configureAppCheck
 import com.example.licensing.LicensePlan
 import com.example.model.ChakraCatalog
 import com.example.model.PlaybackMode
@@ -108,8 +107,6 @@ object TutaKillaRoutes {
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
-    // Configure Firebase App Check with launch intent before UI, ViewModels, or Firebase AI calls
-    configureAppCheck(this, intent)
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
@@ -789,7 +786,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onResetChat = { viewModel.resetAssistantChat() },
-          onActivatePhoneDebugToken = { viewModel.activatePhoneDebugTokenMode() },
           onBack = { navController.popBackStack() },
         )
       }

@@ -12,15 +12,10 @@ import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
+import android.util.Base64
 import android.util.Log
-import com.example.ai.ensureFirebaseAndAppCheck
+import com.example.BuildConfig
 import com.example.model.IntroVoiceKey
-import com.google.firebase.Firebase
-import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.InlineDataPart
-import com.google.firebase.ai.type.ResponseModality
-import com.google.firebase.ai.type.generationConfig
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
@@ -28,6 +23,8 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
@@ -35,6 +32,12 @@ import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val TAG = "SessionIntroVoice"
 private const val TTS_TIMEOUT_MS = 40_000L
@@ -69,8 +72,13 @@ class SessionIntroVoiceManager(private val context: Context) {
   private val customIntroFile: File
     get() = File(cacheDir, "custom_intro_voice.audio")
 
-  @Volatile
-  private var cachedTtsModel: GenerativeModel? = null
+  private val httpClient: OkHttpClient by lazy {
+    OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(35, TimeUnit.SECONDS)
+      .writeTimeout(15, TimeUnit.SECONDS)
+      .build()
+  }
 
   private var mediaPlayer: MediaPlayer? = null
   private var isPaused: Boolean = false
@@ -132,27 +140,83 @@ class SessionIntroVoiceManager(private val context: Context) {
     return !customIntroFile.exists() || customIntroFile.delete()
   }
 
-  private fun getOrCreateTtsModel(): GenerativeModel? {
-    cachedTtsModel?.let { return it }
-    val firebaseApp = ensureFirebaseAndAppCheck(context) ?: return null
-    val model =
-      Firebase.ai(app = firebaseApp).generativeModel(
-        modelName = "gemini-3.1-flash-tts-preview",
-        generationConfig =
-          generationConfig {
-            responseModalities = listOf(ResponseModality.AUDIO)
-          },
-      )
-    cachedTtsModel = model
-    return model
+  private fun fetchGeminiTtsAudioBytes(
+    apiKey: String,
+    promptText: String,
+  ): Pair<String, ByteArray>? {
+    val models = listOf("gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")
+    for (modelName in models) {
+      val payload =
+        JSONObject()
+          .put(
+            "contents",
+            JSONArray().put(
+              JSONObject()
+                .put("role", "user")
+                .put("parts", JSONArray().put(JSONObject().put("text", promptText)))
+            ),
+          )
+          .put(
+            "generationConfig",
+            JSONObject().put("responseModalities", JSONArray().put("AUDIO")),
+          )
+      val request =
+        Request.Builder()
+          .url("https://generativelanguage.googleapis.com/v1beta/models/$modelName:generateContent")
+          .addHeader("x-goog-api-key", apiKey)
+          .addHeader("Content-Type", "application/json")
+          .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+          .build()
+
+      val responsePair =
+        runCatching {
+          httpClient.newCall(request).execute().use { res ->
+            res.code to res.body?.string().orEmpty()
+          }
+        }.getOrNull() ?: continue
+
+      val (code, bodyStr) = responsePair
+      if (code !in 200..299 || bodyStr.isBlank()) {
+        Log.w(TAG, "Gemini TTS $modelName HTTP $code; trying fallback or local TTS")
+        continue
+      }
+
+      val parts =
+        runCatching {
+          JSONObject(bodyStr)
+            .optJSONArray("candidates")
+            ?.optJSONObject(0)
+            ?.optJSONObject("content")
+            ?.optJSONArray("parts")
+        }.getOrNull() ?: continue
+
+      val out = ByteArrayOutputStream()
+      var mimeType = "audio/L16;rate=24000"
+      for (i in 0 until parts.length()) {
+        val inline = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
+        val m = inline.optString("mimeType")
+        val b64 = inline.optString("data")
+        if (m.startsWith("audio/", ignoreCase = true) && b64.isNotBlank()) {
+          mimeType = m
+          runCatching { Base64.decode(b64, Base64.DEFAULT) }
+            .getOrNull()
+            ?.let { out.write(it) }
+        }
+      }
+      val bytes = out.toByteArray()
+      if (bytes.isNotEmpty()) {
+        return mimeType to bytes
+      }
+    }
+    return null
   }
 
   /**
    * Resolves the best ready-to-play intro voice source for [key]:
    * - User's custom real human audio if imported
    * - Cached Gemini AI WAV if already generated
-   * - Fresh Gemini 3.1 Flash TTS synthesis if Firebase is configured in this APK
-   * - Automatic local soothing Spanish meditation voice if Firebase is not bundled in this build
+   * - Fresh Gemini TTS synthesis via `BuildConfig.GEMINI_API_KEY` when available online
+   * - Automatic local soothing Spanish meditation voice if offline or key unavailable
    */
   suspend fun prepareIntroVoice(key: IntroVoiceKey): Result<PreparedIntroVoice> =
     withContext(Dispatchers.IO) {
@@ -175,11 +239,9 @@ class SessionIntroVoiceManager(private val context: Context) {
         )
       }
 
-      val model = getOrCreateTtsModel()
-      if (model == null) {
-        // APK was compiled without google-services.json (e.g., external GitHub Actions build).
-        // Activate the local soothing meditation voice automatically with zero user setup.
-        Log.w(TAG, "Firebase not configured in this APK build; activating automatic local meditation voice.")
+      val apiKey = BuildConfig.GEMINI_API_KEY.trim()
+      if (apiKey.isEmpty() || apiKey == "GEMINI_API_KEY_DEFAULT_VALUE" || !isInternetAvailable()) {
+        Log.d(TAG, "Using local Spanish meditation voice (offline or no GEMINI_API_KEY).")
         return@withContext Result.success(PreparedIntroVoice.LocalMeditationSpeech(key))
       }
 
@@ -191,33 +253,17 @@ class SessionIntroVoiceManager(private val context: Context) {
             "ternura. Lee únicamente el siguiente mensaje exacto, sin añadir ni quitar palabras:\n\n" +
             key.spokenScript
 
-        val response =
+        val audioPair =
           withTimeout(TTS_TIMEOUT_MS) {
-            model.generateContent(prompt)
+            fetchGeminiTtsAudioBytes(apiKey, prompt)
           }
 
-        val audioParts =
-          response.candidates
-            .firstOrNull()
-            ?.content
-            ?.parts
-            ?.filterIsInstance<InlineDataPart>()
-            ?.filter { it.mimeType.startsWith("audio/", ignoreCase = true) && it.inlineData.isNotEmpty() }
-            .orEmpty()
-
-        if (audioParts.isEmpty()) {
-          val msg = "No se recibió audio de voz guía. Intenta nuevamente con conexión a internet."
-          Log.e(TAG, "Gemini TTS returned no audio inline parts for ${key.name}")
-          return@withContext Result.failure(IllegalStateException(msg))
+        if (audioPair == null) {
+          Log.w(TAG, "Gemini TTS returned no audio; falling back seamlessly to local meditation speech")
+          return@withContext Result.success(PreparedIntroVoice.LocalMeditationSpeech(key))
         }
 
-        val mimeType = audioParts.first().mimeType
-        val combinedBytes =
-          ByteArrayOutputStream().use { out ->
-            audioParts.forEach { out.write(it.inlineData) }
-            out.toByteArray()
-          }
-
+        val (mimeType, combinedBytes) = audioPair
         val finalBytes =
           if (isRawPcmMime(mimeType)) {
             val sampleRate = parseSampleRate(mimeType) ?: 24000
@@ -245,15 +291,13 @@ class SessionIntroVoiceManager(private val context: Context) {
           )
         )
       } catch (e: TimeoutCancellationException) {
-        Log.e(TAG, "Gemini TTS timed out for ${key.name}", e)
-        Result.failure(Exception("La voz guía tardó demasiado en prepararse. Verifica tu conexión."))
+        Log.w(TAG, "Gemini TTS timed out for ${key.name}; falling back to local meditation speech", e)
+        Result.success(PreparedIntroVoice.LocalMeditationSpeech(key))
       } catch (e: CancellationException) {
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "Gemini TTS failed for ${key.name}", e)
-        Result.failure(
-          Exception(e.localizedMessage ?: "No se pudo generar la voz guía en este momento.")
-        )
+        Log.w(TAG, "Gemini TTS failed for ${key.name}; falling back to local meditation speech", e)
+        Result.success(PreparedIntroVoice.LocalMeditationSpeech(key))
       }
     }
 

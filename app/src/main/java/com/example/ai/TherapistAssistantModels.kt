@@ -101,8 +101,6 @@ data class AssistantChatMessage(
   val text: String,
   val protocol: RecommendedProtocol? = null,
   val isError: Boolean = false,
-  val appCheckDebugToken: String? = null,
-  val canSwitchToDebugToken: Boolean = false,
 )
 
 data class QuickSymptomPrompt(

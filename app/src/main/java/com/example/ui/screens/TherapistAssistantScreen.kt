@@ -37,7 +37,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
@@ -63,8 +62,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -98,7 +95,6 @@ fun TherapistAssistantScreen(
   onSendMessage: (String) -> Unit,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
   onRecordSuggestedMantra: (RecommendedProtocol) -> Unit,
-  onActivatePhoneDebugToken: () -> Unit,
   onResetChat: () -> Unit,
   onBack: () -> Unit,
 ) {
@@ -340,7 +336,6 @@ fun TherapistAssistantScreen(
               message = msg,
               onApplyProtocol = onApplyProtocol,
               onRecordSuggestedMantra = onRecordSuggestedMantra,
-              onActivatePhoneDebugToken = onActivatePhoneDebugToken,
               onRetry =
                 if (msg.isError && state.lastFailedPrompt != null) {
                   { onSendMessage(state.lastFailedPrompt) }
@@ -367,7 +362,6 @@ private fun ChatMessageBubble(
   message: AssistantChatMessage,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
   onRecordSuggestedMantra: (RecommendedProtocol) -> Unit,
-  onActivatePhoneDebugToken: () -> Unit,
   onRetry: (() -> Unit)?,
 ) {
   Row(
@@ -427,74 +421,6 @@ private fun ChatMessageBubble(
           lineHeight = 19.5.sp,
           color = if (message.isError) Color(0xFFFFE4E6) else CreamText,
         )
-
-        message.appCheckDebugToken?.let { token ->
-          val clipboardManager = LocalClipboardManager.current
-          var copiedToken by remember(token) { mutableStateOf(false) }
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = Color(0xFF1A1423),
-            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.50f)),
-          ) {
-            Column(
-              modifier = Modifier.padding(10.dp),
-              verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-              Text(
-                text = "🔑 Token de depuración de este teléfono:",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = MoonGold,
-              )
-              Text(
-                text = token,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = Color.White,
-              )
-              OutlinedButton(
-                onClick = {
-                  clipboardManager.setText(AnnotatedString(token))
-                  copiedToken = true
-                },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.65f)),
-                modifier = Modifier.height(40.dp).testTag("btn_ai_copiar_debug_token"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.ContentCopy,
-                  contentDescription = null,
-                  tint = MoonGold,
-                  modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                  text = if (copiedToken) "✅ Token copiado" else "Copiar token",
-                  color = MoonGold,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-              }
-            }
-          }
-        }
-
-        if (message.canSwitchToDebugToken && message.appCheckDebugToken == null) {
-          OutlinedButton(
-            onClick = onActivatePhoneDebugToken,
-            shape = RoundedCornerShape(12.dp),
-            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.70f)),
-            modifier = Modifier.fillMaxWidth().height(44.dp).testTag("btn_ai_activar_debug_token"),
-          ) {
-            Text(
-              text = "🔑 Autorizar con token manual",
-              color = MoonGold,
-              fontWeight = FontWeight.Bold,
-              fontSize = 12.sp,
-            )
-          }
-        }
 
         if (onRetry != null) {
           Button(

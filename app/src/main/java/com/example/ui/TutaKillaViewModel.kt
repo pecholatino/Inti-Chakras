@@ -7,17 +7,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.ai.AssistantChatMessage
-import com.example.ai.FirebaseNotBundledException
+import com.example.ai.GeminiApiException
+import com.example.ai.MissingGeminiApiKeyException
 import com.example.ai.RecommendedProgramType
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantEngine
 import com.example.ai.TherapistAssistantUiState
-import com.example.ai.enableLocalDebugTokenMode
-import com.example.ai.getOrCreateLocalDebugToken
-import com.example.ai.hasRecaptchaSiteKey
-import com.example.ai.inspectAppCheckTokenError
-import com.example.ai.isLocalDebugModeEnabled
-import com.example.ai.wasLaunchedWithIntentDebugToken
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
 import com.example.audio.IntroVoiceUiState
@@ -2485,11 +2480,17 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
               lastFailedPrompt = null,
             )
           }
-        } catch (e: FirebaseNotBundledException) {
-          Log.e("TutaKillaVM", "Firebase config missing in APK build", e)
+        } catch (e: MissingGeminiApiKeyException) {
+          Log.w("TutaKillaVM", "Missing GEMINI_API_KEY in BuildConfig", e)
           appendAssistantError(
             prompt = prompt,
-            message = e.message ?: "Falta la configuración de Firebase AI en esta compilación del APK.",
+            message = e.message ?: "Falta configurar GEMINI_API_KEY en Secrets.",
+          )
+        } catch (e: GeminiApiException) {
+          Log.e("TutaKillaVM", "Gemini API returned HTTP ${e.httpCode}", e)
+          appendAssistantError(
+            prompt = prompt,
+            message = e.message ?: "No se pudo conectar con Gemini (HTTP ${e.httpCode}).",
           )
         } catch (e: TimeoutCancellationException) {
           Log.e("TutaKillaVM", "AI therapist assistant timed out", e)
@@ -2502,77 +2503,17 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         } catch (e: Exception) {
           Log.e("TutaKillaVM", "AI therapist assistant failed", e)
           val detail = e.localizedMessage?.takeIf { it.isNotBlank() } ?: e::class.simpleName.orEmpty()
-          val lower = detail.lowercase()
-          val isAppCheckOrAuth =
-            "app check" in lower || "attestation" in lower || "403" in lower
-          val isOutsideAiStudio = isAppCheckOrAuth && !wasLaunchedWithIntentDebugToken()
-          val localDebugActive = isLocalDebugModeEnabled(getApplication())
-          val sdkDiagnostic =
-            if (isOutsideAiStudio) {
-              runCatching { inspectAppCheckTokenError(getApplication()) }.getOrNull()
-            } else {
-              null
-            }
-          val debugTokenForCard =
-            if (isOutsideAiStudio && (localDebugActive || !hasRecaptchaSiteKey(getApplication()))) {
-              getOrCreateLocalDebugToken(getApplication())
-            } else {
-              null
-            }
-          val canOfferSwitchToDebug =
-            isOutsideAiStudio && !localDebugActive && hasRecaptchaSiteKey(getApplication())
-          val diagLine = sdkDiagnostic?.let { "\nDiagnóstico: $it" }.orEmpty()
-          val friendly =
-            when {
-              isOutsideAiStudio && debugTokenForCard != null ->
-                "Firebase App Check bloqueó la conexión en este teléfono ($detail).$diagLine\n\n" +
-                  "Copia el código de abajo, agrégalo una vez en Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token, y pulsa Reintentar."
-              isOutsideAiStudio ->
-                "Firebase App Check rechazó el token automático en este teléfono ($detail).$diagLine\n\n" +
-                  "Si este APK instalado desde GitHub no pasa reCAPTCHA en tu teléfono, toca el botón de abajo para generar tu token manual de autorización."
-              isAppCheckOrAuth ->
-                "El servicio de Firebase AI rechazó la autorización ($detail). Verifica en AI Studio o en Firebase Console (App Check) que la app esté autorizada."
-              else ->
-                "No se pudo obtener respuesta del Asistente IA: $detail"
-            }
           appendAssistantError(
             prompt = prompt,
-            message = friendly,
-            appCheckDebugToken = debugTokenForCard,
-            canSwitchToDebugToken = canOfferSwitchToDebug,
+            message = "No se pudo obtener respuesta del Asistente IA: $detail\n\nVerifica tu conexión a internet e intenta de nuevo.",
           )
         }
       }
   }
 
-  fun activatePhoneDebugTokenMode() {
-    val token = enableLocalDebugTokenMode(getApplication()) ?: return
-    _assistantState.update { state ->
-      val updatedMessages =
-        state.messages.mapIndexed { idx, msg ->
-          if (idx == state.messages.lastIndex && msg.isError) {
-            msg.copy(
-              text =
-                "Modo Token de depuración activado en este teléfono.\n\n" +
-                  "1. Pulsa «Copiar token» abajo.\n" +
-                  "2. Entra a Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token.\n" +
-                  "3. Pega el código, guarda y pulsa «Reintentar» (si sigue fallando, cierra y vuelve a abrir la app una vez).",
-              appCheckDebugToken = token,
-              canSwitchToDebugToken = false,
-            )
-          } else {
-            msg
-          }
-        }
-      state.copy(messages = updatedMessages)
-    }
-  }
-
   private fun appendAssistantError(
     prompt: String,
     message: String,
-    appCheckDebugToken: String? = null,
-    canSwitchToDebugToken: Boolean = false,
   ) {
     val errMsg =
       AssistantChatMessage(
@@ -2580,8 +2521,6 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         isUser = false,
         text = message,
         isError = true,
-        appCheckDebugToken = appCheckDebugToken,
-        canSwitchToDebugToken = canSwitchToDebugToken,
       )
     _assistantState.update { state ->
       state.copy(
