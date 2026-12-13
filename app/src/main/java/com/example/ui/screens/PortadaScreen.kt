@@ -64,9 +64,13 @@ import com.example.ui.theme.SuccessEmerald
 @Composable
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
+  therapistCreditsRemaining: Int,
+  patientPlanDosesRemaining: Int?,
   onOpenVitalHarmony: () -> Unit,
   onOpenQuickTreatments: () -> Unit,
   onOpenTherapistAssistant: () -> Unit,
+  onOpenPatientPlanGenerator: () -> Unit,
+  onOpenPatientMode: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
   onOpenTutaKillaHub: () -> Unit,
@@ -229,6 +233,41 @@ fun PortadaScreen(
             testTag = "card_asistente_ia",
             onClick = onOpenTherapistAssistant,
           )
+
+          // Symmetrical 2-column B2B2C Patient Prescription & Patient Mode cards
+          Row(
+            modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            PortadaCompactDualCard(
+              modifier = Modifier.weight(1f).fillMaxHeight(),
+              emoji = if (canUseAi) "📲" else "🔒",
+              badgeText =
+                if (canUseAi) "$therapistCreditsRemaining envíos"
+                else "SOLO PRO",
+              badgeColor = if (canUseAi) MoonGold else RecordCoral,
+              title = "ENVIAR A PACIENTE",
+              subtitle = "Crear QR con dosis",
+              accentColor = Color(0xFF38BDF8),
+              testTag = "card_enviar_paciente",
+              onClick = onOpenPatientPlanGenerator,
+            )
+
+            val hasPatientDoses = (patientPlanDosesRemaining ?: 0) > 0
+            PortadaCompactDualCard(
+              modifier = Modifier.weight(1f).fillMaxHeight(),
+              emoji = "🩺",
+              badgeText =
+                if (hasPatientDoses) "$patientPlanDosesRemaining dosis"
+                else "ESCANEAR QR",
+              badgeColor = if (hasPatientDoses) SuccessEmerald else Color(0xFF86EFAC),
+              title = "MODO PACIENTE",
+              subtitle = if (hasPatientDoses) "Iniciar mi dosis hoy" else "Recibir plan y voz",
+              accentColor = SuccessEmerald,
+              testTag = "card_modo_paciente",
+              onClick = onOpenPatientMode,
+            )
+          }
 
           // 3rd Card: Armonización Vital (same size & visual style as the lower cards)
           PortadaCategoryCard(
@@ -609,3 +648,76 @@ private fun PortadaInfoCard(onClick: () -> Unit) {
     }
   }
 }
+
+@Composable
+private fun PortadaCompactDualCard(
+  modifier: Modifier = Modifier,
+  emoji: String,
+  badgeText: String,
+  badgeColor: Color,
+  title: String,
+  subtitle: String,
+  accentColor: Color,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    modifier =
+      modifier
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTag),
+    shape = RoundedCornerShape(14.dp),
+    color = SlateCardSurface,
+    shadowElevation = 4.dp,
+    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f)),
+  ) {
+    Column(
+      modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp, vertical = 10.dp),
+      verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(text = emoji, fontSize = 18.sp)
+        Surface(
+          shape = CircleShape,
+          color = badgeColor.copy(alpha = 0.16f),
+          border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.55f)),
+        ) {
+          Text(
+            text = badgeText,
+            fontSize = 8.5.sp,
+            fontWeight = FontWeight.Black,
+            color = badgeColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+          )
+        }
+      }
+      Spacer(modifier = Modifier.height(6.dp))
+      Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(
+          text = title,
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Black,
+          color = Color.White,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+          text = subtitle,
+          fontSize = 10.5.sp,
+          color = CreamText.copy(alpha = 0.86f),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
+    }
+  }
+}
+

@@ -66,7 +66,7 @@ jobs:
         with:
           tag_name: latest
           name: Inti Chakras • Sol de Luz y Sonido (APK)
-          body: "Descarga **IntiChakras.apk** abajo para instalarlo directamente en tu teléfono Android. Si ya tenías instalada una versión anterior, recuerda desinstalarla primero de tu teléfono para evitar conflictos de instalación."
+          body: "Descarga **IntiChakras.apk** abajo para instalarlo o actualizarlo directamente encima de tu versión actual (sin desinstalar, así conservas tus grabaciones, licencia y autorización del teléfono; solo desinstala si Android marca conflicto de firma)."
           files: |
             IntiChakras.apk
             TutaKilla.apk

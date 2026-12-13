@@ -66,6 +66,8 @@ import com.example.ui.screens.LicenseScreen
 import com.example.ui.screens.MantraDetailStudioScreen
 import com.example.ui.screens.MantraHubScreen
 import com.example.ui.screens.MantraHubTab
+import com.example.ui.screens.PatientModeScreen
+import com.example.ui.screens.PatientPlanGeneratorScreen
 import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.QrTestScreen
 import com.example.ui.screens.QuickTestsScreen
@@ -99,6 +101,8 @@ object TutaKillaRoutes {
   const val THERAPIST_ASSISTANT = "therapist_assistant"
   const val QUICK_TREATMENTS = "quick_treatments"
   const val QUICK_TESTS = "quick_tests"
+  const val PATIENT_PLAN_GENERATOR = "patient_plan_generator"
+  const val PATIENT_MODE = "patient_mode"
 }
 
 class MainActivity : ComponentActivity() {
@@ -144,6 +148,15 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val updateResult by viewModel.updateResult.collectAsStateWithLifecycle()
   val userBanner by viewModel.userBanner.collectAsStateWithLifecycle()
   val assistantState by viewModel.assistantState.collectAsStateWithLifecycle()
+  val therapistPackSummary by viewModel.therapistPackSummary.collectAsStateWithLifecycle()
+  val packRechargeFeedback by viewModel.packRechargeFeedback.collectAsStateWithLifecycle()
+  val draftPrescription by viewModel.draftPrescription.collectAsStateWithLifecycle()
+  val latestIssuedCode by viewModel.latestIssuedCode.collectAsStateWithLifecycle()
+  val latestIssuedRecord by viewModel.latestIssuedRecord.collectAsStateWithLifecycle()
+  val patientActivePlan by viewModel.patientActivePlan.collectAsStateWithLifecycle()
+  val patientActivationFeedback by viewModel.patientActivationFeedback.collectAsStateWithLifecycle()
+  val patientVoiceReady by viewModel.patientVoiceReady.collectAsStateWithLifecycle()
+  val patientVoiceStudioState by viewModel.patientVoiceStudioState.collectAsStateWithLifecycle()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
@@ -157,6 +170,13 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
     viewModel.refreshLicenseStatus()
     viewModel.refreshMantraAudioStatus()
     viewModel.refreshTreatmentAudioStatus()
+    viewModel.refreshTherapistPackSummary()
+    viewModel.refreshPatientPlanState()
+    if (viewModel.isPatientModePreferred.value && viewModel.patientActivePlan.value != null) {
+      navController.navigate(TutaKillaRoutes.PATIENT_MODE) {
+        launchSingleTop = true
+      }
+    }
   }
 
   LaunchedEffect(userBanner) {
@@ -174,6 +194,8 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.PORTADA) {
         PortadaScreen(
           licenseStatus = licenseStatus,
+          therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
+          patientPlanDosesRemaining = patientActivePlan?.dosesRemaining,
           onOpenVitalHarmony = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
@@ -204,6 +226,21 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               initialLicensePlan = LicensePlan.PRO
               navController.navigate(TutaKillaRoutes.LICENSE)
             }
+          },
+          onOpenPatientPlanGenerator = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.preparePatientPlanDraftFromChakra()
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenPatientMode = {
+            viewModel.enterPatientMode()
+            navController.navigate(TutaKillaRoutes.PATIENT_MODE)
           },
           onOpenChakras = {
             viewModel.refreshLicenseStatus()
@@ -251,6 +288,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         VitalHarmonyScreen(
           config = vitalConfig,
           hasAnyMusic = mantraMusicSet.isNotEmpty(),
+          canSendToPatient = licenseStatus.canUseAiAssistant,
           introVoiceEnabled = introVoiceEnabled,
           introVoiceState = introVoiceState,
           hasCustomIntroAudio = hasCustomIntroAudio,
@@ -270,6 +308,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.refreshTreatmentAudioStatus()
             initialMantraHubTab = MantraHubTab.WELCOME
             navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+          },
+          onSendToPatient = {
+            viewModel.stopIntroVoice()
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.preparePatientPlanDraftFromVital()
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
           },
           onStartVitalSession = { mode ->
             viewModel.refreshLicenseStatus()
@@ -337,6 +387,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           mantraVoiceSet = mantraVoiceSet,
           mantraMusicSet = mantraMusicSet,
           canUseVoice = licenseStatus.canUseVoice,
+          canSendToPatient = licenseStatus.canUseAiAssistant,
           isPlayingVoicePreview = isPlayingVoicePrev,
           isPlayingMusicPreview = isPlayingMusicPrev,
           previewProgress = previewState.progress,
@@ -376,6 +427,19 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.stopIntroVoice()
             initialLicensePlan = LicensePlan.PRO
             navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+          onSendToPatient = {
+            viewModel.stopPreviewPlayback()
+            viewModel.stopIntroVoice()
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.preparePatientPlanDraftFromChakra()
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
           },
           onStartSession = { mode ->
             viewModel.refreshLicenseStatus()
@@ -513,6 +577,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         SessionSelectScreen(
           sessionType = activeSession,
           canUseVoice = licenseStatus.canUseVoice,
+          canSendToPatient = licenseStatus.canUseAiAssistant,
           hasTodayVoice = hasTodayVoice,
           hasAvailableMusic = hasAvailableMusic,
           isPlayingVoicePreview = isPlayingVoicePreview,
@@ -535,6 +600,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.stopPreviewPlayback()
             initialLicensePlan = LicensePlan.PRO
             navController.navigate(TutaKillaRoutes.LICENSE)
+          },
+          onSendToPatient = {
+            viewModel.stopPreviewPlayback()
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.preparePatientPlanDraftFromTutaKilla()
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
           },
           onToggleVoicePreview = { viewModel.toggleTodayVoicePreview() },
           onToggleMusicPreview = { viewModel.toggleAvailableMusicPreview() },
@@ -735,6 +812,57 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.PATIENT_PLAN_GENERATOR) {
+        PatientPlanGeneratorScreen(
+          draftSeed = draftPrescription,
+          deviceCode = licenseStatus.deviceCode,
+          packSummary = therapistPackSummary,
+          packFeedback = packRechargeFeedback,
+          latestIssuedCode = latestIssuedCode,
+          latestIssuedRecord = latestIssuedRecord,
+          onLoadQuickTreatmentIntoDraft = { qt -> viewModel.loadQuickTreatmentIntoPrescriptionDraft(qt) },
+          onGeneratePlan = { draft -> viewModel.issuePatientPrescription(draft) },
+          onSaveTherapistProfile = { name, whatsapp -> viewModel.saveTherapistProfile(name, whatsapp) },
+          onRedeemPackCode = { code -> viewModel.redeemPackCode(code) },
+          onClearPackFeedback = { viewModel.clearPackRechargeFeedback() },
+          onSelectHistoryRecord = { record -> viewModel.selectIssuedHistoryRecord(record) },
+          onClearIssuedModal = { viewModel.clearIssuedPrescriptionModal() },
+          onBack = {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
+            navController.popBackStack()
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.PATIENT_MODE) {
+        PatientModeScreen(
+          activePlan = patientActivePlan,
+          hasPatientVoice = patientVoiceReady,
+          voiceStudioState = patientVoiceStudioState,
+          activationFeedback = patientActivationFeedback,
+          onActivatePrescriptionInput = { raw -> viewModel.activatePatientPrescriptionCode(raw) },
+          onClearActivationFeedback = { viewModel.clearPatientActivationFeedback() },
+          onStartPatientVoiceRecording = { viewModel.startPatientVoiceRecording() },
+          onStopAndSavePatientVoice = { viewModel.stopAndSavePatientVoiceRecording() },
+          onCancelPatientVoiceRecording = { viewModel.cancelPatientVoiceRecording() },
+          onTogglePatientVoicePreview = { viewModel.togglePatientVoicePreview() },
+          onMicPermissionResult = { granted, permanentlyDenied ->
+            if (!granted) viewModel.showPatientMicPermissionHelp(permanentlyDenied)
+          },
+          onDismissMicPermissionHelp = { viewModel.dismissPatientMicPermissionHelp() },
+          onStartPatientSession = {
+            if (viewModel.startPatientPlanSession()) {
+              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+            }
+          },
+          onExitToTherapistMode = {
+            viewModel.exitPatientModeToTherapist()
             navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
           },
         )

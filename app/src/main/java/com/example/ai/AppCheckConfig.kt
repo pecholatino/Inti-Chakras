@@ -1,7 +1,9 @@
 package com.example.ai
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
+import android.provider.Settings
 import android.util.Log
 import com.example.BuildConfig
 import com.google.firebase.FirebaseApp
@@ -9,6 +11,8 @@ import com.google.firebase.FirebaseOptions
 import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
+import java.nio.ByteBuffer
+import java.security.MessageDigest
 import java.util.UUID
 import kotlin.coroutines.resume
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -62,10 +66,26 @@ fun getOrCreateLocalDebugToken(context: Context): String? {
     activeLocalDebugToken = existing
     return existing
   }
-  val generated = UUID.randomUUID().toString()
+  val generated = deriveDeterministicDeviceDebugUuid(appContext) ?: UUID.randomUUID().toString()
   prefs.edit().putString(DEBUG_SECRET_KEY, generated).commit()
   activeLocalDebugToken = generated
   return generated
+}
+
+@SuppressLint("HardwareIds")
+private fun deriveDeterministicDeviceDebugUuid(context: Context): String? {
+  val androidId =
+    runCatching {
+      Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    }.getOrNull()
+  if (androidId.isNullOrBlank() || androidId == "9774d56d682e549c") return null
+  val digest =
+    MessageDigest.getInstance("SHA-256")
+      .digest("INTI_CHAKRAS_APPCHECK|$androidId|${context.packageName}".toByteArray(Charsets.UTF_8))
+  digest[6] = ((digest[6].toInt() and 0x0F) or 0x40).toByte()
+  digest[8] = ((digest[8].toInt() and 0x3F) or 0x80).toByte()
+  val bb = ByteBuffer.wrap(digest, 0, 16)
+  return UUID(bb.long, bb.long).toString()
 }
 
 /**

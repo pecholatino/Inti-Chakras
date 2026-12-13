@@ -74,6 +74,7 @@ import com.example.ui.theme.RecordCoralSoft
 fun SessionSelectScreen(
   sessionType: SessionType,
   canUseVoice: Boolean,
+  canSendToPatient: Boolean = true,
   hasTodayVoice: Boolean,
   hasAvailableMusic: Boolean,
   isPlayingVoicePreview: Boolean,
@@ -83,6 +84,7 @@ fun SessionSelectScreen(
   onOpenRecording: () -> Unit,
   onOpenQrTest: () -> Unit,
   onUpgradeToPro: () -> Unit,
+  onSendToPatient: () -> Unit = {},
   onToggleVoicePreview: () -> Unit,
   onToggleMusicPreview: () -> Unit,
   onStartSession: (PlaybackMode) -> Unit,
@@ -389,6 +391,41 @@ fun SessionSelectScreen(
           testTag = "btn_iniciar_solo_pantalla",
           onClick = { onStartSession(PlaybackMode.SCREEN_ONLY) },
         )
+
+        // Row 4: Enviar a paciente
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(14.dp))
+              .clickable(onClick = onSendToPatient)
+              .testTag("btn_tuta_enviar_paciente"),
+          shape = RoundedCornerShape(14.dp),
+          color = Color(0xFF0F263A),
+          border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+          ) {
+            Text(
+              text =
+                if (canSendToPatient) "📲 Enviar este tratamiento a Paciente (QR)"
+                else "🔒 Enviar a Paciente por QR (Plan PRO)",
+              color = Color(0xFFBAE6FD),
+              fontSize = 13.5.sp,
+              fontWeight = FontWeight.Bold,
+              textAlign = TextAlign.Center,
+            )
+            Text(
+              text = "Configura cuántas noches/días tendrá acceso el paciente",
+              color = Color(0xFFE0D8C8),
+              fontSize = 11.sp,
+              textAlign = TextAlign.Center,
+            )
+          }
+        }
       }
     }
   }

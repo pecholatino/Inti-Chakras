@@ -167,6 +167,11 @@ class LicenseManager(private val context: Context) {
           "El código no tiene el formato correcto. Debe tener 16 caracteres (ej. XXXX-XXXX-XXXX-XXXX)."
         )
       }
+      LicenseCrypto.VerifyOutcome.IsPackCodeInstead -> {
+        return ActivationResult.Rejected(
+          "Este código corresponde a un Pack de Tratamientos para Paciente. Ingrésalo en «Enviar Plan a Paciente → Recargar Pack»."
+        )
+      }
       LicenseCrypto.VerifyOutcome.WrongDeviceOrTampered -> {
         return ActivationResult.Rejected(
           "Este código no corresponde a tu teléfono (${statusBefore.deviceCode}) o tiene un error al copiarlo."

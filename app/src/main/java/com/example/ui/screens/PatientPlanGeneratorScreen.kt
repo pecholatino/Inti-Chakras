@@ -1,0 +1,1097 @@
+package com.example.ui.screens
+
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.example.licensing.LicenseManager
+import com.example.licensing.PackOption
+import com.example.model.GeneratedPrescriptionRecord
+import com.example.model.PatientPrescription
+import com.example.model.QuickTreatment
+import com.example.model.QuickTreatmentCatalog
+import com.example.model.TherapistPackSummary
+import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.generatePrescriptionQrBitmap
+import com.example.ui.theme.CreamText
+import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.HealingGreenDarkStart
+import com.example.ui.theme.MoonGold
+import com.example.ui.theme.MoonGoldWarm
+import com.example.ui.theme.MutedLavender
+import com.example.ui.theme.NightIndigoBg
+import com.example.ui.theme.RecordCoral
+import com.example.ui.theme.SlateCardSurface
+import com.example.ui.theme.SuccessEmerald
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun PatientPlanGeneratorScreen(
+  draftSeed: PatientPrescription,
+  deviceCode: String,
+  packSummary: TherapistPackSummary,
+  packFeedback: Pair<Boolean, String>?,
+  latestIssuedCode: String?,
+  latestIssuedRecord: GeneratedPrescriptionRecord?,
+  onLoadQuickTreatmentIntoDraft: (QuickTreatment) -> Unit,
+  onGeneratePlan: (PatientPrescription) -> Unit,
+  onSaveTherapistProfile: (String, String) -> Unit,
+  onRedeemPackCode: (String) -> Unit,
+  onClearPackFeedback: () -> Unit,
+  onSelectHistoryRecord: (GeneratedPrescriptionRecord) -> Unit,
+  onClearIssuedModal: () -> Unit,
+  onBack: () -> Unit,
+) {
+  BackHandler { onBack() }
+
+  val context = LocalContext.current
+  val clipboardManager = LocalClipboardManager.current
+
+  var patientName by remember(draftSeed.rxId) { mutableStateOf(draftSeed.patientName) }
+  var title by remember(draftSeed.title, draftSeed.frequencyId, draftSeed.programType) {
+    mutableStateOf(draftSeed.title)
+  }
+  var mantraTitle by remember(draftSeed.mantraTitle) { mutableStateOf(draftSeed.mantraTitle) }
+  var mantraText by remember(draftSeed.mantraText) { mutableStateOf(draftSeed.mantraText) }
+  var guidanceNote by remember(draftSeed.guidanceNote) { mutableStateOf(draftSeed.guidanceNote) }
+  var totalDoses by remember { mutableIntStateOf(draftSeed.totalDoses.coerceIn(1, 60)) }
+  var validDays by remember { mutableIntStateOf(draftSeed.validDays) }
+  var therapistName by remember(packSummary.therapistName) { mutableStateOf(packSummary.therapistName) }
+  var therapistWhatsapp by remember(packSummary.therapistWhatsapp) {
+    mutableStateOf(packSummary.therapistWhatsapp)
+  }
+
+  var showQuickPicker by remember { mutableStateOf(false) }
+  var showRechargeDialog by remember { mutableStateOf(false) }
+  var showFullscreenQr by remember { mutableStateOf(false) }
+
+  val dosePresets = remember { listOf(3, 5, 7, 10, 14, 21, 30) }
+  val validityOptions = remember {
+    listOf(
+      0 to "Solo por dosis",
+      7 to "7 días",
+      10 to "10 días",
+      15 to "15 días",
+      30 to "30 días",
+    )
+  }
+
+  val issuedBitmap by
+    produceState<ImageBitmap?>(initialValue = null, key1 = latestIssuedCode) {
+      value =
+        if (!latestIssuedCode.isNullOrBlank()) {
+          withContext(Dispatchers.Default) { generatePrescriptionQrBitmap(latestIssuedCode, 768) }
+        } else {
+          null
+        }
+    }
+
+  Box(
+    modifier = Modifier.fillMaxSize().background(NightIndigoBg),
+    contentAlignment = Alignment.TopCenter,
+  ) {
+    LazyColumn(
+      modifier =
+        Modifier
+          .widthIn(max = 460.dp)
+          .fillMaxSize()
+          .windowInsetsPadding(WindowInsets.safeDrawing),
+      contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      item { IntiChakrasCompactHeader() }
+
+      item {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Surface(
+            modifier =
+              Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(onClick = onBack)
+                .testTag("btn_rx_gen_volver"),
+            shape = CircleShape,
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
+          ) {
+            Box(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = "← VOLVER",
+                color = MoonGoldWarm,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+          }
+
+          Surface(
+            modifier =
+              Modifier
+                .weight(1f)
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable { showRechargeDialog = true }
+                .testTag("btn_rx_saldo_pack"),
+            shape = CircleShape,
+            color =
+              if (packSummary.creditsRemaining > 0) SuccessEmerald.copy(alpha = 0.16f)
+              else RecordCoral.copy(alpha = 0.18f),
+            border =
+              BorderStroke(
+                1.dp,
+                if (packSummary.creditsRemaining > 0) SuccessEmerald.copy(alpha = 0.65f)
+                else RecordCoral.copy(alpha = 0.7f),
+              ),
+          ) {
+            Row(
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.Center,
+            ) {
+              Text(
+                text =
+                  "💊 Saldo: ${packSummary.creditsRemaining} envíos · + Recargar",
+                color =
+                  if (packSummary.creditsRemaining > 0) Color(0xFFA7F3D0)
+                  else Color(0xFFFFD5DC),
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+      }
+
+      // Summary Header Card
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = DeepNightCard,
+          border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.45f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "💊 CREAR PLAN DOSIFICADO PARA PACIENTE",
+              color = MoonGold,
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Black,
+            )
+            Text(
+              text =
+                "Configura el tratamiento y cuántas dosis/sesiones compró tu paciente. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz. Al terminar sus dosis, la app le pedirá renovar contigo.",
+              color = CreamText,
+              fontSize = 11.5.sp,
+              lineHeight = 16.5.sp,
+            )
+          }
+        }
+      }
+
+      // Active Treatment Configuration Card
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = SlateCardSurface,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                text = "1. PROTOCOLO SELECCIONADO",
+                color = MoonGold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+              )
+              OutlinedButton(
+                onClick = { showQuickPicker = true },
+                shape = CircleShape,
+                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.65f)),
+                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                modifier = Modifier.height(34.dp).testTag("btn_rx_cambiar_protocolo"),
+              ) {
+                Text(
+                  text = "⚡ Cambiar rápido",
+                  color = MoonGoldWarm,
+                  fontSize = 11.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(12.dp),
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color(0xFF40E0D0).copy(alpha = 0.45f)),
+            ) {
+              Column(modifier = Modifier.padding(10.dp)) {
+                Text(
+                  text = draftSeed.technicalSummary,
+                  color = Color(0xFF99F6E4),
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(
+                  text =
+                    if (draftSeed.requiresHeadphones) "🎧 Indicado usar audífonos durante la sesión"
+                    else "🔊 Funciona con altavoz o audífonos",
+                  color = MutedLavender,
+                  fontSize = 11.sp,
+                )
+              }
+            }
+
+            DarkField(
+              value = title,
+              onValueChange = { title = it },
+              label = "Nombre del tratamiento para el paciente",
+              placeholder = "Ej. Alivio de Estrés y Calma 528 Hz",
+              testTag = "input_rx_titulo",
+            )
+
+            DarkField(
+              value = patientName,
+              onValueChange = { patientName = it },
+              label = "Nombre del paciente (opcional)",
+              placeholder = "Ej. María Pérez",
+              testTag = "input_rx_paciente",
+            )
+
+            DarkField(
+              value = mantraText,
+              onValueChange = { mantraText = it },
+              label = "Mantra / frase para leer o grabar en el celular del paciente",
+              placeholder = "Ej. Respiro calma, mi cuerpo descansa en paz...",
+              singleLine = false,
+              maxLines = 3,
+              testTag = "input_rx_mantra",
+            )
+
+            DarkField(
+              value = guidanceNote,
+              onValueChange = { guidanceNote = it },
+              label = "Indicaciones diarias del naturópata",
+              placeholder = "Ej. Aplicar 1 vez al día en silencio antes de dormir",
+              singleLine = false,
+              maxLines = 2,
+              testTag = "input_rx_indicaciones",
+            )
+          }
+        }
+      }
+
+      // Dose & Validity Card
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = SlateCardSurface,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            Text(
+              text = "2. CANTIDAD DE DOSIS / SESIONES ACTIVADAS",
+              color = MoonGold,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Black,
+            )
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+              Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
+              ) {
+                Text(
+                  text = "💊 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
+                  color = MoonGold,
+                  fontSize = 17.sp,
+                  fontWeight = FontWeight.Black,
+                  modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+                )
+              }
+
+              Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Surface(
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { if (totalDoses > 1) totalDoses-- },
+                  shape = CircleShape,
+                  color = DeepNightCard,
+                  border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.5f)),
+                ) {
+                  Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Remove, contentDescription = "Menos dosis", tint = MoonGoldWarm)
+                  }
+                }
+                Surface(
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { if (totalDoses < 60) totalDoses++ },
+                  shape = CircleShape,
+                  color = DeepNightCard,
+                  border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.5f)),
+                ) {
+                  Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.Add, contentDescription = "Más dosis", tint = MoonGoldWarm)
+                  }
+                }
+              }
+            }
+
+            Row(
+              modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              dosePresets.forEach { d ->
+                val active = totalDoses == d
+                Surface(
+                  modifier =
+                    Modifier
+                      .clip(CircleShape)
+                      .clickable { totalDoses = d }
+                      .testTag("chip_rx_dosis_$d"),
+                  shape = CircleShape,
+                  color = if (active) MoonGold else NightIndigoBg,
+                  border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
+                ) {
+                  Text(
+                    text = "$d dosis",
+                    color = if (active) DeepNightCard else Color.White,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                  )
+                }
+              }
+            }
+
+            HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+
+            Text(
+              text = "Ventana de validez (opcional):",
+              color = MutedLavender,
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              validityOptions.forEach { (days, label) ->
+                val active = validDays == days
+                Surface(
+                  modifier = Modifier.clip(CircleShape).clickable { validDays = days },
+                  shape = CircleShape,
+                  color = if (active) SuccessEmerald else NightIndigoBg,
+                  border =
+                    BorderStroke(
+                      1.dp,
+                      if (active) SuccessEmerald else Color.White.copy(alpha = 0.2f),
+                    ),
+                ) {
+                  Text(
+                    text = label,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Therapist Branding Card
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = SlateCardSurface,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "3. TU FIRMA Y WHATSAPP (PARA RENOVACIONES)",
+              color = MoonGold,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Black,
+            )
+            DarkField(
+              value = therapistName,
+              onValueChange = { therapistName = it },
+              label = "Nombre del Naturópata / Centro",
+              placeholder = "Ej. Centro Armonía Natural",
+              testTag = "input_rx_terapeuta_nombre",
+            )
+            DarkField(
+              value = therapistWhatsapp,
+              onValueChange = { therapistWhatsapp = it.filter { ch -> ch.isDigit() } },
+              label = "Tu WhatsApp con código de país (sin +)",
+              placeholder = "Ej. 593991234567",
+              keyboardType = KeyboardType.Phone,
+              testTag = "input_rx_terapeuta_wa",
+            )
+          }
+        }
+      }
+
+      // Primary Generate CTA
+      item {
+        Button(
+          onClick = {
+            if (packSummary.creditsRemaining <= 0) {
+              showRechargeDialog = true
+            } else {
+              onSaveTherapistProfile(therapistName, therapistWhatsapp)
+              onGeneratePlan(
+                draftSeed.copy(
+                  patientName = patientName.trim(),
+                  therapistName = therapistName.trim(),
+                  therapistWhatsapp = therapistWhatsapp.trim(),
+                  title = title.trim().ifEmpty { draftSeed.title },
+                  mantraTitle = mantraTitle.trim(),
+                  mantraText = mantraText.trim(),
+                  guidanceNote = guidanceNote.trim(),
+                  totalDoses = totalDoses,
+                  validDays = validDays,
+                )
+              )
+            }
+          },
+          modifier = Modifier.fillMaxWidth().height(54.dp).testTag("btn_generar_qr_paciente"),
+          shape = RoundedCornerShape(16.dp),
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor =
+                if (packSummary.creditsRemaining > 0) HealingGreenDarkStart else RecordCoral
+            ),
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.QrCode2,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text =
+              if (packSummary.creditsRemaining > 0) {
+                "GENERAR QR PARA PACIENTE (-1 envío)"
+              } else {
+                "RECARGAR PACK PARA ENVIAR"
+              },
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+          )
+        }
+      }
+
+      // Issued History
+      if (packSummary.history.isNotEmpty()) {
+        item {
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(18.dp),
+            color = DeepNightCard,
+            border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+          ) {
+            Column(
+              modifier = Modifier.padding(14.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(
+                text = "📋 PLANES GENERADOS RECIENTES (Reabrir gratis)",
+                color = MoonGoldWarm,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+              )
+              packSummary.history.take(8).forEach { item ->
+                Surface(
+                  modifier =
+                    Modifier
+                      .fillMaxWidth()
+                      .clip(RoundedCornerShape(12.dp))
+                      .clickable { onSelectHistoryRecord(item) },
+                  shape = RoundedCornerShape(12.dp),
+                  color = NightIndigoBg,
+                  border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                  ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                      Text(
+                        text = "${item.patientName} • ${item.title}",
+                        color = Color.White,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                      Text(
+                        text =
+                          "${item.totalDoses} dosis" +
+                            (if (item.validDays > 0) " (${item.validDays} días)" else "") +
+                            " • ID #${item.rxId}",
+                        color = MutedLavender,
+                        fontSize = 11.sp,
+                      )
+                    }
+                    Text(
+                      text = "Ver QR →",
+                      color = MoonGold,
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Black,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+
+      item { Spacer(modifier = Modifier.height(24.dp)) }
+    }
+  }
+
+  // Modal: Show Generated QR + WhatsApp Share
+  if (!latestIssuedCode.isNullOrBlank() && issuedBitmap != null) {
+    val rec = latestIssuedRecord
+    Dialog(onDismissRequest = onClearIssuedModal) {
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+      ) {
+        Column(
+          modifier = Modifier.padding(18.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            text = "✅ PLAN LISTO PARA EL PACIENTE",
+            color = Color(0xFF111111),
+            fontSize = 15.5.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+          )
+          if (rec != null) {
+            Text(
+              text = "${rec.patientName} • ${rec.title} (${rec.totalDoses} dosis)",
+              color = Color(0xFF374151),
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+              textAlign = TextAlign.Center,
+            )
+          }
+
+          Surface(
+            modifier =
+              Modifier
+                .size(220.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .clickable { showFullscreenQr = true },
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(2.dp, Color(0xFF111111)),
+          ) {
+            Image(
+              bitmap = issuedBitmap!!,
+              contentDescription = "Código QR del plan terapéutico",
+              filterQuality = FilterQuality.None,
+              modifier = Modifier.fillMaxSize().padding(10.dp).testTag("img_rx_generated_qr"),
+            )
+          }
+
+          Text(
+            text = "1. Pide al paciente abrir «Modo Paciente» → «Escanear QR».\n2. Ahí mismo graban su mantra con su propia voz.",
+            color = Color(0xFF4B5563),
+            fontSize = 11.5.sp,
+            lineHeight = 16.sp,
+            textAlign = TextAlign.Center,
+          )
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            OutlinedButton(
+              onClick = {
+                clipboardManager.setText(AnnotatedString(latestIssuedCode))
+              },
+              modifier = Modifier.weight(1f).height(46.dp),
+              shape = RoundedCornerShape(12.dp),
+              border = BorderStroke(1.dp, HealingGreenDarkStart),
+            ) {
+              Icon(
+                Icons.Rounded.ContentCopy,
+                contentDescription = null,
+                tint = HealingGreenDarkStart,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(4.dp))
+              Text("Copiar", color = HealingGreenDarkStart, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+            }
+
+            Button(
+              onClick = {
+                val pTitle = rec?.title ?: title
+                val pDoses = rec?.totalDoses ?: totalDoses
+                val shareMsg =
+                  "☀️ *INTI CHAKRAS — Tu Plan Personalizado*\n" +
+                    "Prescrito por: *${therapistName.ifBlank { "Tu Terapeuta" }}*\n" +
+                    "• Tratamiento: *$pTitle*\n" +
+                    "• Sesiones activadas: *$pDoses dosis*\n" +
+                    (if (guidanceNote.isNotBlank()) "• Indicaciones: ${guidanceNote.trim()}\n" else "") +
+                    "\n📲 Copia todo este mensaje o solo el código de abajo, abre *INTI CHAKRAS → Modo Paciente → Pegar código*:\n\n" +
+                    latestIssuedCode
+                val intent =
+                  Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shareMsg)
+                  }
+                context.startActivity(Intent.createChooser(intent, "Enviar Plan al Paciente"))
+              },
+              modifier = Modifier.weight(1.3f).height(46.dp),
+              shape = RoundedCornerShape(12.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+            ) {
+              Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+              Spacer(modifier = Modifier.width(4.dp))
+              Text("WhatsApp", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black)
+            }
+          }
+
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            TextButton(onClick = { showFullscreenQr = true }) {
+              Text("🔍 Ampliar QR", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold)
+            }
+            TextButton(onClick = onClearIssuedModal) {
+              Text("Cerrar", color = Color(0xFF374151), fontWeight = FontWeight.Bold)
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (showFullscreenQr && issuedBitmap != null) {
+    Dialog(
+      onDismissRequest = { showFullscreenQr = false },
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Surface(
+        modifier = Modifier.fillMaxSize().clickable { showFullscreenQr = false },
+        color = Color.White,
+      ) {
+        Column(
+          modifier = Modifier.fillMaxSize().padding(24.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+          verticalArrangement = Arrangement.Center,
+        ) {
+          Text(
+            text = "Escanea este QR en el celular del paciente",
+            color = Color.Black,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Black,
+            textAlign = TextAlign.Center,
+          )
+          Spacer(modifier = Modifier.height(16.dp))
+          Image(
+            bitmap = issuedBitmap!!,
+            contentDescription = "QR ampliado del plan terapéutico",
+            filterQuality = FilterQuality.None,
+            modifier = Modifier.fillMaxWidth().weight(1f, fill = false),
+          )
+          Spacer(modifier = Modifier.height(16.dp))
+          Button(
+            onClick = { showFullscreenQr = false },
+            colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+          ) {
+            Text("Cerrar vista grande", color = Color.White, fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+    }
+  }
+
+  // Quick Treatment Picker Dialog
+  if (showQuickPicker) {
+    AlertDialog(
+      onDismissRequest = { showQuickPicker = false },
+      containerColor = DeepNightCard,
+      titleContentColor = MoonGold,
+      title = { Text("⚡ Elegir tratamiento base", fontWeight = FontWeight.Black) },
+      text = {
+        LazyColumn(
+          modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          items(QuickTreatmentCatalog.all, key = { it.id }) { qt ->
+            Surface(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .clip(RoundedCornerShape(12.dp))
+                  .clickable {
+                    onLoadQuickTreatmentIntoDraft(qt)
+                    showQuickPicker = false
+                  },
+              shape = RoundedCornerShape(12.dp),
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, qt.accentColor.copy(alpha = 0.55f)),
+            ) {
+              Column(modifier = Modifier.padding(10.dp)) {
+                Text(
+                  text = "${qt.emoji} #${qt.number} ${qt.title}",
+                  color = Color.White,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+                Text(
+                  text = "${qt.hzBadge} • ${qt.soundBadge} • ${qt.durationBadge}",
+                  color = MoonGoldWarm,
+                  fontSize = 11.sp,
+                )
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showQuickPicker = false }) {
+          Text("Cerrar", color = MoonGoldWarm, fontWeight = FontWeight.Bold)
+        }
+      },
+    )
+  }
+
+  // Pack Recharge Dialog
+  if (showRechargeDialog) {
+    PackRechargeDialog(
+      deviceCode = deviceCode,
+      currentCredits = packSummary.creditsRemaining,
+      feedback = packFeedback,
+      onRedeemCode = onRedeemPackCode,
+      onClearFeedback = onClearPackFeedback,
+      onDismiss = {
+        onClearPackFeedback()
+        showRechargeDialog = false
+      },
+    )
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PackRechargeDialog(
+  deviceCode: String,
+  currentCredits: Int,
+  feedback: Pair<Boolean, String>?,
+  onRedeemCode: (String) -> Unit,
+  onClearFeedback: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  val context = LocalContext.current
+  val clipboardManager = LocalClipboardManager.current
+  var selectedPack by remember { mutableStateOf(PackOption.PACK_25) }
+  var packCodeInput by remember { mutableStateOf("") }
+  val packChoices = remember {
+    listOf(PackOption.PACK_15, PackOption.PACK_25, PackOption.PACK_50, PackOption.PACK_150)
+  }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = Color.White,
+    titleContentColor = Color(0xFF111111),
+    title = {
+      Column {
+        Text("💊 Recargar Pack de Envíos", fontWeight = FontWeight.Black, fontSize = 17.sp)
+        Text(
+          text = "Saldo actual: $currentCredits tratamientos • ID: $deviceCode",
+          color = Color(0xFF4B5563),
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+          text = "1. Elige un pack y solicítalo por WhatsApp:",
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Bold,
+          color = Color(0xFF111111),
+        )
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          packChoices.forEach { opt ->
+            val selected = selectedPack == opt
+            Surface(
+              modifier = Modifier.clip(CircleShape).clickable { selectedPack = opt },
+              shape = CircleShape,
+              color = if (selected) DeepNightCard else Color(0xFFF3F4F6),
+              border =
+                BorderStroke(
+                  1.2.dp,
+                  if (selected) MoonGold else Color(0xFFD1D5DB),
+                ),
+            ) {
+              Text(
+                text = "+${opt.treatmentsCount}",
+                color = if (selected) MoonGold else Color(0xFF111111),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              )
+            }
+          }
+        }
+        Text(
+          text = selectedPack.label,
+          color = HealingGreenDarkStart,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Bold,
+        )
+
+        Button(
+          onClick = {
+            val msg =
+              "Hola, quiero recargar un *Pack de Tratamientos para Pacientes* en INTI CHAKRAS.\n" +
+                "• Mi código de teléfono: $deviceCode\n" +
+                "• Pack elegido: ${selectedPack.label}\n" +
+                "Por favor envíame los datos para activar la recarga."
+            val uri =
+              Uri.parse(
+                "https://wa.me/${LicenseManager.WHATSAPP_NUMBER_INTL}?text=${Uri.encode(msg)}"
+              )
+            context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+          },
+          modifier = Modifier.fillMaxWidth().height(44.dp),
+          shape = RoundedCornerShape(10.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+        ) {
+          Text("📲 Pedir Pack por WhatsApp", color = Color.White, fontWeight = FontWeight.Black)
+        }
+
+        HorizontalDivider(color = Color(0xFFE5E7EB))
+
+        Text(
+          text = "2. Pega tu código de recarga:",
+          fontSize = 12.5.sp,
+          fontWeight = FontWeight.Bold,
+          color = Color(0xFF111111),
+        )
+        OutlinedTextField(
+          value = packCodeInput,
+          onValueChange = {
+            packCodeInput = it.uppercase()
+            onClearFeedback()
+          },
+          modifier = Modifier.fillMaxWidth().testTag("input_codigo_pack"),
+          placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+          singleLine = true,
+          trailingIcon = {
+            IconButton(
+              onClick = {
+                val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                if (clip.isNotEmpty()) {
+                  packCodeInput = clip.uppercase()
+                  onClearFeedback()
+                }
+              }
+            ) {
+              Icon(Icons.Rounded.ContentPaste, contentDescription = "Pegar código", tint = HealingGreenDarkStart)
+            }
+          },
+        )
+
+        feedback?.let { (ok, msg) ->
+          Surface(
+            shape = RoundedCornerShape(10.dp),
+            color = if (ok) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+          ) {
+            Text(
+              text = msg,
+              color = if (ok) Color(0xFF14532D) else Color(0xFF7F1D1D),
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
+              modifier = Modifier.padding(9.dp),
+            )
+          }
+        }
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onRedeemCode(packCodeInput) },
+        enabled = packCodeInput.trim().length >= 16,
+        colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+      ) {
+        Text("ACTIVAR PACK", color = MoonGold, fontWeight = FontWeight.Black)
+      }
+    },
+    dismissButton = {
+      TextButton(onClick = onDismiss) {
+        Text("Cerrar", color = Color(0xFF4B5563), fontWeight = FontWeight.Bold)
+      }
+    },
+  )
+}
+
+@Composable
+private fun DarkField(
+  value: String,
+  onValueChange: (String) -> Unit,
+  label: String,
+  placeholder: String,
+  singleLine: Boolean = true,
+  maxLines: Int = 1,
+  keyboardType: KeyboardType = KeyboardType.Text,
+  testTag: String,
+) {
+  OutlinedTextField(
+    value = value,
+    onValueChange = onValueChange,
+    modifier = Modifier.fillMaxWidth().testTag(testTag),
+    label = { Text(label, fontSize = 11.5.sp) },
+    placeholder = { Text(placeholder, color = MutedLavender.copy(alpha = 0.65f)) },
+    singleLine = singleLine,
+    maxLines = maxLines,
+    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+    colors =
+      OutlinedTextFieldDefaults.colors(
+        focusedTextColor = Color.White,
+        unfocusedTextColor = Color.White,
+        focusedBorderColor = MoonGold,
+        unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+        focusedLabelColor = MoonGoldWarm,
+        unfocusedLabelColor = MutedLavender,
+        cursorColor = MoonGold,
+      ),
+  )
+}

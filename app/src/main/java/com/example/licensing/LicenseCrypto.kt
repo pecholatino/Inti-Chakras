@@ -9,6 +9,19 @@ enum class LicensePlan(val code: Int, val displayName: String) {
   PRO(2, "Plan PRO"),
 }
 
+enum class PackOption(val code: Int, val treatmentsCount: Int, val label: String) {
+  PACK_5(1, 5, "5 envíos (Cortesía / Prueba)"),
+  PACK_15(2, 15, "15 tratamientos (Pack Inicio)"),
+  PACK_25(3, 25, "25 tratamientos (Pack Consulta)"),
+  PACK_50(4, 50, "50 tratamientos (Pack Centro)"),
+  PACK_100(5, 100, "100 tratamientos (Pack Avanzado)"),
+  PACK_150(6, 150, "150 tratamientos (Pack Clínica)");
+
+  companion object {
+    fun fromCode(code: Int): PackOption? = entries.firstOrNull { it.code == code }
+  }
+}
+
 enum class LicenseDuration(val code: Int, val days: Int?, val label: String) {
   DAYS_3(7, 3, "3 días (Regalo encuesta)"),
   DAYS_7(1, 7, "7 días"),
@@ -32,10 +45,18 @@ data class DecodedLicensePayload(
   val normalizedCode: String,
 )
 
+data class DecodedPackPayload(
+  val pack: PackOption,
+  val anyDevice: Boolean,
+  val salt: Int,
+  val normalizedCode: String,
+)
+
 object LicenseCrypto {
   // 32 characters without ambiguous 0, O, 1, I
   const val ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
   private const val VERSION_1 = 1
+  private const val PLAN_CODE_PACK = 3
   // Independent secret key for Inti Chakras (matches IntiChakras_Generador_Codigos.html)
   private const val SECRET_KEY = "OmarIntiChakras#2026!SolSolfeggio\$EC593"
 
@@ -60,10 +81,25 @@ object LicenseCrypto {
     duration: LicenseDuration,
     salt: Int,
     anyDevice: Boolean = false,
+  ): String = buildSigned16Code(deviceCode, plan.code, duration.code, salt, anyDevice)
+
+  fun generatePackCode(
+    deviceCode: String,
+    pack: PackOption,
+    salt: Int,
+    anyDevice: Boolean = false,
+  ): String = buildSigned16Code(deviceCode, PLAN_CODE_PACK, pack.code, salt, anyDevice)
+
+  private fun buildSigned16Code(
+    deviceCode: String,
+    planCode: Int,
+    subCode: Int,
+    salt: Int,
+    anyDevice: Boolean,
   ): String {
     val cleanDevice = if (anyDevice) "ANY" else normalizeDeviceCode(deviceCode).replace("-", "")
-    val byte0 = ((VERSION_1 shl 4) or (if (anyDevice) 0x08 else 0x00) or (plan.code and 0x07)) and 0xFF
-    val byte1 = duration.code and 0xFF
+    val byte0 = ((VERSION_1 shl 4) or (if (anyDevice) 0x08 else 0x00) or (planCode and 0x07)) and 0xFF
+    val byte1 = subCode and 0xFF
     val safeSalt = salt and 0xFFFF
     val byte2 = (safeSalt ushr 8) and 0xFF
     val byte3 = safeSalt and 0xFF
@@ -83,8 +119,16 @@ object LicenseCrypto {
 
   sealed class VerifyOutcome {
     data class Valid(val payload: DecodedLicensePayload) : VerifyOutcome()
+    data object IsPackCodeInstead : VerifyOutcome()
     data object InvalidFormat : VerifyOutcome()
     data object WrongDeviceOrTampered : VerifyOutcome()
+  }
+
+  sealed class VerifyPackOutcome {
+    data class Valid(val payload: DecodedPackPayload) : VerifyPackOutcome()
+    data object IsLicenseCodeInstead : VerifyPackOutcome()
+    data object InvalidFormat : VerifyPackOutcome()
+    data object WrongDeviceOrTampered : VerifyPackOutcome()
   }
 
   fun verifyActivationCode(rawInput: String, myDeviceCode: String): VerifyOutcome {
@@ -105,6 +149,7 @@ object LicenseCrypto {
 
     val anyDevice = (byte0 and 0x08) != 0
     val planCode = byte0 and 0x07
+    if (planCode == PLAN_CODE_PACK) return VerifyOutcome.IsPackCodeInstead
     val plan = LicensePlan.entries.firstOrNull { it.code == planCode } ?: return VerifyOutcome.InvalidFormat
 
     val byte1 = bytes[1].toInt() and 0xFF
@@ -128,6 +173,58 @@ object LicenseCrypto {
       DecodedLicensePayload(
         plan = plan,
         duration = duration,
+        anyDevice = anyDevice,
+        salt = salt,
+        normalizedCode = formatted,
+      )
+    )
+  }
+
+  fun verifyPackCode(rawInput: String, myDeviceCode: String): VerifyPackOutcome {
+    var cleaned = rawInput.trim().uppercase().replace("-", "").replace(" ", "")
+    if ((cleaned.startsWith("IC") || cleaned.startsWith("TK") || cleaned.startsWith("PK")) &&
+      cleaned.length == 18
+    ) {
+      cleaned = cleaned.substring(2)
+    }
+    if (cleaned.length != 16 || cleaned.any { it !in ALPHABET }) {
+      return VerifyPackOutcome.InvalidFormat
+    }
+
+    val bytes = decodeBase32(cleaned) ?: return VerifyPackOutcome.InvalidFormat
+    if (bytes.size != 10) return VerifyPackOutcome.InvalidFormat
+
+    val byte0 = bytes[0].toInt() and 0xFF
+    val version = (byte0 ushr 4) and 0x0F
+    if (version != VERSION_1) return VerifyPackOutcome.InvalidFormat
+
+    val anyDevice = (byte0 and 0x08) != 0
+    val planCode = byte0 and 0x07
+    if (planCode == LicensePlan.BASIC.code || planCode == LicensePlan.PRO.code) {
+      return VerifyPackOutcome.IsLicenseCodeInstead
+    }
+    if (planCode != PLAN_CODE_PACK) return VerifyPackOutcome.InvalidFormat
+
+    val byte1 = bytes[1].toInt() and 0xFF
+    val pack = PackOption.fromCode(byte1) ?: return VerifyPackOutcome.InvalidFormat
+
+    val salt = ((bytes[2].toInt() and 0xFF) shl 8) or (bytes[3].toInt() and 0xFF)
+    val cleanDevice = if (anyDevice) "ANY" else normalizeDeviceCode(myDeviceCode).replace("-", "")
+    val expectedTag = computeTagBytes(cleanDevice, byte0, byte1, salt)
+
+    var diff = 0
+    for (i in 0 until 6) {
+      diff = diff or ((bytes[4 + i].toInt() and 0xFF) xor (expectedTag[i].toInt() and 0xFF))
+    }
+    if (diff != 0) {
+      return VerifyPackOutcome.WrongDeviceOrTampered
+    }
+
+    val formatted =
+      "${cleaned.substring(0, 4)}-${cleaned.substring(4, 8)}-${cleaned.substring(8, 12)}-${cleaned.substring(12, 16)}"
+    return VerifyPackOutcome.Valid(
+      DecodedPackPayload(
+        pack = pack,
         anyDevice = anyDevice,
         salt = salt,
         normalizedCode = formatted,

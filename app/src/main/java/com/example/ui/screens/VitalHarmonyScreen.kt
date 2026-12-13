@@ -74,6 +74,7 @@ import com.example.ui.theme.SuccessEmerald
 fun VitalHarmonyScreen(
   config: VitalHarmonyConfig,
   hasAnyMusic: Boolean,
+  canSendToPatient: Boolean = true,
   introVoiceEnabled: Boolean,
   introVoiceState: IntroVoiceUiState,
   hasCustomIntroAudio: Boolean,
@@ -89,6 +90,7 @@ fun VitalHarmonyScreen(
   onImportCustomIntroAudio: (Uri) -> Unit,
   onDeleteCustomIntroAudio: () -> Unit,
   onOpenTreatmentAudioTabs: () -> Unit,
+  onSendToPatient: () -> Unit = {},
   onStartVitalSession: (PlaybackMode) -> Unit,
   onOpenIndividualChakras: () -> Unit,
   onOpenMantras: () -> Unit,
@@ -787,6 +789,40 @@ fun VitalHarmonyScreen(
               textAlign = TextAlign.Center,
             )
           }
+        }
+      }
+
+      Surface(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onSendToPatient)
+            .testTag("btn_vital_enviar_paciente"),
+        shape = RoundedCornerShape(14.dp),
+        color = Color(0xFF0F263A),
+        border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+      ) {
+        Column(
+          modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+          horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          Text(
+            text =
+              if (canSendToPatient) "📲 Enviar esta Armonización a Paciente (QR)"
+              else "🔒 Enviar a Paciente por QR (Plan PRO)",
+            color = Color(0xFFBAE6FD),
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Bold,
+            textAlign = TextAlign.Center,
+          )
+          Text(
+            text = "Prepara la receta digital con el número de dosis para casa",
+            color = CreamText.copy(alpha = 0.78f),
+            fontSize = 11.sp,
+            textAlign = TextAlign.Center,
+          )
         }
       }
 

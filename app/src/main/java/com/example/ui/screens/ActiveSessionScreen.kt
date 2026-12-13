@@ -147,11 +147,12 @@ fun ActiveSessionScreen(
     }
 
   val guidingPhrase =
-    if (state.isChakraSession) {
-      state.activeMantra?.text ?: chakra?.defaultMantraText.orEmpty()
-    } else {
-      state.todayAffirmation.text
-    }
+    state.activeMantra?.text?.takeIf { it.isNotBlank() }
+      ?: if (state.isChakraSession) {
+        chakra?.defaultMantraText.orEmpty()
+      } else {
+        state.todayAffirmation.text
+      }
 
   val modeLabel =
     if (state.isChakraSession && chakra != null) {
@@ -195,6 +196,23 @@ fun ActiveSessionScreen(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
       ) {
+        state.patientPlanDoseLabel?.let { doseLabel ->
+          Surface(
+            modifier = Modifier.testTag("badge_patient_dose_session"),
+            shape = CircleShape,
+            color = textColor.copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, textColor.copy(alpha = 0.34f)),
+          ) {
+            Text(
+              text = "💊 $doseLabel",
+              fontSize = 11.5.sp,
+              fontWeight = FontWeight.Black,
+              color = textColor,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
+            )
+          }
+        }
         Surface(
           modifier = Modifier.fillMaxWidth().testTag("header_sound_mode_title"),
           shape = RoundedCornerShape(16.dp),

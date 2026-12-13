@@ -159,12 +159,13 @@
       <div>
         <label>Plan</label>
         <div class="pill-group" id="planGroup">
-          <div class="pill" data-plan="1" onclick="selectPlan(1)">Plan Básico<br><span style="font-size:11px;font-weight:500;opacity:.8">Sin grabar voz</span></div>
-          <div class="pill active" data-plan="2" onclick="selectPlan(2)">👑 Plan PRO<br><span style="font-size:11px;font-weight:500;opacity:.8">Todo incluido + voz</span></div>
+          <div class="pill" data-plan="1" onclick="selectPlan(1)">Plan Básico<br><span style="font-size:11px;font-weight:500;opacity:.8">Sin IA ni voz</span></div>
+          <div class="pill active" data-plan="2" onclick="selectPlan(2)">👑 Plan PRO<br><span style="font-size:11px;font-weight:500;opacity:.8">Todo + IA + voz</span></div>
+          <div class="pill" data-plan="3" onclick="selectPlan(3)">💊 Pack Pacientes<br><span style="font-size:11px;font-weight:500;opacity:.8">Recarga envíos QR</span></div>
         </div>
       </div>
 
-      <div>
+      <div id="durationRow">
         <label for="durationSelect">Duración del código</label>
         <select id="durationSelect">
           <option value="3">1 mes (30 días)</option>
@@ -175,6 +176,18 @@
           <option value="7">3 días gratis (Regalo encuesta)</option>
           <option value="1">7 días extra (Cortesía)</option>
           <option value="2">15 días (Quincenal)</option>
+        </select>
+      </div>
+
+      <div id="packRow" style="display:none">
+        <label for="packSelect">Cantidad de tratamientos para enviar a pacientes</label>
+        <select id="packSelect">
+          <option value="1">5 envíos (Cortesía / Prueba)</option>
+          <option value="2">15 tratamientos (Pack Inicio)</option>
+          <option value="3" selected>25 tratamientos (Pack Consulta)</option>
+          <option value="4">50 tratamientos (Pack Centro)</option>
+          <option value="5">100 tratamientos (Pack Avanzado)</option>
+          <option value="6">150 tratamientos (Pack Clínica)</option>
         </select>
       </div>
 
@@ -230,6 +243,15 @@ const DURATION_LABELS = {
   5: "6 meses (180 días)",
   6: "1 año (365 días)",
   255: "Permanente (Vitalicio)"
+};
+
+const PACK_LABELS = {
+  1: "5 envíos (Cortesía / Prueba)",
+  2: "15 tratamientos (Pack Inicio)",
+  3: "25 tratamientos (Pack Consulta)",
+  4: "50 tratamientos (Pack Centro)",
+  5: "100 tratamientos (Pack Avanzado)",
+  6: "150 tratamientos (Pack Clínica)"
 };
 
 let selectedPlan = 2;
@@ -372,6 +394,9 @@ function selectPlan(p) {
   document.querySelectorAll("#planGroup .pill").forEach(el => {
     el.classList.toggle("active", Number(el.dataset.plan) === p);
   });
+  const isPack = p === 3;
+  document.getElementById("durationRow").style.display = isPack ? "none" : "block";
+  document.getElementById("packRow").style.display = isPack ? "block" : "none";
 }
 
 function toggleAnyDevice() {
@@ -390,10 +415,13 @@ function handleGenerate() {
     return;
   }
 
-  const durationCode = Number(document.getElementById("durationSelect").value);
-  const code = generateActivationCode(cleanDev, selectedPlan, durationCode, null, anyDevice);
-  const planName = selectedPlan === 2 ? "Plan PRO" : "Plan Básico";
-  const durLabel = DURATION_LABELS[durationCode];
+  const isPack = selectedPlan === 3;
+  const subCode = isPack
+    ? Number(document.getElementById("packSelect").value)
+    : Number(document.getElementById("durationSelect").value);
+  const code = generateActivationCode(cleanDev, selectedPlan, subCode, null, anyDevice);
+  const planName = isPack ? "Pack Pacientes" : (selectedPlan === 2 ? "Plan PRO" : "Plan Básico");
+  const durLabel = isPack ? PACK_LABELS[subCode] : DURATION_LABELS[subCode];
   const devDisplay = anyDevice ? "LIBRE (cualquier teléfono)" : `${cleanDev.slice(0,4)}-${cleanDev.slice(4,8)}`;
   const custName = document.getElementById("custName").value.trim();
   const custWa = document.getElementById("custWa").value.trim().replace(/\D/g, "");
@@ -405,6 +433,7 @@ function handleGenerate() {
     device: devDisplay,
     plan: planName,
     duration: durLabel,
+    isPack: isPack,
     code: code
   };
 
@@ -423,11 +452,15 @@ function copyLastCode() {
 
 function sendLastViaWhatsApp() {
   if (!lastGenerated) return;
-  const text =
-    `☀️ *INTI CHAKRAS — Código de Activación*\n` +
-    `¡Gracias por tu compra! Aquí tienes tu código de *${lastGenerated.plan}* (${lastGenerated.duration}):\n\n` +
-    `🔑 *${lastGenerated.code}*\n\n` +
-    `Para activarlo: abre la app Inti Chakras → toca abajo donde dice *"Prueba gratis / Activar"* → pega este código y pulsa *ACTIVAR*.`;
+  const text = lastGenerated.isPack
+    ? (`☀️ *INTI CHAKRAS — Recarga de Pack Pacientes*\n` +
+       `¡Gracias por tu compra! Aquí tienes tu código de recarga (*${lastGenerated.duration}*):\n\n` +
+       `🔑 *${lastGenerated.code}*\n\n` +
+       `Para cargarlo: abre la app Inti Chakras → entra a *"Enviar Plan a Paciente"* → toca *"Recargar Pack"* → pega este código y pulsa *ACTIVAR PACK*.`)
+    : (`☀️ *INTI CHAKRAS — Código de Activación*\n` +
+       `¡Gracias por tu compra! Aquí tienes tu código de *${lastGenerated.plan}* (${lastGenerated.duration}):\n\n` +
+       `🔑 *${lastGenerated.code}*\n\n` +
+       `Para activarlo: abre la app Inti Chakras → toca abajo donde dice *"Prueba gratis / Activar"* → pega este código y pulsa *ACTIVAR*.`);
   const phonePart = lastGenerated.wa ? lastGenerated.wa : "";
   const url = `https://wa.me/${phonePart}?text=${encodeURIComponent(text)}`;
   window.open(url, "_blank");
@@ -439,9 +472,12 @@ function handleBatch() {
     alert("Pega al menos un código de teléfono.");
     return;
   }
-  const durationCode = Number(document.getElementById("durationSelect").value);
-  const planName = selectedPlan === 2 ? "Plan PRO" : "Plan Básico";
-  const durLabel = DURATION_LABELS[durationCode];
+  const isPack = selectedPlan === 3;
+  const subCode = isPack
+    ? Number(document.getElementById("packSelect").value)
+    : Number(document.getElementById("durationSelect").value);
+  const planName = isPack ? "Pack Pacientes" : (selectedPlan === 2 ? "Plan PRO" : "Plan Básico");
+  const durLabel = isPack ? PACK_LABELS[subCode] : DURATION_LABELS[subCode];
   const results = [];
 
   for (const line of lines) {
@@ -453,7 +489,7 @@ function handleBatch() {
       continue;
     }
     const devDisp = `${cleanDev.slice(0,4)}-${cleanDev.slice(4,8)}`;
-    const code = generateActivationCode(cleanDev, selectedPlan, durationCode, null, false);
+    const code = generateActivationCode(cleanDev, selectedPlan, subCode, null, false);
     results.push(`${label ? label + " | " : ""}${devDisp} → ${code}`);
     saveHistory({
       date: new Date().toLocaleString(),
@@ -462,6 +498,7 @@ function handleBatch() {
       device: devDisp,
       plan: planName,
       duration: durLabel,
+      isPack: isPack,
       code: code
     });
   }

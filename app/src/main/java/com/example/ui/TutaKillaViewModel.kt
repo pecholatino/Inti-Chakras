@@ -24,9 +24,13 @@ import com.example.audio.IntroVoiceUiState
 import com.example.audio.SessionIntroVoiceManager
 import com.example.audio.VoiceRecorderManager
 import com.example.data.AudioRepository
+import com.example.licensing.ActivatePatientPlanResult
 import com.example.licensing.ActivationResult
+import com.example.licensing.IssuePrescriptionResult
 import com.example.licensing.LicenseManager
 import com.example.licensing.LicenseStatus
+import com.example.licensing.PackRechargeResult
+import com.example.licensing.PatientPrescriptionManager
 import com.example.licensing.UpdateCheckResult
 import com.example.licensing.UpdateChecker
 import com.example.model.BinauralWavePreset
@@ -34,13 +38,18 @@ import com.example.model.ChakraAudioStyle
 import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
 import com.example.model.DailyAffirmation
+import com.example.model.GeneratedPrescriptionRecord
 import com.example.model.IntroVoiceKey
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
+import com.example.model.PatientActivePlan
+import com.example.model.PatientPrescription
+import com.example.model.PatientPrescriptionCodec
 import com.example.model.PlaybackMode
 import com.example.model.QuickTreatment
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
+import com.example.model.TherapistPackSummary
 import com.example.model.TherapyStage
 import com.example.model.TreatmentAudioSlot
 import com.example.model.TreatmentAudioStudioState
@@ -163,6 +172,8 @@ data class TherapySessionState(
   val todayAffirmation: DailyAffirmation = TutaKillaAffirmations.forToday(SessionType.SUENIO),
   val stage: TherapyStage = TherapyStage.PROGRAM,
   val lightMultiplier: Float = 1.0f,
+  val isPatientPlanSession: Boolean = false,
+  val patientPlanDoseLabel: String? = null,
 )
 
 class TutaKillaViewModel(application: Application) : AndroidViewModel(application) {
@@ -178,6 +189,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val binauralEngine = BinauralEngine()
   private val introVoiceManager = SessionIntroVoiceManager(application)
   private val assistantEngine = TherapistAssistantEngine(application)
+  private val patientPrescriptionManager = PatientPrescriptionManager(application)
 
   private val _licenseStatus = MutableStateFlow(licenseManager.currentStatus())
   val licenseStatus: StateFlow<LicenseStatus> = _licenseStatus.asStateFlow()
@@ -253,6 +265,64 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _assistantState = MutableStateFlow(TherapistAssistantUiState())
   val assistantState: StateFlow<TherapistAssistantUiState> = _assistantState.asStateFlow()
 
+  private val _therapistPackSummary =
+    MutableStateFlow(
+      patientPrescriptionManager.currentTherapistSummary(_licenseStatus.value.canUseAiAssistant)
+    )
+  val therapistPackSummary: StateFlow<TherapistPackSummary> = _therapistPackSummary.asStateFlow()
+
+  private val _packRechargeFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
+  val packRechargeFeedback: StateFlow<Pair<Boolean, String>?> = _packRechargeFeedback.asStateFlow()
+
+  private val _draftPrescription =
+    MutableStateFlow(
+      PatientPrescription(
+        rxId = "DRAFT",
+        patientName = "",
+        therapistName = _therapistPackSummary.value.therapistName,
+        therapistWhatsapp = _therapistPackSummary.value.therapistWhatsapp,
+        title = "Armonización 528 Hz • Plexo Solar",
+        programType = RecommendedProgramType.CHAKRA,
+        frequencyId = "chakra_528",
+        audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
+        binauralPreset = BinauralWavePreset.THETA,
+        durationMinutes = 15,
+        mantraTitle = "Mantra Plexo Solar",
+        mantraText = ChakraCatalog.defaultMantraFor(ChakraCatalog.sevenChakras[2]).text,
+        guidanceNote = "Aplicar 1 vez al día en calma con audífonos.",
+        totalDoses = 5,
+        validDays = 0,
+      )
+    )
+  val draftPrescription: StateFlow<PatientPrescription> = _draftPrescription.asStateFlow()
+
+  private val _latestIssuedCode = MutableStateFlow<String?>(null)
+  val latestIssuedCode: StateFlow<String?> = _latestIssuedCode.asStateFlow()
+
+  private val _latestIssuedRecord = MutableStateFlow<GeneratedPrescriptionRecord?>(null)
+  val latestIssuedRecord: StateFlow<GeneratedPrescriptionRecord?> = _latestIssuedRecord.asStateFlow()
+
+  private val _patientActivePlan = MutableStateFlow(patientPrescriptionManager.currentPatientPlan())
+  val patientActivePlan: StateFlow<PatientActivePlan?> = _patientActivePlan.asStateFlow()
+
+  private val _patientActivationFeedback = MutableStateFlow<Pair<Boolean, String>?>(null)
+  val patientActivationFeedback: StateFlow<Pair<Boolean, String>?> = _patientActivationFeedback.asStateFlow()
+
+  private val _patientVoiceReady =
+    MutableStateFlow(
+      patientPrescriptionManager.currentPatientPlan()?.let {
+        repository.hasMantraVoice(it.prescription.voiceStorageKey)
+      } ?: false
+    )
+  val patientVoiceReady: StateFlow<Boolean> = _patientVoiceReady.asStateFlow()
+
+  private val _patientVoiceStudioState = MutableStateFlow(MantraStudioState())
+  val patientVoiceStudioState: StateFlow<MantraStudioState> = _patientVoiceStudioState.asStateFlow()
+
+  private val _isPatientModePreferred =
+    MutableStateFlow(patientPrescriptionManager.isPatientModePreferred())
+  val isPatientModePreferred: StateFlow<Boolean> = _isPatientModePreferred.asStateFlow()
+
   private var assistantJob: Job? = null
 
   private var recordingTickerJob: Job? = null
@@ -270,10 +340,13 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private var smoothBaseR: Double = 255.0
   private var smoothBaseG: Double = 216.0
   private var smoothBaseB: Double = 53.0
+  private var activeSessionIsPatientPlan: Boolean = false
 
   init {
     refreshMantraAudioStatus()
     refreshTreatmentAudioStatus()
+    refreshTherapistPackSummary()
+    refreshPatientPlanState()
   }
 
   fun allMantras(): List<MantraItem> =
@@ -536,13 +609,18 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun refreshLicenseStatus() {
-    _licenseStatus.value = licenseManager.currentStatus()
+    val status = licenseManager.currentStatus()
+    _licenseStatus.value = status
+    _therapistPackSummary.value =
+      patientPrescriptionManager.currentTherapistSummary(status.canUseAiAssistant)
   }
 
   fun activateLicenseCode(rawCode: String) {
     when (val res = licenseManager.activateCode(rawCode)) {
       is ActivationResult.Activated -> {
         _licenseStatus.value = res.status
+        _therapistPackSummary.value =
+          patientPrescriptionManager.currentTherapistSummary(res.status.canUseAiAssistant)
         _activationFeedback.value = true to res.message
       }
       is ActivationResult.Rejected -> {
@@ -1473,7 +1551,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         )
         delayWhileActiveAndNotPaused(250L)
         if (_therapyState.value.isActive) {
-          stopTherapySession()
+          stopTherapySession(completedNormally = true)
         }
       }
   }
@@ -1946,6 +2024,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _previewState.value = PreviewPlaybackState()
     _studioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
     _mantraStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+    _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
     _treatmentAudioState.update { it.copy(previewSlot = null, previewProgress = 0f) }
   }
 
@@ -2257,7 +2336,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _therapyState.update { it.copy(isPaused = false, phaseName = resumedPhase) }
   }
 
-  fun stopTherapySession() {
+  fun stopTherapySession(completedNormally: Boolean = false) {
+    val stateSnapshot = _therapyState.value
+    val wasPatientPlan = activeSessionIsPatientPlan && stateSnapshot.isActive
+    activeSessionIsPatientPlan = false
+
     sessionOrchestratorJob?.cancel()
     therapySecondsJob?.cancel()
     therapyFlickerJob?.cancel()
@@ -2279,7 +2362,29 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         isPaused = false,
         stage = TherapyStage.PROGRAM,
         lightMultiplier = 1.0f,
+        isPatientPlanSession = false,
+        patientPlanDoseLabel = null,
       )
+    }
+
+    if (wasPatientPlan && !stateSnapshot.isTestMode) {
+      val total = stateSnapshot.totalSeconds.coerceAtLeast(1)
+      val doneSecs = (total - stateSnapshot.remainingSeconds).coerceAtLeast(0)
+      val fraction = doneSecs.toDouble() / total.toDouble()
+      if (completedNormally || fraction >= 0.75) {
+        val updated = patientPrescriptionManager.consumeOnePatientDose()
+        _patientActivePlan.value = updated
+        if (updated != null) {
+          _userBanner.value =
+            if (updated.dosesRemaining > 0) {
+              "✅ ¡Dosis aplicada! Quedan ${updated.dosesRemaining} de ${updated.prescription.totalDoses}."
+            } else {
+              "🎉 ¡Completaste todas las sesiones de tu tratamiento!"
+            }
+        }
+      } else {
+        _userBanner.value = "Sesión detenida antes de completarse: no se descontó tu dosis."
+      }
     }
   }
 
@@ -2621,6 +2726,650 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       )
     openMantraStudio(targetMantra.id)
     return true
+  }
+
+  // --- Therapist Patient Plan Generator & Pack Credits ---
+
+  fun refreshTherapistPackSummary() {
+    _therapistPackSummary.value =
+      patientPrescriptionManager.currentTherapistSummary(_licenseStatus.value.canUseAiAssistant)
+  }
+
+  fun notifyPatientPlanProRequired() {
+    _userBanner.value = "👑 Enviar planes por QR a pacientes es exclusivo del Plan PRO."
+  }
+
+  fun preparePatientPlanDraftFromChakra() {
+    refreshTherapistPackSummary()
+    val cfg = _chakraConfig.value
+    val mantra = findMantraById(cfg.selectedMantraId)
+    val summary = _therapistPackSummary.value
+    _draftPrescription.value =
+      PatientPrescription(
+        rxId = "DRAFT_${System.currentTimeMillis()}",
+        patientName = "",
+        therapistName = summary.therapistName,
+        therapistWhatsapp = summary.therapistWhatsapp,
+        title = "${cfg.frequency.hz} Hz • ${cfg.frequency.spanishName}",
+        programType = RecommendedProgramType.CHAKRA,
+        frequencyId = cfg.frequency.id,
+        audioStyle = cfg.audioStyle,
+        binauralPreset = cfg.binauralPreset,
+        spatial8DSpeed = cfg.spatial8DSpeed,
+        durationMinutes = cfg.durationMinutes,
+        voiceRepeatSeconds = cfg.voiceRepeatSeconds,
+        mantraTitle = mantra.title.take(42),
+        mantraText = mantra.text,
+        guidanceNote =
+          if (cfg.audioStyle == ChakraAudioStyle.PURE_SOLFEGGIO) {
+            "Aplicar 1 vez al día en calma con ojos cerrados."
+          } else {
+            "Aplicar 1 vez al día con audífonos en ambiente tranquilo."
+          },
+        totalDoses = 5,
+        validDays = 0,
+      )
+  }
+
+  fun preparePatientPlanDraftFromVital() {
+    refreshTherapistPackSummary()
+    val cfg = _vitalConfig.value
+    val summary = _therapistPackSummary.value
+    _draftPrescription.value =
+      PatientPrescription(
+        rxId = "DRAFT_${System.currentTimeMillis()}",
+        patientName = "",
+        therapistName = summary.therapistName,
+        therapistWhatsapp = summary.therapistWhatsapp,
+        title = "Armonización Vital • ${cfg.journeyMode.shortLabel}",
+        programType = RecommendedProgramType.VITAL_HARMONY,
+        vitalJourneyMode = cfg.journeyMode,
+        audioStyle = cfg.audioStyle,
+        binauralPreset = cfg.binauralPreset,
+        spatial8DSpeed = cfg.spatial8DSpeed,
+        durationMinutes = cfg.minutesPerChakra,
+        voiceRepeatSeconds = 45,
+        mantraTitle = "Mantra de Armonización Vital",
+        mantraText = "Respiro luz, equilibrio y paz en cada centro de mi cuerpo.",
+        guidanceNote =
+          if (cfg.audioStyle == ChakraAudioStyle.PURE_SOLFEGGIO) {
+            "Recibir sentado o recostado 1 vez al día sin interrupciones."
+          } else {
+            "Recibir con audífonos en calma 1 vez al día."
+          },
+        totalDoses = 5,
+        validDays = 0,
+      )
+  }
+
+  fun preparePatientPlanDraftFromTutaKilla() {
+    refreshTherapistPackSummary()
+    val session = _activeSession.value
+    val summary = _therapistPackSummary.value
+    val aff = TutaKillaAffirmations.forToday(session)
+    _draftPrescription.value =
+      PatientPrescription(
+        rxId = "DRAFT_${System.currentTimeMillis()}",
+        patientName = "",
+        therapistName = summary.therapistName,
+        therapistWhatsapp = summary.therapistWhatsapp,
+        title = session.title,
+        programType = RecommendedProgramType.TUTA_KILLA,
+        tutaKillaSession = session,
+        audioStyle = ChakraAudioStyle.SOLFEGGIO_BINAURAL,
+        durationMinutes = session.durationMinutes,
+        voiceRepeatSeconds = 45,
+        mantraTitle = "Frase guía ${session.labelShort}",
+        mantraText = aff.text,
+        guidanceNote = "Usar audífonos en habitación oscura al acostarse o descansar.",
+        totalDoses = 7,
+        validDays = 0,
+      )
+  }
+
+  fun loadQuickTreatmentIntoPrescriptionDraft(qt: QuickTreatment) {
+    refreshTherapistPackSummary()
+    val summary = _therapistPackSummary.value
+    val freq = ChakraCatalog.findById(qt.frequencyId)
+    val mantra =
+      qt.mantraId?.let { id -> allMantras().firstOrNull { it.id == id } }
+        ?: ChakraCatalog.defaultMantraFor(freq)
+    _draftPrescription.value =
+      PatientPrescription(
+        rxId = "DRAFT_${System.currentTimeMillis()}",
+        patientName = _draftPrescription.value.patientName,
+        therapistName = summary.therapistName,
+        therapistWhatsapp = summary.therapistWhatsapp,
+        title = qt.title.take(48),
+        programType =
+          when (qt.programKind) {
+            com.example.model.QuickProgramKind.CHAKRA_SOLFEGGIO -> RecommendedProgramType.CHAKRA
+            com.example.model.QuickProgramKind.VITAL_HARMONY -> RecommendedProgramType.VITAL_HARMONY
+            com.example.model.QuickProgramKind.TUTA_KILLA -> RecommendedProgramType.TUTA_KILLA
+          },
+        frequencyId = qt.frequencyId,
+        vitalJourneyMode = qt.vitalJourneyMode,
+        tutaKillaSession = qt.tutaKillaSession,
+        audioStyle = qt.audioStyle,
+        binauralPreset = qt.binauralPreset,
+        spatial8DSpeed = qt.spatial8DSpeed,
+        durationMinutes =
+          if (qt.programKind == com.example.model.QuickProgramKind.VITAL_HARMONY) qt.minutesPerChakra
+          else qt.durationMinutes,
+        voiceRepeatSeconds = qt.voiceRepeatSeconds,
+        mantraTitle = mantra.title.take(42),
+        mantraText = mantra.text,
+        guidanceNote = qt.patientGuidance.take(140),
+        totalDoses = _draftPrescription.value.totalDoses,
+        validDays = _draftPrescription.value.validDays,
+      )
+  }
+
+  fun saveTherapistProfile(name: String, whatsapp: String) {
+    patientPrescriptionManager.updateTherapistProfile(name, whatsapp)
+    refreshTherapistPackSummary()
+  }
+
+  fun issuePatientPrescription(draft: PatientPrescription) {
+    when (val res = patientPrescriptionManager.issuePrescription(draft)) {
+      is IssuePrescriptionResult.Success -> {
+        refreshTherapistPackSummary()
+        _latestIssuedCode.value = res.encodedCode
+        _latestIssuedRecord.value =
+          GeneratedPrescriptionRecord(
+            rxId = res.prescription.rxId,
+            encodedCode = res.encodedCode,
+            patientName = res.prescription.patientName.ifBlank { "Paciente" },
+            title = res.prescription.title,
+            totalDoses = res.prescription.totalDoses,
+            validDays = res.prescription.validDays,
+            createdAtMs = res.prescription.issuedAtMs,
+          )
+        _userBanner.value = "✅ QR generado (${res.prescription.totalDoses} dosis). Saldo: ${res.creditsRemaining}"
+      }
+      is IssuePrescriptionResult.InsufficientCredits -> {
+        _packRechargeFeedback.value = false to res.message
+      }
+    }
+  }
+
+  fun redeemPackCode(rawCode: String) {
+    val devCode = _licenseStatus.value.deviceCode
+    when (val res = patientPrescriptionManager.redeemPackCode(rawCode, devCode)) {
+      is PackRechargeResult.Activated -> {
+        refreshTherapistPackSummary()
+        _packRechargeFeedback.value = true to res.message
+        _userBanner.value = res.message
+      }
+      is PackRechargeResult.Rejected -> {
+        _packRechargeFeedback.value = false to res.message
+      }
+    }
+  }
+
+  fun clearPackRechargeFeedback() {
+    _packRechargeFeedback.value = null
+  }
+
+  fun selectIssuedHistoryRecord(record: GeneratedPrescriptionRecord) {
+    _latestIssuedCode.value = record.encodedCode
+    _latestIssuedRecord.value = record
+  }
+
+  fun clearIssuedPrescriptionModal() {
+    _latestIssuedCode.value = null
+    _latestIssuedRecord.value = null
+  }
+
+  // --- Patient Mode State, Voice Mantra Recording & Session Launcher ---
+
+  fun refreshPatientPlanState() {
+    val plan = patientPrescriptionManager.currentPatientPlan()
+    _patientActivePlan.value = plan
+    _isPatientModePreferred.value = patientPrescriptionManager.isPatientModePreferred()
+    val hasVoice = plan?.let { repository.hasMantraVoice(it.prescription.voiceStorageKey) } ?: false
+    _patientVoiceReady.value = hasVoice
+    _patientVoiceStudioState.update {
+      it.copy(
+        mantraId = plan?.prescription?.voiceStorageKey ?: "",
+        phase = if (hasVoice) StudioPhase.SAVED else StudioPhase.READY,
+        hasExistingVoice = hasVoice,
+        errorMessage = null,
+      )
+    }
+  }
+
+  fun enterPatientMode() {
+    stopPreviewPlayback()
+    stopIntroVoice()
+    patientPrescriptionManager.setPatientModePreferred(true)
+    refreshPatientPlanState()
+  }
+
+  fun exitPatientModeToTherapist() {
+    closePatientVoiceStudioIfActive()
+    patientPrescriptionManager.setPatientModePreferred(false)
+    _isPatientModePreferred.value = false
+  }
+
+  fun activatePatientPrescriptionCode(rawInput: String) {
+    when (val res = patientPrescriptionManager.activatePatientPrescription(rawInput)) {
+      is ActivatePatientPlanResult.Success -> {
+        refreshPatientPlanState()
+        _patientActivationFeedback.value = true to res.message
+        _userBanner.value = res.message
+      }
+      is ActivatePatientPlanResult.Rejected -> {
+        _patientActivationFeedback.value = false to res.message
+        _userBanner.value = res.message
+      }
+    }
+  }
+
+  fun clearPatientActivationFeedback() {
+    _patientActivationFeedback.value = null
+  }
+
+  fun startPatientVoiceRecording() {
+    val plan = _patientActivePlan.value ?: return
+    stopPreviewPlayback()
+    stopIntroVoice()
+    stopQuickTonePreview()
+    val storageKey = plan.prescription.voiceStorageKey
+    val tempFile = repository.tempVoiceFile()
+    val result = recorder.startRecording(tempFile)
+    if (result.isFailure) {
+      _patientVoiceStudioState.update {
+        it.copy(
+          phase = if (repository.hasMantraVoice(storageKey)) StudioPhase.SAVED else StudioPhase.READY,
+          errorMessage = "No se pudo activar el micrófono. Intenta nuevamente.",
+        )
+      }
+      return
+    }
+
+    val startMs = System.currentTimeMillis()
+    _patientVoiceStudioState.update {
+      it.copy(
+        mantraId = storageKey,
+        phase = StudioPhase.RECORDING,
+        elapsedMs = 0L,
+        amplitudes = List(28) { 0.08f },
+        errorMessage = null,
+        statusMessage = "Lee el mantra en voz tranquila...",
+      )
+    }
+
+    recordingTickerJob?.cancel()
+    recordingTickerJob =
+      viewModelScope.launch {
+        while (isActive && _patientVoiceStudioState.value.phase == StudioPhase.RECORDING) {
+          val amp = recorder.getNormalizedAmplitude()
+          val elapsed = System.currentTimeMillis() - startMs
+          _patientVoiceStudioState.update { st ->
+            st.copy(elapsedMs = elapsed, amplitudes = st.amplitudes.drop(1) + amp)
+          }
+          delay(65L)
+        }
+      }
+  }
+
+  fun stopAndSavePatientVoiceRecording() {
+    if (_patientVoiceStudioState.value.phase != StudioPhase.RECORDING) return
+    recordingTickerJob?.cancel()
+    recordingTickerJob = null
+
+    val stopRes = recorder.stopRecording()
+    val storageKey = _patientActivePlan.value?.prescription?.voiceStorageKey ?: ""
+    if (stopRes.isFailure || storageKey.isEmpty()) {
+      repository.discardTempRecording()
+      val exists = storageKey.isNotEmpty() && repository.hasMantraVoice(storageKey)
+      _patientVoiceStudioState.update {
+        it.copy(
+          phase = if (exists) StudioPhase.SAVED else StudioPhase.READY,
+          errorMessage = "La grabación fue muy corta. Intenta hablar al menos 1 segundo.",
+        )
+      }
+      return
+    }
+
+    repository
+      .commitTempMantraRecording(storageKey)
+      .onSuccess {
+        _patientVoiceReady.value = true
+        _patientVoiceStudioState.update {
+          it.copy(
+            mantraId = storageKey,
+            phase = StudioPhase.SAVED,
+            hasExistingVoice = true,
+            errorMessage = null,
+            statusMessage = "✅ ¡Voz guardada en tu teléfono!",
+          )
+        }
+        _userBanner.value = "✅ Tu mantra quedó grabado en tu celular."
+      }
+      .onFailure { err ->
+        repository.discardTempRecording()
+        val exists = repository.hasMantraVoice(storageKey)
+        _patientVoiceStudioState.update {
+          it.copy(
+            phase = if (exists) StudioPhase.SAVED else StudioPhase.READY,
+            errorMessage = err.message ?: "No se pudo guardar la grabación.",
+          )
+        }
+      }
+  }
+
+  fun cancelPatientVoiceRecording() {
+    recordingTickerJob?.cancel()
+    recordingTickerJob = null
+    recorder.stopAndRelease()
+    repository.discardTempRecording()
+    val storageKey = _patientActivePlan.value?.prescription?.voiceStorageKey.orEmpty()
+    val exists = storageKey.isNotEmpty() && repository.hasMantraVoice(storageKey)
+    _patientVoiceReady.value = exists
+    _patientVoiceStudioState.update {
+      it.copy(phase = if (exists) StudioPhase.SAVED else StudioPhase.READY, elapsedMs = 0L)
+    }
+  }
+
+  fun togglePatientVoicePreview() {
+    val storageKey = _patientActivePlan.value?.prescription?.voiceStorageKey ?: return
+    if (_patientVoiceStudioState.value.isPlayingPreview) {
+      stopPreviewPlayback()
+      return
+    }
+    val file = repository.mantraVoiceFile(storageKey)
+    if (!file.exists() || file.length() <= 44L) return
+    stopPreviewPlayback()
+    _patientVoiceStudioState.update { it.copy(isPlayingPreview = true, previewProgress = 0f, errorMessage = null) }
+    previewPlayer.playFile(
+      file = file,
+      volume = 1.0f,
+      looping = false,
+      onCompletion = {
+        previewTickerJob?.cancel()
+        _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+      },
+      onError = { err ->
+        previewTickerJob?.cancel()
+        _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
+      },
+    )
+    previewTickerJob =
+      viewModelScope.launch {
+        while (isActive && _patientVoiceStudioState.value.isPlayingPreview) {
+          _patientVoiceStudioState.update { it.copy(previewProgress = previewPlayer.progressFraction()) }
+          delay(100L)
+        }
+      }
+  }
+
+  fun showPatientMicPermissionHelp(permanentlyDenied: Boolean) {
+    _patientVoiceStudioState.update {
+      it.copy(
+        phase = StudioPhase.PERMISSION_NEEDED,
+        isPermissionPermanentlyDenied = permanentlyDenied,
+        errorMessage = null,
+      )
+    }
+  }
+
+  fun dismissPatientMicPermissionHelp() {
+    val storageKey = _patientActivePlan.value?.prescription?.voiceStorageKey.orEmpty()
+    val exists = storageKey.isNotEmpty() && repository.hasMantraVoice(storageKey)
+    _patientVoiceStudioState.update {
+      it.copy(phase = if (exists) StudioPhase.SAVED else StudioPhase.READY, errorMessage = null)
+    }
+  }
+
+  fun closePatientVoiceStudioIfActive() {
+    if (_patientVoiceStudioState.value.phase == StudioPhase.RECORDING) {
+      cancelPatientVoiceRecording()
+    }
+    stopPreviewPlayback()
+  }
+
+  fun startPatientPlanSession(): Boolean {
+    closePatientVoiceStudioIfActive()
+    stopQuickTonePreview()
+    val plan = patientPrescriptionManager.currentPatientPlan()
+    if (plan == null || plan.isLocked()) {
+      _patientActivePlan.value = plan
+      _userBanner.value = "Tu ciclo de sesiones concluyó. Renueva con tu terapeuta para continuar."
+      return false
+    }
+
+    val rx = plan.prescription
+    val voiceKey = rx.voiceStorageKey
+    val hasVoice = repository.hasMantraVoice(voiceKey)
+    val voiceFile = if (hasVoice) repository.mantraVoiceFile(voiceKey) else null
+    val mode = if (hasVoice) PlaybackMode.VOICE else PlaybackMode.SCREEN_ONLY
+    val doseLabel = "Dosis #${plan.nextDoseNumber} de ${rx.totalDoses} • ${rx.therapistName}"
+    val customMantraObj =
+      rx.mantraText.trim().takeIf { it.isNotEmpty() }?.let { text ->
+        MantraItem(
+          id = voiceKey,
+          title = rx.mantraTitle.ifBlank { rx.title },
+          bijaOrTag = "MI MANTRA",
+          text = text,
+          meaning = rx.guidanceNote,
+          category = MantraCategory.CUSTOM,
+          linkedFrequencyId = rx.frequencyId,
+          accentColor = Color(0xFFF5D36F),
+        )
+      }
+
+    activeSessionIsPatientPlan = true
+
+    when (rx.programType) {
+      RecommendedProgramType.CHAKRA -> {
+        val freq = ChakraCatalog.findById(rx.frequencyId)
+        val totalSecs = rx.durationMinutes.coerceIn(1, 60) * 60
+        val isBinaural = rx.audioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL
+        val beatHz = if (isBinaural) rx.binauralPreset.beatHz else 0.0
+        val leftHz = if (isBinaural) freq.hz - (beatHz / 2.0) else freq.hz.toDouble()
+        val rightHz = if (isBinaural) freq.hz + (beatHz / 2.0) else freq.hz.toDouble()
+        val phaseLabel =
+          when (rx.audioStyle) {
+            ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${freq.hz} Hz + ${rx.binauralPreset.label}"
+            ChakraAudioStyle.SOLFEGGIO_8D -> "8D ENVOLVENTE • ${freq.hz} Hz"
+            ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${freq.hz} Hz"
+          }
+
+        therapyStartMs = System.currentTimeMillis()
+        therapyLastFrameMs = therapyStartMs
+        therapyPhaseAccum = 0.0
+        smoothBaseR = freq.rgb[0].toDouble()
+        smoothBaseG = freq.rgb[1].toDouble()
+        smoothBaseB = freq.rgb[2].toDouble()
+
+        _therapyState.value =
+          TherapySessionState(
+            isActive = true,
+            isPaused = false,
+            isTestMode = false,
+            isChakraSession = true,
+            isVitalHarmonySession = false,
+            chakraFrequency = freq,
+            chakraAudioStyle = rx.audioStyle,
+            binauralPreset = rx.binauralPreset,
+            spatial8DSpeed = rx.spatial8DSpeed,
+            activeMantra = customMantraObj ?: ChakraCatalog.defaultMantraFor(freq),
+            voiceRepeatSeconds = rx.voiceRepeatSeconds,
+            mode = mode,
+            totalSeconds = totalSecs,
+            remainingSeconds = totalSecs,
+            hzActual = if (isBinaural) beatHz else freq.hz.toDouble(),
+            leftFreqHz = leftHz,
+            rightFreqHz = rightHz,
+            phaseName = phaseLabel,
+            colorLabel = "${freq.orderLabel} · ${freq.bijaMantra}",
+            rgbLabel = "RGB ${freq.rgb[0]},${freq.rgb[1]},${freq.rgb[2]}",
+            backgroundColor = Color(14, 14, 24),
+            isDarkText = false,
+            stage = TherapyStage.WELCOME,
+            lightMultiplier = 0.05f,
+            isPatientPlanSession = true,
+            patientPlanDoseLabel = doseLabel,
+          )
+
+        when (rx.audioStyle) {
+          ChakraAudioStyle.SOLFEGGIO_8D ->
+            binauralEngine.startSolfeggio8D(
+              freq.hz.toDouble(),
+              rx.spatial8DSpeed.cycleSeconds,
+              startSilently = true,
+            )
+          ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+            binauralEngine.startSolfeggio(freq.hz.toDouble(), beatHz, startSilently = true)
+          ChakraAudioStyle.PURE_SOLFEGGIO ->
+            binauralEngine.startSolfeggio(freq.hz.toDouble(), 0.0, startSilently = true)
+        }
+
+        startChakraFlickerLoop()
+        launchUnifiedTreatmentFlow(
+          introKey = IntroVoiceKey.forChakra(rx.audioStyle, isVitalJourney = false),
+          voiceFile = voiceFile,
+          voiceRepeatSeconds = rx.voiceRepeatSeconds,
+          musicFile = null,
+          startCountdownLoop = { startChakraCountdownLoop() },
+        )
+        return true
+      }
+
+      RecommendedProgramType.VITAL_HARMONY -> {
+        val sequence = rx.vitalJourneyMode.sequence()
+        if (sequence.isEmpty()) {
+          activeSessionIsPatientPlan = false
+          return false
+        }
+        val firstFreq = sequence.first()
+        val stageSeconds = rx.durationMinutes.coerceIn(1, 5) * 60
+        val totalSecs = stageSeconds * sequence.size
+        val isBinaural = rx.audioStyle == ChakraAudioStyle.SOLFEGGIO_BINAURAL
+        val beatHz = if (isBinaural) rx.binauralPreset.beatHz else 0.0
+        val leftHz = if (isBinaural) firstFreq.hz - (beatHz / 2.0) else firstFreq.hz.toDouble()
+        val rightHz = if (isBinaural) firstFreq.hz + (beatHz / 2.0) else firstFreq.hz.toDouble()
+        val phaseLabel =
+          when (rx.audioStyle) {
+            ChakraAudioStyle.SOLFEGGIO_BINAURAL -> "${firstFreq.hz} Hz + ${rx.binauralPreset.label}"
+            ChakraAudioStyle.SOLFEGGIO_8D -> "8D ENVOLVENTE • ${firstFreq.hz} Hz"
+            ChakraAudioStyle.PURE_SOLFEGGIO -> "TONO PURO • ${firstFreq.hz} Hz"
+          }
+
+        therapyStartMs = System.currentTimeMillis()
+        therapyLastFrameMs = therapyStartMs
+        therapyPhaseAccum = 0.0
+        smoothBaseR = firstFreq.rgb[0].toDouble()
+        smoothBaseG = firstFreq.rgb[1].toDouble()
+        smoothBaseB = firstFreq.rgb[2].toDouble()
+
+        _therapyState.value =
+          TherapySessionState(
+            isActive = true,
+            isPaused = false,
+            isTestMode = false,
+            isChakraSession = true,
+            isVitalHarmonySession = true,
+            vitalJourneyMode = rx.vitalJourneyMode,
+            vitalSequence = sequence,
+            vitalCurrentIndex = 0,
+            vitalStageRemainingSeconds = stageSeconds,
+            vitalStageDurationSeconds = stageSeconds,
+            chakraFrequency = firstFreq,
+            chakraAudioStyle = rx.audioStyle,
+            binauralPreset = rx.binauralPreset,
+            spatial8DSpeed = rx.spatial8DSpeed,
+            activeMantra = customMantraObj ?: ChakraCatalog.defaultMantraFor(firstFreq),
+            voiceRepeatSeconds = rx.voiceRepeatSeconds,
+            mode = mode,
+            totalSeconds = totalSecs,
+            remainingSeconds = totalSecs,
+            hzActual = if (isBinaural) beatHz else firstFreq.hz.toDouble(),
+            leftFreqHz = leftHz,
+            rightFreqHz = rightHz,
+            phaseName = phaseLabel,
+            colorLabel = "Armonización Vital • 1/${sequence.size} · ${firstFreq.bijaMantra}",
+            rgbLabel = "RGB ${firstFreq.rgb[0]},${firstFreq.rgb[1]},${firstFreq.rgb[2]}",
+            backgroundColor = Color(14, 14, 24),
+            isDarkText = false,
+            stage = TherapyStage.WELCOME,
+            lightMultiplier = 0.05f,
+            isPatientPlanSession = true,
+            patientPlanDoseLabel = doseLabel,
+          )
+
+        when (rx.audioStyle) {
+          ChakraAudioStyle.SOLFEGGIO_8D ->
+            binauralEngine.startSolfeggio8D(
+              firstFreq.hz.toDouble(),
+              rx.spatial8DSpeed.cycleSeconds,
+              startSilently = true,
+            )
+          ChakraAudioStyle.SOLFEGGIO_BINAURAL ->
+            binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), beatHz, startSilently = true)
+          ChakraAudioStyle.PURE_SOLFEGGIO ->
+            binauralEngine.startSolfeggio(firstFreq.hz.toDouble(), 0.0, startSilently = true)
+        }
+
+        startChakraFlickerLoop()
+        launchUnifiedTreatmentFlow(
+          introKey = IntroVoiceKey.forChakra(rx.audioStyle, isVitalJourney = true),
+          voiceFile = voiceFile,
+          voiceRepeatSeconds = rx.voiceRepeatSeconds,
+          musicFile = null,
+          startCountdownLoop = { startChakraCountdownLoop() },
+        )
+        return true
+      }
+
+      RecommendedProgramType.TUTA_KILLA -> {
+        val totalSecs = rx.tutaKillaSession.durationMinutes * 60
+        val affirmation = TutaKillaAffirmations.forToday(rx.tutaKillaSession)
+        therapyStartMs = System.currentTimeMillis()
+        therapyLastFrameMs = therapyStartMs
+        therapyPhaseAccum = 0.0
+
+        _therapyState.value =
+          TherapySessionState(
+            isActive = true,
+            isPaused = false,
+            isTestMode = false,
+            isChakraSession = false,
+            sessionType = rx.tutaKillaSession,
+            activeMantra = customMantraObj,
+            voiceRepeatSeconds = rx.voiceRepeatSeconds,
+            mode = mode,
+            totalSeconds = totalSecs,
+            remainingSeconds = totalSecs,
+            hzActual = 14.0,
+            leftFreqHz = 200.0,
+            rightFreqHz = 214.0,
+            phaseName = "BETA - Despierto",
+            colorLabel = "BETA - 14.0 Hz",
+            rgbLabel = "RGB 255,248,214",
+            backgroundColor = Color(14, 14, 24),
+            isDarkText = false,
+            todayAffirmation = affirmation,
+            stage = TherapyStage.WELCOME,
+            lightMultiplier = 0.05f,
+            isPatientPlanSession = true,
+            patientPlanDoseLabel = doseLabel,
+          )
+
+        binauralEngine.start(14.0, startSilently = true)
+        startTutaKillaFlickerLoop()
+        launchUnifiedTreatmentFlow(
+          introKey = IntroVoiceKey.TUTA_KILLA_BINAURAL,
+          voiceFile = voiceFile,
+          voiceRepeatSeconds = rx.voiceRepeatSeconds,
+          musicFile = null,
+          startCountdownLoop = { startTutaKillaCountdownLoop() },
+        )
+        return true
+      }
+    }
   }
 
   override fun onCleared() {
