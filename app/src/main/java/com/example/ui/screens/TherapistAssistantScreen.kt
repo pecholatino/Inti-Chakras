@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -95,6 +96,7 @@ fun TherapistAssistantScreen(
   state: TherapistAssistantUiState,
   onSendMessage: (String) -> Unit,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
+  onActivatePhoneDebugToken: () -> Unit,
   onResetChat: () -> Unit,
   onBack: () -> Unit,
 ) {
@@ -129,7 +131,11 @@ fun TherapistAssistantScreen(
         border = BorderStroke(0.8.dp, MoonGoldWarm.copy(alpha = 0.24f)),
       ) {
         Box(
-          modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .statusBarsPadding()
+              .padding(horizontal = 8.dp, vertical = 6.dp),
           contentAlignment = Alignment.Center,
         ) {
           Row(
@@ -166,14 +172,15 @@ fun TherapistAssistantScreen(
                   text = "ASISTENTE TERAPÉUTICO IA",
                   fontSize = 13.5.sp,
                   fontWeight = FontWeight.Black,
-                  letterSpacing = 0.9.sp,
+                  letterSpacing = 0.8.sp,
                   color = MoonGold,
                 )
               }
               Text(
-                text = "Sugiere y configura tu sesión • Tú revisas e inicias",
+                text = "Sugiere protocolos • Tú decides antes de iniciar",
                 fontSize = 10.5.sp,
                 color = MutedLavender,
+                textAlign = TextAlign.Center,
                 maxLines = 1,
               )
             }
@@ -330,6 +337,7 @@ fun TherapistAssistantScreen(
             ChatMessageBubble(
               message = msg,
               onApplyProtocol = onApplyProtocol,
+              onActivatePhoneDebugToken = onActivatePhoneDebugToken,
               onRetry =
                 if (msg.isError && state.lastFailedPrompt != null) {
                   { onSendMessage(state.lastFailedPrompt) }
@@ -355,6 +363,7 @@ fun TherapistAssistantScreen(
 private fun ChatMessageBubble(
   message: AssistantChatMessage,
   onApplyProtocol: (RecommendedProtocol) -> Unit,
+  onActivatePhoneDebugToken: () -> Unit,
   onRetry: (() -> Unit)?,
 ) {
   Row(
@@ -464,6 +473,22 @@ private fun ChatMessageBubble(
                 )
               }
             }
+          }
+        }
+
+        if (message.canSwitchToDebugToken && message.appCheckDebugToken == null) {
+          OutlinedButton(
+            onClick = onActivatePhoneDebugToken,
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.70f)),
+            modifier = Modifier.fillMaxWidth().height(44.dp).testTag("btn_ai_activar_debug_token"),
+          ) {
+            Text(
+              text = "🔑 Autorizar con token manual",
+              color = MoonGold,
+              fontWeight = FontWeight.Bold,
+              fontSize = 12.sp,
+            )
           }
         }
 

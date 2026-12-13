@@ -10,6 +10,8 @@ import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 import java.util.UUID
+import kotlin.coroutines.resume
+import kotlinx.coroutines.suspendCancellableCoroutine
 
 private const val TAG = "AppCheckInit"
 
@@ -17,6 +19,8 @@ private const val DEBUG_TOKEN_EXTRA = "FIREBASE_APPCHECK_DEBUG_TOKEN"
 private const val DEBUG_STORE_PREFIX = "com.google.firebase.appcheck.debug.store."
 private const val DEBUG_SECRET_KEY = "com.google.firebase.appcheck.debug.DEBUG_SECRET"
 private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
+private const val LOCAL_SETTINGS_PREFS = "inti_chakras_appcheck_prefs"
+private const val PREF_USE_LOCAL_DEBUG_MODE = "use_local_debug_mode"
 
 private val initLock = Any()
 
@@ -34,9 +38,16 @@ fun wasLaunchedWithIntentDebugToken(): Boolean = launchedWithIntentDebugToken
 fun hasRecaptchaSiteKey(context: Context): Boolean =
   !resolveStringResource(context.applicationContext ?: context, RECAPTCHA_SITE_KEY_RES).isNullOrBlank()
 
+fun isLocalDebugModeEnabled(context: Context): Boolean {
+  val appContext = context.applicationContext ?: context
+  return appContext
+    .getSharedPreferences(LOCAL_SETTINGS_PREFS, Context.MODE_PRIVATE)
+    .getBoolean(PREF_USE_LOCAL_DEBUG_MODE, false)
+}
+
 /**
  * Returns the persistent App Check debug UUID stored on this device when running an external
- * debug APK (e.g. GitHub Actions build) without an AI Studio Intent token or reCAPTCHA site key.
+ * debug APK (e.g. GitHub Actions build) without an AI Studio Intent token.
  */
 fun getOrCreateLocalDebugToken(context: Context): String? {
   val appContext = context.applicationContext ?: context
@@ -55,6 +66,75 @@ fun getOrCreateLocalDebugToken(context: Context): String? {
   prefs.edit().putString(DEBUG_SECRET_KEY, generated).commit()
   activeLocalDebugToken = generated
   return generated
+}
+
+/**
+ * Switches this device to Debug Token mode so an external GitHub APK can be authorized directly
+ * in Firebase Console -> App Check -> Manage debug tokens if reCAPTCHA Enterprise fails on
+ * debug-signed builds or specific devices.
+ */
+fun enableLocalDebugTokenMode(context: Context): String? {
+  val appContext = context.applicationContext ?: context
+  appContext
+    .getSharedPreferences(LOCAL_SETTINGS_PREFS, Context.MODE_PRIVATE)
+    .edit()
+    .putBoolean(PREF_USE_LOCAL_DEBUG_MODE, true)
+    .commit()
+
+  val token = getOrCreateLocalDebugToken(appContext)
+  val firebaseApp = ensureFirebaseInitialized(appContext)
+  if (firebaseApp != null) {
+    runCatching {
+      synchronized(initLock) {
+        FirebaseAppCheck.getInstance(firebaseApp)
+          .installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+        appCheckConfigured = true
+      }
+      Log.d(TAG, "Switched App Check provider to DebugAppCheckProviderFactory.")
+    }.onFailure {
+      Log.e(TAG, "Failed to switch App Check provider to DebugAppCheckProviderFactory", it)
+    }
+  }
+  return token
+}
+
+/**
+ * Fetches a fresh App Check token and returns a diagnostic string if the App Check SDK itself
+ * (e.g., reCAPTCHA Enterprise or Debug token exchange) fails on this device.
+ */
+suspend fun inspectAppCheckTokenError(context: Context): String? {
+  val appContext = context.applicationContext ?: context
+  val firebaseApp = ensureFirebaseInitialized(appContext) ?: return "FirebaseApp no inicializado."
+  return suspendCancellableCoroutine { cont ->
+    runCatching {
+      FirebaseAppCheck.getInstance(firebaseApp)
+        .getAppCheckToken(true)
+        .addOnCompleteListener { task ->
+          if (!cont.isActive) return@addOnCompleteListener
+          if (task.isSuccessful) {
+            val token = task.result?.token.orEmpty()
+            val message =
+              when {
+                token.isBlank() -> "Token App Check vacío."
+                token.startsWith("eyJlcnJvciI") ->
+                  "El proveedor App Check local (reCAPTCHA) no pudo validar el teléfono y generó un token de error."
+                else -> null
+              }
+            cont.resume(message)
+          } else {
+            val err =
+              task.exception?.localizedMessage?.takeIf { it.isNotBlank() }
+                ?: task.exception?.javaClass?.simpleName
+                ?: "Error desconocido en proveedor App Check"
+            cont.resume(err)
+          }
+        }
+    }.onFailure { err ->
+      if (cont.isActive) {
+        cont.resume(err.localizedMessage ?: err.javaClass.simpleName)
+      }
+    }
+  }
 }
 
 /**
@@ -157,6 +237,16 @@ fun configureAppCheck(context: Context, intent: Intent?) {
           Log.d(TAG, "DebugAppCheckProviderFactory installed for AI Studio preview.")
         }
       }
+    } else if (isLocalDebugModeEnabled(appContext)) {
+      val localToken = getOrCreateLocalDebugToken(appContext)
+      synchronized(initLock) {
+        if (!appCheckConfigured) {
+          FirebaseAppCheck.getInstance(firebaseApp)
+            .installAppCheckProviderFactory(DebugAppCheckProviderFactory.getInstance())
+          appCheckConfigured = true
+          Log.d(TAG, "User-enabled local DebugAppCheckProviderFactory installed (token=${localToken?.take(8)}...).")
+        }
+      }
     } else if (!siteKey.isNullOrBlank()) {
       synchronized(initLock) {
         if (!appCheckConfigured) {
@@ -167,8 +257,6 @@ fun configureAppCheck(context: Context, intent: Intent?) {
         }
       }
     } else {
-      // Standalone debug APK (e.g. GitHub Actions): ensure a stable, readable UUID debug token
-      // is persisted synchronously before DebugAppCheckProviderFactory initializes.
       val localToken = getOrCreateLocalDebugToken(appContext)
       synchronized(initLock) {
         if (!appCheckConfigured) {

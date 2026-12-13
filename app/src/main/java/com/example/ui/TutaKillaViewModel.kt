@@ -12,8 +12,11 @@ import com.example.ai.RecommendedProgramType
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantEngine
 import com.example.ai.TherapistAssistantUiState
+import com.example.ai.enableLocalDebugTokenMode
 import com.example.ai.getOrCreateLocalDebugToken
 import com.example.ai.hasRecaptchaSiteKey
+import com.example.ai.inspectAppCheckTokenError
+import com.example.ai.isLocalDebugModeEnabled
 import com.example.ai.wasLaunchedWithIntentDebugToken
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
@@ -2397,22 +2400,31 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           val lower = detail.lowercase()
           val isAppCheckOrAuth =
             "app check" in lower || "attestation" in lower || "403" in lower
-          val isExternalApkWithoutRecaptcha =
-            isAppCheckOrAuth &&
-              !wasLaunchedWithIntentDebugToken() &&
-              !hasRecaptchaSiteKey(getApplication())
+          val isOutsideAiStudio = isAppCheckOrAuth && !wasLaunchedWithIntentDebugToken()
+          val localDebugActive = isLocalDebugModeEnabled(getApplication())
+          val sdkDiagnostic =
+            if (isOutsideAiStudio) {
+              runCatching { inspectAppCheckTokenError(getApplication()) }.getOrNull()
+            } else {
+              null
+            }
           val debugTokenForCard =
-            if (isExternalApkWithoutRecaptcha) {
+            if (isOutsideAiStudio && (localDebugActive || !hasRecaptchaSiteKey(getApplication()))) {
               getOrCreateLocalDebugToken(getApplication())
             } else {
               null
             }
+          val canOfferSwitchToDebug =
+            isOutsideAiStudio && !localDebugActive && hasRecaptchaSiteKey(getApplication())
+          val diagLine = sdkDiagnostic?.let { "\nDiagnóstico: $it" }.orEmpty()
           val friendly =
             when {
-              isExternalApkWithoutRecaptcha ->
-                "Firebase App Check bloqueó la conexión en este APK instalado desde GitHub ($detail).\n\n" +
-                  "Motivo: al instalarse fuera de AI Studio, tu teléfono usa su propio token de depuración local que aún no está autorizado en Firebase Console.\n\n" +
-                  "Solución rápida (sin recompilar): copia el código de abajo, abre Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token, pégalo y luego pulsa Reintentar."
+              isOutsideAiStudio && debugTokenForCard != null ->
+                "Firebase App Check bloqueó la conexión en este teléfono ($detail).$diagLine\n\n" +
+                  "Copia el código de abajo, agrégalo una vez en Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token, y pulsa Reintentar."
+              isOutsideAiStudio ->
+                "Firebase App Check rechazó el token automático en este teléfono ($detail).$diagLine\n\n" +
+                  "Si este APK instalado desde GitHub no pasa reCAPTCHA en tu teléfono, toca el botón de abajo para generar tu token manual de autorización."
               isAppCheckOrAuth ->
                 "El servicio de Firebase AI rechazó la autorización ($detail). Verifica en AI Studio o en Firebase Console (App Check) que la app esté autorizada."
               else ->
@@ -2422,15 +2434,40 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             prompt = prompt,
             message = friendly,
             appCheckDebugToken = debugTokenForCard,
+            canSwitchToDebugToken = canOfferSwitchToDebug,
           )
         }
       }
+  }
+
+  fun activatePhoneDebugTokenMode() {
+    val token = enableLocalDebugTokenMode(getApplication()) ?: return
+    _assistantState.update { state ->
+      val updatedMessages =
+        state.messages.mapIndexed { idx, msg ->
+          if (idx == state.messages.lastIndex && msg.isError) {
+            msg.copy(
+              text =
+                "Modo Token de depuración activado en este teléfono.\n\n" +
+                  "1. Pulsa «Copiar token» abajo.\n" +
+                  "2. Entra a Firebase Console → proyecto gen-lang-client-0858200332 → App Check → Apps → Inti Chakras → Manage debug tokens → Add debug token.\n" +
+                  "3. Pega el código, guarda y pulsa «Reintentar» (si sigue fallando, cierra y vuelve a abrir la app una vez).",
+              appCheckDebugToken = token,
+              canSwitchToDebugToken = false,
+            )
+          } else {
+            msg
+          }
+        }
+      state.copy(messages = updatedMessages)
+    }
   }
 
   private fun appendAssistantError(
     prompt: String,
     message: String,
     appCheckDebugToken: String? = null,
+    canSwitchToDebugToken: Boolean = false,
   ) {
     val errMsg =
       AssistantChatMessage(
@@ -2439,6 +2476,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         text = message,
         isError = true,
         appCheckDebugToken = appCheckDebugToken,
+        canSwitchToDebugToken = canSwitchToDebugToken,
       )
     _assistantState.update { state ->
       state.copy(

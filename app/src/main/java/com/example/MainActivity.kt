@@ -697,6 +697,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onResetChat = { viewModel.resetAssistantChat() },
+          onActivatePhoneDebugToken = { viewModel.activatePhoneDebugTokenMode() },
           onBack = { navController.popBackStack() },
         )
       }
