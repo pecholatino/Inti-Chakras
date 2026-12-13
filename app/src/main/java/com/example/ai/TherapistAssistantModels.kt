@@ -29,6 +29,7 @@ data class RecommendedProtocol(
   val mantraId: String? = null,
   val recommendedPlaybackMode: PlaybackMode = PlaybackMode.VOICE,
   val sessionTips: String = "",
+  val quickTreatmentId: String? = null,
 ) {
   fun summaryChips(): List<String> {
     val chips = mutableListOf<String>()
@@ -125,16 +126,22 @@ object TherapistQuickPrompts {
           "Paciente atravesando tristeza, duelo o bloqueo afectivo que necesita abrir y calmar el corazón.",
       ),
       QuickSymptomPrompt(
-        emoji = "🪨",
-        label = "Tensión física",
+        emoji = "💚",
+        label = "Presión alta",
         promptText =
-          "Paciente con tensión muscular en cuello y espalda y sensación de sobrecarga corporal.",
+          "Paciente con presión arterial alta por estrés, palpitaciones y tensión en el pecho.",
       ),
       QuickSymptomPrompt(
-        emoji = "🎯",
-        label = "Falta de enfoque",
+        emoji = "🪨",
+        label = "Dolor físico",
         promptText =
-          "Paciente disperso, con fatiga mental y necesidad de recuperar claridad y concentración tranquila.",
+          "Paciente con dolor de cabeza o tensión muscular fuerte en espalda y cuello.",
+      ),
+      QuickSymptomPrompt(
+        emoji = "💰",
+        label = "Prosperidad",
+        promptText =
+          "Paciente con bloqueo financiero, miedo a la escasez e inseguridad para emprender.",
       ),
     )
 }

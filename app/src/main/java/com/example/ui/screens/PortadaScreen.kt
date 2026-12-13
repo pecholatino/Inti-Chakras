@@ -57,6 +57,7 @@ import com.example.ui.theme.SuccessEmerald
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
   onOpenVitalHarmony: () -> Unit,
+  onOpenQuickTreatments: () -> Unit,
   onOpenTherapistAssistant: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
@@ -188,6 +189,10 @@ fun PortadaScreen(
         ) {
           PortadaVitalHeroCard(
             onClick = onOpenVitalHarmony,
+          )
+
+          PortadaQuickTreatmentsCard(
+            onClick = onOpenQuickTreatments,
           )
 
           PortadaAiAssistantCard(
@@ -366,6 +371,81 @@ private fun PortadaVitalHeroCard(onClick: () -> Unit) {
           Spacer(modifier = Modifier.height(1.dp))
           Text(
             text = "Todos los Chakras • Sanación y energización total",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = CreamText,
+          )
+        }
+      }
+    }
+  }
+}
+
+@Composable
+private fun PortadaQuickTreatmentsCard(onClick: () -> Unit) {
+  val emeraldGoldBrush =
+    Brush.verticalGradient(
+      colors = listOf(SuccessEmerald, MoonGold)
+    )
+  Surface(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(14.dp))
+        .clickable(onClick = onClick)
+        .testTag("card_tratamientos_rapidos"),
+    shape = RoundedCornerShape(14.dp),
+    color = Color(0xFF172D2B),
+    shadowElevation = 5.dp,
+    border = BorderStroke(1.2.dp, SuccessEmerald.copy(alpha = 0.65f)),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      Box(
+        modifier =
+          Modifier
+            .width(5.dp)
+            .height(58.dp)
+            .background(emeraldGoldBrush)
+      )
+      Row(
+        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Text(text = "⚡", fontSize = 22.sp)
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            Text(
+              text = "10 TRATAMIENTOS RÁPIDOS",
+              fontSize = 14.sp,
+              fontWeight = FontWeight.Black,
+              letterSpacing = 0.5.sp,
+              color = SuccessEmerald,
+            )
+            Surface(
+              shape = CircleShape,
+              color = SuccessEmerald.copy(alpha = 0.18f),
+              border = BorderStroke(0.8.dp, SuccessEmerald.copy(alpha = 0.65f)),
+            ) {
+              Text(
+                text = "SIN INTERNET",
+                fontSize = 8.5.sp,
+                fontWeight = FontWeight.Black,
+                color = Color(0xFFB9F6CA),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+              )
+            }
+          }
+          Spacer(modifier = Modifier.height(1.dp))
+          Text(
+            text = "Dolor, presión, estrés, sueño, amor, dinero y vitalidad",
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = CreamText,

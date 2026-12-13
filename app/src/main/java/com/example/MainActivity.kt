@@ -68,6 +68,7 @@ import com.example.ui.screens.MantraHubScreen
 import com.example.ui.screens.MantraHubTab
 import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.QrTestScreen
+import com.example.ui.screens.QuickTreatmentsScreen
 import com.example.ui.screens.RecordingScreen
 import com.example.ui.screens.SessionSelectScreen
 import com.example.ui.screens.TherapistAssistantScreen
@@ -95,6 +96,7 @@ object TutaKillaRoutes {
   const val ACTIVE_SESSION = "active_session"
   const val LICENSE = "license"
   const val THERAPIST_ASSISTANT = "therapist_assistant"
+  const val QUICK_TREATMENTS = "quick_treatments"
 }
 
 class MainActivity : ComponentActivity() {
@@ -175,6 +177,17 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
               navController.navigate(TutaKillaRoutes.VITAL_HARMONY)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenQuickTreatments = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.refreshMantraAudioStatus()
+              viewModel.refreshTreatmentAudioStatus()
+              navController.navigate(TutaKillaRoutes.QUICK_TREATMENTS)
             } else {
               initialLicensePlan = LicensePlan.PRO
               navController.navigate(TutaKillaRoutes.LICENSE)
@@ -678,6 +691,29 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onBack = { navController.popBackStack() },
         )
       }
+
+      composable(TutaKillaRoutes.QUICK_TREATMENTS) {
+        QuickTreatmentsScreen(
+          onStartQuickTreatment = { treatment ->
+            viewModel.refreshLicenseStatus()
+            if (!viewModel.licenseStatus.value.canUseSessions) {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            } else {
+              val destRoute =
+                when (viewModel.applyQuickTreatment(treatment)) {
+                  RecommendedProgramType.CHAKRA -> TutaKillaRoutes.CHAKRA_CONFIG
+                  RecommendedProgramType.VITAL_HARMONY -> TutaKillaRoutes.VITAL_HARMONY
+                  RecommendedProgramType.TUTA_KILLA -> TutaKillaRoutes.SESSION_SELECT
+                }
+              navController.navigate(destRoute)
+            }
+          },
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
     }
 
     // Discreet floating AI Therapist Assistant button on configuration screens only
@@ -690,6 +726,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           TutaKillaRoutes.VITAL_HARMONY,
           TutaKillaRoutes.TUTA_KILLA_HUB,
           TutaKillaRoutes.SESSION_SELECT,
+          TutaKillaRoutes.QUICK_TREATMENTS,
         )
 
     AnimatedVisibility(

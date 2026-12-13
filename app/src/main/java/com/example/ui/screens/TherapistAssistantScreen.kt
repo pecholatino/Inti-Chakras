@@ -71,6 +71,7 @@ import com.example.ai.AssistantChatMessage
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantUiState
 import com.example.ai.TherapistQuickPrompts
+import com.example.model.QuickTreatmentCatalog
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.MoonGold
@@ -456,19 +457,37 @@ private fun ProtocolSuggestionCard(
           .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Surface(
-        shape = CircleShape,
-        color = AssistantTeal.copy(alpha = 0.18f),
-        border = BorderStroke(1.dp, AssistantTeal.copy(alpha = 0.55f)),
-      ) {
-        Text(
-          text = "${protocol.programType.emoji} ${protocol.programType.label.uppercase()}",
-          fontSize = 10.sp,
-          fontWeight = FontWeight.Black,
-          letterSpacing = 0.6.sp,
-          color = Color(0xFF99F6E4),
-          modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
-        )
+      val matchedQuick = QuickTreatmentCatalog.findById(protocol.quickTreatmentId)
+      if (matchedQuick != null) {
+        Surface(
+          shape = CircleShape,
+          color = SuccessEmerald.copy(alpha = 0.22f),
+          border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.7f)),
+        ) {
+          Text(
+            text = "⚡ PROTOCOLO RÁPIDO #${matchedQuick.number} • SIN INTERNET",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.6.sp,
+            color = Color(0xFFA7F3D0),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+          )
+        }
+      } else {
+        Surface(
+          shape = CircleShape,
+          color = AssistantTeal.copy(alpha = 0.18f),
+          border = BorderStroke(1.dp, AssistantTeal.copy(alpha = 0.55f)),
+        ) {
+          Text(
+            text = "${protocol.programType.emoji} ${protocol.programType.label.uppercase()}",
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.6.sp,
+            color = Color(0xFF99F6E4),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+          )
+        }
       }
 
       Text(

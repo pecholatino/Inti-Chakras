@@ -434,6 +434,15 @@ object ChakraCatalog {
         category = MantraCategory.SACRED,
         accentColor = Color(0xFFA78BFA),
       ),
+      MantraItem(
+        id = "sacred_abundancia",
+        title = "Prosperidad y Abundancia Segura",
+        bijaOrTag = "ABUNDANCIA",
+        text = "Estoy seguro, merezco prosperidad y la abundancia fluye hacia mí",
+        meaning = "Disuelve el miedo a la carencia y fortalece la seguridad material.",
+        category = MantraCategory.SACRED,
+        accentColor = Color(0xFFE53935),
+      ),
     )
 
   fun defaultMantraFor(freq: ChakraFrequency): MantraItem =

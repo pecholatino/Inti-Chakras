@@ -7,6 +7,7 @@ import com.example.model.ChakraAudioStyle
 import com.example.model.ChakraCatalog
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
+import com.example.model.QuickTreatmentCatalog
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
 import com.example.model.VitalJourneyMode
@@ -146,6 +147,12 @@ class TherapistAssistantEngine(context: Context) {
               description =
                 "Indicaciones breves y prácticas para el terapeuta (respiración, postura, audífonos, luz ambiental).",
             ),
+          "quickTreatmentId" to
+            Schema.string(
+              description =
+                "Si el caso coincide con uno de los 10 Protocolos Rápidos offline de Inti Chakras, pon su ID exacto (ej. qt_presion_arterial). Si requiere un protocolo diferente a medida, déjalo null.",
+              nullable = true,
+            ),
         ),
       optionalProperties =
         listOf(
@@ -159,6 +166,7 @@ class TherapistAssistantEngine(context: Context) {
           "voiceRepeatSeconds",
           "mantraId",
           "sessionTips",
+          "quickTreatmentId",
         ),
     )
 
@@ -190,6 +198,10 @@ class TherapistAssistantEngine(context: Context) {
       ChakraCatalog.sacredMantras.joinToString("\n") { m ->
         "- ${m.id}: ${m.title} — ${m.meaning}"
       }
+    val quickTreatmentsText =
+      QuickTreatmentCatalog.all.joinToString("\n") { qt ->
+        "- ${qt.id} (#${qt.number} ${qt.title}): ${qt.shortFocus} [${qt.hzBadge}, ${qt.soundBadge}, ${qt.durationBadge}]"
+      }
     content {
       text(
         """
@@ -199,7 +211,10 @@ class TherapistAssistantEngine(context: Context) {
         REGLAS CLAVE:
         1. Responde SIEMPRE en español claro, cálido, profesional y conciso (máximo 4-5 frases en assistantReply).
         2. NUNCA emitas diagnósticos médicos ni sustituyas atención médica. Enmarca siempre el protocolo como apoyo complementario de relajación y bienestar holístico. Si el usuario menciona emergencias médicas, dolor agudo severo, crisis psiquiátrica o síntomas graves, recomienda evaluación médica prioritaria junto con un acompañamiento suave si aplica.
-        3. Recomienda ÚNICAMENTE programas, frecuencias, modos de sonido y parámetros que existen realmente en Inti Chakras:
+        3. PRIMERO verifica si los síntomas coinciden con alguno de los **10 PROTOCOLOS RÁPIDOS PREPROGRAMADOS OFFLINE**:
+        $quickTreatmentsText
+           - Si coincide bien con uno de estos 10: recomiéndalo explícitamente por su número y nombre (ej. "Para esto tienes listo el Protocolo Rápido #2: Presión Arterial y Calma Cardiovascular"), llena `quickTreatmentId` con su ID exacto (ej. "qt_presion_arterial") y ajusta todos los demás campos de `protocol` para que coincidan con ese protocolo.
+           - Si el caso requiere otro enfoque específico (ej. Armonización Vital de 7 Chakras, Chakra Garganta 741 Hz para expresión, Tercer Ojo 852 Hz o Corona 963 Hz), deja `quickTreatmentId = null` y diseña el protocolo exacto usando el catálogo completo abajo.
 
         PROGRAMAS DISPONIBLES:
         A) CHAKRA (sesión enfocada en una frecuencia/chakra puntual):
@@ -416,6 +431,8 @@ class TherapistAssistantEngine(context: Context) {
     val title =
       obj.optString("title").takeIf { it.isNotBlank() } ?: "Protocolo Sugerido Inti Chakras"
     val tips = obj.optString("sessionTips").trim()
+    val rawQuickId = obj.optString("quickTreatmentId").takeIf { it.isNotBlank() && it != "null" }
+    val matchedQuick = QuickTreatmentCatalog.findById(rawQuickId)
 
     return RecommendedProtocol(
       title = title,
@@ -432,6 +449,7 @@ class TherapistAssistantEngine(context: Context) {
       mantraId = resolvedMantraId,
       recommendedPlaybackMode = playbackMode,
       sessionTips = tips,
+      quickTreatmentId = matchedQuick?.id,
     )
   }
 

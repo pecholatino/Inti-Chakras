@@ -32,6 +32,7 @@ import com.example.model.IntroVoiceKey
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
 import com.example.model.PlaybackMode
+import com.example.model.QuickTreatment
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
 import com.example.model.TherapyStage
@@ -2474,6 +2475,17 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       }
     }
     return protocol.programType
+  }
+
+  /**
+   * Loads one of the 10 pre-programmed 100% offline Quick Treatments into the target
+   * configuration screen without starting playback automatically.
+   */
+  fun applyQuickTreatment(treatment: QuickTreatment): RecommendedProgramType {
+    val result = applyRecommendedProtocol(treatment.toRecommendedProtocol())
+    _userBanner.value =
+      "⚡ Protocolo #${treatment.number} (${treatment.title}) listo. Revisa y pulsa Iniciar."
+    return result
   }
 
   override fun onCleared() {
