@@ -68,6 +68,7 @@ import com.example.ui.screens.MantraHubScreen
 import com.example.ui.screens.MantraHubTab
 import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.QrTestScreen
+import com.example.ui.screens.QuickTestsScreen
 import com.example.ui.screens.QuickTreatmentsScreen
 import com.example.ui.screens.RecordingScreen
 import com.example.ui.screens.SessionSelectScreen
@@ -97,6 +98,7 @@ object TutaKillaRoutes {
   const val LICENSE = "license"
   const val THERAPIST_ASSISTANT = "therapist_assistant"
   const val QUICK_TREATMENTS = "quick_treatments"
+  const val QUICK_TESTS = "quick_tests"
 }
 
 class MainActivity : ComponentActivity() {
@@ -228,6 +230,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenInfo = { navController.navigate(TutaKillaRoutes.INFO) },
+          onOpenQuickTests = { navController.navigate(TutaKillaRoutes.QUICK_TESTS) },
           onOpenQrTest = { navController.navigate(TutaKillaRoutes.QR_TEST) },
           onOpenLicense = {
             viewModel.refreshLicenseStatus()
@@ -595,6 +598,12 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         QrTestScreen(
           qrUrl = qrTestUrl,
           onUrlChange = { viewModel.updateQrTestUrl(it) },
+          onBack = { navController.popBackStack() },
+        )
+      }
+
+      composable(TutaKillaRoutes.QUICK_TESTS) {
+        QuickTestsScreen(
           onPlayQuickSolfeggioTone = { hz -> viewModel.playQuickSolfeggioTone(hz) },
           onPlayQuickSolfeggio8D = { hz -> viewModel.playQuickSolfeggio8D(hz) },
           onStopQuickTone = { viewModel.stopQuickTonePreview() },

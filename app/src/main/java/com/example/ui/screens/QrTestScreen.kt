@@ -42,8 +42,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -66,113 +64,26 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.licensing.UpdateChecker
-import com.example.model.ChakraCatalog
-import com.example.model.SessionType
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.theme.DeepNightCard
-import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
-import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.NightIndigoBg
-import com.example.ui.theme.RecordCoral
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
-import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-
-private enum class QuickVisualTest {
-  NONE,
-  FLICKER_67HZ,
-  CHAKRA_7_COLORS,
-  COLOR_SEQUENCE,
-}
 
 @Composable
 fun QrTestScreen(
   qrUrl: String,
   onUrlChange: (String) -> Unit,
-  onPlayQuickSolfeggioTone: (Int) -> Unit,
-  onPlayQuickSolfeggio8D: (Int) -> Unit,
-  onStopQuickTone: () -> Unit,
-  onStartQuickVitalTest: () -> Unit,
-  onStartQuickChakraTest: () -> Unit,
-  onStartQuickSessionTest: (SessionType) -> Unit,
   onBack: () -> Unit,
 ) {
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
-  var activeVisualTest by remember { mutableStateOf(QuickVisualTest.NONE) }
-  var visualTestColor by remember { mutableStateOf(NightIndigoBg) }
-  var visualTestLabel by remember { mutableStateOf("") }
   var showFullscreenQr by remember { mutableStateOf(false) }
-
-  DisposableEffect(Unit) {
-    onDispose { onStopQuickTone() }
-  }
-
-  LaunchedEffect(activeVisualTest) {
-    when (activeVisualTest) {
-      QuickVisualTest.FLICKER_67HZ -> {
-        val startMs = System.currentTimeMillis()
-        var lastMs = startMs
-        var phase = 0.0
-        while (activeVisualTest == QuickVisualTest.FLICKER_67HZ) {
-          val now = System.currentTimeMillis()
-          val elapsedSec = (now - startMs) / 1000.0
-          if (elapsedSec > 5.0) {
-            activeVisualTest = QuickVisualTest.NONE
-            break
-          }
-          var dt = (now - lastMs) / 1000.0
-          if (dt > 0.05 || dt < 0.0) dt = 0.016
-          lastMs = now
-          phase += 6.7 * dt
-          val pulso = if ((phase % 1.0) < 0.5) 1.0 else 0.45
-          val factor = ((1.0 - 0.55) + (0.55 * pulso)).coerceAtLeast(0.35)
-          visualTestColor =
-            Color(
-              (55 * factor).roundToInt(),
-              (70 * factor).roundToInt(),
-              (170 * factor).roundToInt(),
-            )
-          visualTestLabel = "👁️ Probando 6.7 Hz (${(5.0 - elapsedSec).roundToInt()}s)"
-          delay(16L)
-        }
-      }
-      QuickVisualTest.CHAKRA_7_COLORS -> {
-        for (chakra in ChakraCatalog.sevenChakras) {
-          if (activeVisualTest != QuickVisualTest.CHAKRA_7_COLORS) break
-          visualTestColor = chakra.color
-          visualTestLabel = "${chakra.emoji} ${chakra.hz} Hz • ${chakra.spanishName} (${chakra.bijaMantra})"
-          onPlayQuickSolfeggioTone(chakra.hz)
-          delay(1400L)
-        }
-        onStopQuickTone()
-        activeVisualTest = QuickVisualTest.NONE
-      }
-      QuickVisualTest.COLOR_SEQUENCE -> {
-        val steps =
-          listOf(
-            Color(255, 248, 214) to "⚡ BETA — Amarillo cálido",
-            Color(64, 224, 208) to "☁️ ALFA — Turquesa calma",
-            Color(63, 81, 181) to "💜 THETA — Índigo meditación",
-            Color(5, 8, 40) to "🌙 DELTA — Azul noche profundo",
-          )
-        for ((color, label) in steps) {
-          if (activeVisualTest != QuickVisualTest.COLOR_SEQUENCE) break
-          visualTestColor = color
-          visualTestLabel = label
-          delay(1000L)
-        }
-        activeVisualTest = QuickVisualTest.NONE
-      }
-      QuickVisualTest.NONE -> onStopQuickTone()
-    }
-  }
 
   val trimmedUrl = qrUrl.trim()
   val qrBitmap by
@@ -184,47 +95,6 @@ fun QrTestScreen(
           null
         }
     }
-
-  if (activeVisualTest != QuickVisualTest.NONE) {
-    Box(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .background(visualTestColor)
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .clickable {
-            onStopQuickTone()
-            activeVisualTest = QuickVisualTest.NONE
-          }
-          .padding(24.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Black.copy(alpha = 0.65f),
-      ) {
-        Column(
-          modifier = Modifier.padding(20.dp),
-          horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-          Text(
-            text = visualTestLabel,
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-          )
-          Spacer(modifier = Modifier.height(8.dp))
-          Text(
-            text = "Toca la pantalla para detener",
-            color = MoonGoldWarm,
-            fontSize = 13.sp,
-          )
-        }
-      }
-    }
-    return
-  }
 
   Box(
     modifier =
@@ -272,7 +142,7 @@ fun QrTestScreen(
         }
       }
 
-      // Card 1: Instant QR Code Sharing
+      // Dedicated QR Code Sharing card
       item {
         Surface(
           modifier = Modifier.fillMaxWidth(),
@@ -409,9 +279,19 @@ fun QrTestScreen(
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, HealingGreenDarkStart),
               ) {
-                Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = HealingGreenDarkStart, modifier = Modifier.size(17.dp))
+                Icon(
+                  Icons.Rounded.ContentPaste,
+                  contentDescription = null,
+                  tint = HealingGreenDarkStart,
+                  modifier = Modifier.size(17.dp),
+                )
                 Spacer(modifier = Modifier.width(5.dp))
-                Text("Pegar", color = HealingGreenDarkStart, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(
+                  "Pegar",
+                  color = HealingGreenDarkStart,
+                  fontSize = 13.sp,
+                  fontWeight = FontWeight.Bold,
+                )
               }
 
               if (trimmedUrl.isNotEmpty()) {
@@ -424,15 +304,27 @@ fun QrTestScreen(
                         type = "text/plain"
                         putExtra(Intent.EXTRA_TEXT, shareText)
                       }
-                    context.startActivity(Intent.createChooser(shareIntent, "Compartir INTI CHAKRAS"))
+                    context.startActivity(
+                      Intent.createChooser(shareIntent, "Compartir INTI CHAKRAS")
+                    )
                   },
                   modifier = Modifier.weight(1.2f).height(46.dp).testTag("btn_qr_compartir"),
                   shape = RoundedCornerShape(12.dp),
                   colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
                 ) {
-                  Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(17.dp))
+                  Icon(
+                    Icons.Rounded.Share,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(17.dp),
+                  )
                   Spacer(modifier = Modifier.width(5.dp))
-                  Text("Enviar enlace", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                  Text(
+                    "Enviar enlace",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                  )
                 }
               }
             }
@@ -453,104 +345,6 @@ fun QrTestScreen(
                 )
               }
             }
-          }
-        }
-      }
-
-      // Card 2: Quick Chakra + Tuta Killa Device Tests
-      item {
-        Surface(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(20.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.55f)),
-        ) {
-          Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Text(
-              text = "🧪 PRUEBAS RÁPIDAS (CHAKRAS Y TUTA KILLA)",
-              fontSize = 14.5.sp,
-              fontWeight = FontWeight.Black,
-              color = MoonGold,
-            )
-            Text(
-              text = "Verifica audio Solfeggio limpio, secuencia de 7 Chakras y curvas de 60 seg.",
-              fontSize = 12.sp,
-              color = Color(0xFFD6D9EE),
-            )
-
-            QuickTestButton(
-              label = "✨ TEST Armonización Vital (Todos los Chakras • 10s c/u)",
-              bgColor = MoonGold,
-              fgColor = DeepNightCard,
-              testTag = "btn_test_vital_harmony",
-              onClick = onStartQuickVitalTest,
-            )
-            QuickTestButton(
-              label = "🌈 Secuencia 7 Chakras (Luz + Tonos Solfeggio)",
-              bgColor = Color(0xFF8E24AA),
-              fgColor = Color.White,
-              testTag = "btn_test_7_chakras",
-              onClick = { activeVisualTest = QuickVisualTest.CHAKRA_7_COLORS },
-            )
-            QuickTestButton(
-              label = "🟡 TEST Chakra 528 Hz (60 seg)",
-              bgColor = Color(0xFFFDD835),
-              fgColor = Color(0xFF1A1405),
-              testTag = "btn_test_528_60",
-              onClick = onStartQuickChakraTest,
-            )
-            QuickTestButton(
-              label = "🔔 Probar tono puro 528 Hz (5 seg)",
-              bgColor = Color.White,
-              fgColor = Color.Black,
-              testTag = "btn_test_tono_528",
-              onClick = { onPlayQuickSolfeggioTone(528) },
-            )
-            QuickTestButton(
-              label = "🌀 Probar 8D Envolvente 528 Hz (8 seg • Audífonos)",
-              bgColor = Color(0xFF00ACC1),
-              fgColor = Color.White,
-              testTag = "btn_test_8d_528",
-              onClick = { onPlayQuickSolfeggio8D(528) },
-            )
-            QuickTestButton(
-              label = "🌙 TEST Tuta Killa Sueño (60 seg)",
-              bgColor = RecordCoral,
-              fgColor = Color.White,
-              testTag = "btn_test_suenio_60",
-              onClick = { onStartQuickSessionTest(SessionType.SUENIO) },
-            )
-            QuickTestButton(
-              label = "💙 TEST Antiestrés (60 seg)",
-              bgColor = RecordCoral,
-              fgColor = Color.White,
-              testTag = "btn_test_estres_60",
-              onClick = { onStartQuickSessionTest(SessionType.ESTRES) },
-            )
-            QuickTestButton(
-              label = "🌿 TEST Bienestar (60 seg)",
-              bgColor = RecordCoral,
-              fgColor = Color.White,
-              testTag = "btn_test_bienestar_60",
-              onClick = { onStartQuickSessionTest(SessionType.BIENESTAR) },
-            )
-            QuickTestButton(
-              label = "👁️ Probar parpadeo 6.7 Hz (5 seg)",
-              bgColor = Color(0xFFE2E8F0),
-              fgColor = Color.Black,
-              testTag = "btn_test_67hz",
-              onClick = { activeVisualTest = QuickVisualTest.FLICKER_67HZ },
-            )
-            QuickTestButton(
-              label = "🎨 Secuencia colores Beta → Delta",
-              bgColor = HealingGreenDarkEnd,
-              fgColor = Color.White,
-              testTag = "btn_test_colores",
-              onClick = { activeVisualTest = QuickVisualTest.COLOR_SEQUENCE },
-            )
           }
         }
       }
@@ -598,29 +392,6 @@ fun QrTestScreen(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun QuickTestButton(
-  label: String,
-  bgColor: Color,
-  fgColor: Color,
-  testTag: String,
-  onClick: () -> Unit,
-) {
-  Button(
-    onClick = onClick,
-    modifier = Modifier.fillMaxWidth().height(48.dp).testTag(testTag),
-    shape = RoundedCornerShape(12.dp),
-    colors = ButtonDefaults.buttonColors(containerColor = bgColor, contentColor = fgColor),
-  ) {
-    Text(
-      text = label,
-      fontSize = 13.sp,
-      fontWeight = FontWeight.ExtraBold,
-      textAlign = TextAlign.Center,
-    )
   }
 }
 

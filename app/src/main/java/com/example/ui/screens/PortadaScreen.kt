@@ -8,9 +8,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -39,6 +44,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
@@ -53,6 +59,7 @@ import com.example.ui.theme.RecordCoral
 import com.example.ui.theme.SlateCardSurface
 import com.example.ui.theme.SuccessEmerald
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
@@ -63,6 +70,7 @@ fun PortadaScreen(
   onOpenMantras: () -> Unit,
   onOpenTutaKillaHub: () -> Unit,
   onOpenInfo: () -> Unit,
+  onOpenQuickTests: () -> Unit,
   onOpenQrTest: () -> Unit,
   onOpenLicense: () -> Unit,
 ) {
@@ -180,25 +188,55 @@ fun PortadaScreen(
           textAlign = TextAlign.Center,
         )
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(10.dp))
 
-        // Clean Portada layout with flagship ARMONIZACIÓN VITAL card
         Column(
           modifier = Modifier.fillMaxWidth(),
-          verticalArrangement = Arrangement.spacedBy(7.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          PortadaVitalHeroCard(
-            onClick = onOpenVitalHarmony,
-          )
-
-          PortadaQuickTreatmentsCard(
+          // 1st Hero Card: 10 Tratamientos Rápidos (equal size with 2nd card)
+          PortadaHeroFeatureCard(
+            emoji = "⚡",
+            eyebrow = "ACCESO INMEDIATO",
+            badgeText = "SIN INTERNET",
+            badgeColor = Color(0xFF86EFAC),
+            title = "10 TRATAMIENTOS RÁPIDOS",
+            titleColor = Color(0xFFA7F3D0),
+            subtitle = "Dolor, presión, estrés, sueño, amor y vitalidad",
+            containerColor = Color(0xFF15292B),
+            accentStart = SuccessEmerald,
+            accentEnd = MoonGold,
+            testTag = "card_tratamientos_rapidos",
             onClick = onOpenQuickTreatments,
           )
 
-          PortadaAiAssistantCard(
+          // 2nd Hero Card: Asistente Terapéutico IA (exact same size & structure)
+          PortadaHeroFeatureCard(
+            emoji = "🤖",
+            eyebrow = "GUÍA TERAPÉUTICA",
+            badgeText = "AUTO",
+            badgeColor = MoonGold,
+            title = "ASISTENTE TERAPÉUTICO IA",
+            titleColor = Color(0xFF99F6E4),
+            subtitle = "Describe síntomas • Sugiere y configura tu sesión",
+            containerColor = Color(0xFF17263F),
+            accentStart = Color(0xFF40E0D0),
+            accentEnd = MoonGold,
+            testTag = "card_asistente_ia",
             onClick = onOpenTherapistAssistant,
           )
 
+          // 3rd Card: Armonización Vital (same size & visual style as the lower cards)
+          PortadaCategoryCard(
+            emoji = "✨",
+            title = "ARMONIZACIÓN VITAL",
+            subtitle = "Todos los Chakras • Sanación y energización total",
+            accentColor = MoonGold,
+            testTag = "card_armonizacion_vital",
+            onClick = onOpenVitalHarmony,
+          )
+
+          // 4th Card: 7 Chakras y Solfeggio
           PortadaCategoryCard(
             emoji = "🌈",
             title = "7 CHAKRAS Y SOLFEGGIO",
@@ -208,6 +246,7 @@ fun PortadaScreen(
             onClick = onOpenChakras,
           )
 
+          // 5th Card: Mantras y Mi Voz
           PortadaCategoryCard(
             emoji = "🕉️",
             title = "MANTRAS Y MI VOZ",
@@ -217,6 +256,7 @@ fun PortadaScreen(
             onClick = onOpenMantras,
           )
 
+          // 6th Card: Tuta Killa • Sueño y Calma
           PortadaCategoryCard(
             emoji = "🌙",
             title = "TUTA KILLA • SUEÑO Y CALMA",
@@ -226,13 +266,14 @@ fun PortadaScreen(
             onClick = onOpenTutaKillaHub,
           )
 
+          // 7th Card: Guía de uso
           PortadaInfoCard(
             onClick = onOpenInfo,
           )
         }
       }
 
-      Spacer(modifier = Modifier.height(8.dp))
+      Spacer(modifier = Modifier.height(10.dp))
 
       Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -245,16 +286,16 @@ fun PortadaScreen(
           color = CreamText.copy(alpha = 0.85f),
           textAlign = TextAlign.Center,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(6.dp))
         val licenseAccent =
           when (licenseStatus.tier) {
             EffectiveTier.EXPIRED -> RecordCoral
             EffectiveTier.PAID_PRO, EffectiveTier.PAID_BASIC -> SuccessEmerald
             EffectiveTier.TRIAL_PRO -> MoonGold
           }
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Surface(
             modifier =
@@ -274,6 +315,26 @@ fun PortadaScreen(
               color =
                 if (licenseStatus.tier == EffectiveTier.EXPIRED) Color(0xFFFFD5DC)
                 else licenseAccent,
+              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            )
+          }
+
+          Surface(
+            modifier =
+              Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(onClick = onOpenQuickTests)
+                .testTag("btn_portada_pruebas"),
+            shape = CircleShape,
+            color = Color(0xFF38BDF8).copy(alpha = 0.14f),
+            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.52f)),
+          ) {
+            Text(
+              text = "🧪 Pruebas",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFFBAE6FD),
               modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
             )
           }
@@ -325,205 +386,110 @@ fun PortadaScreen(
 }
 
 @Composable
-private fun PortadaVitalHeroCard(onClick: () -> Unit) {
-  val rainbowBrush =
-    Brush.verticalGradient(
-      colors = ChakraCatalog.sevenChakras.map { it.color }
-    )
+private fun PortadaHeroFeatureCard(
+  emoji: String,
+  eyebrow: String,
+  badgeText: String,
+  badgeColor: Color,
+  title: String,
+  titleColor: Color,
+  subtitle: String,
+  containerColor: Color,
+  accentStart: Color,
+  accentEnd: Color,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  val accentBrush = Brush.verticalGradient(colors = listOf(accentStart, accentEnd))
   Surface(
     modifier =
       Modifier
         .fillMaxWidth()
+        .defaultMinSize(minHeight = 76.dp)
         .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(14.dp))
+        .clip(RoundedCornerShape(15.dp))
         .clickable(onClick = onClick)
-        .testTag("card_armonizacion_vital"),
-    shape = RoundedCornerShape(14.dp),
-    color = Color(0xFF232B52),
+        .testTag(testTag),
+    shape = RoundedCornerShape(15.dp),
+    color = containerColor,
     shadowElevation = 6.dp,
-    border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.65f)),
+    border = BorderStroke(1.2.dp, accentStart.copy(alpha = 0.58f)),
   ) {
     Row(
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Box(
         modifier =
           Modifier
             .width(5.dp)
-            .height(58.dp)
-            .background(rainbowBrush)
+            .fillMaxHeight()
+            .background(accentBrush)
       )
       Row(
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(text = "✨", fontSize = 23.sp)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column {
-          Text(
-            text = "ARMONIZACIÓN VITAL",
-            fontSize = 15.5.sp,
-            fontWeight = FontWeight.Black,
-            letterSpacing = 0.8.sp,
-            color = MoonGold,
-          )
-          Spacer(modifier = Modifier.height(1.dp))
-          Text(
-            text = "Todos los Chakras • Sanación y energización total",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = CreamText,
-          )
+        Surface(
+          modifier = Modifier.size(40.dp),
+          shape = RoundedCornerShape(11.dp),
+          color = accentStart.copy(alpha = 0.16f),
+          border = BorderStroke(1.dp, accentStart.copy(alpha = 0.38f)),
+        ) {
+          Box(contentAlignment = Alignment.Center) {
+            Text(text = emoji, fontSize = 20.sp)
+          }
         }
-      }
-    }
-  }
-}
-
-@Composable
-private fun PortadaQuickTreatmentsCard(onClick: () -> Unit) {
-  val emeraldGoldBrush =
-    Brush.verticalGradient(
-      colors = listOf(SuccessEmerald, MoonGold)
-    )
-  Surface(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick)
-        .testTag("card_tratamientos_rapidos"),
-    shape = RoundedCornerShape(14.dp),
-    color = Color(0xFF172D2B),
-    shadowElevation = 5.dp,
-    border = BorderStroke(1.2.dp, SuccessEmerald.copy(alpha = 0.65f)),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .width(5.dp)
-            .height(58.dp)
-            .background(emeraldGoldBrush)
-      )
-      Row(
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(text = "⚡", fontSize = 22.sp)
         Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
+        Column(
+          modifier = Modifier.weight(1f),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
           Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Text(
-              text = "10 TRATAMIENTOS RÁPIDOS",
-              fontSize = 14.sp,
-              fontWeight = FontWeight.Black,
-              letterSpacing = 0.5.sp,
-              color = SuccessEmerald,
+              text = eyebrow,
+              fontSize = 9.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 1.1.sp,
+              color = CreamText.copy(alpha = 0.72f),
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
             )
             Surface(
               shape = CircleShape,
-              color = SuccessEmerald.copy(alpha = 0.18f),
-              border = BorderStroke(0.8.dp, SuccessEmerald.copy(alpha = 0.65f)),
+              color = badgeColor.copy(alpha = 0.16f),
+              border = BorderStroke(0.8.dp, badgeColor.copy(alpha = 0.55f)),
             ) {
               Text(
-                text = "SIN INTERNET",
+                text = badgeText,
                 fontSize = 8.5.sp,
                 fontWeight = FontWeight.Black,
-                color = Color(0xFFB9F6CA),
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                letterSpacing = 0.5.sp,
+                color = badgeColor,
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
               )
             }
           }
-          Spacer(modifier = Modifier.height(1.dp))
           Text(
-            text = "Dolor, presión, estrés, sueño, amor, dinero y vitalidad",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = CreamText,
+            text = title,
+            fontSize = 14.5.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.4.sp,
+            color = titleColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
-        }
-      }
-    }
-  }
-}
-
-@Composable
-private fun PortadaAiAssistantCard(onClick: () -> Unit) {
-  val aiAccentBrush =
-    Brush.verticalGradient(
-      colors = listOf(Color(0xFF40E0D0), MoonGold)
-    )
-  Surface(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .minimumInteractiveComponentSize()
-        .clip(RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick)
-        .testTag("card_asistente_ia"),
-    shape = RoundedCornerShape(14.dp),
-    color = Color(0xFF1A2A48),
-    shadowElevation = 5.dp,
-    border = BorderStroke(1.2.dp, Color(0xFF40E0D0).copy(alpha = 0.65f)),
-  ) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Box(
-        modifier =
-          Modifier
-            .width(5.dp)
-            .height(56.dp)
-            .background(aiAccentBrush)
-      )
-      Row(
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Text(text = "🤖", fontSize = 22.sp)
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-          Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            Text(
-              text = "ASISTENTE TERAPÉUTICO IA",
-              fontSize = 14.5.sp,
-              fontWeight = FontWeight.Black,
-              letterSpacing = 0.6.sp,
-              color = Color(0xFF99F6E4),
-            )
-            Surface(
-              shape = CircleShape,
-              color = MoonGold.copy(alpha = 0.22f),
-              border = BorderStroke(0.8.dp, MoonGold.copy(alpha = 0.65f)),
-            ) {
-              Text(
-                text = "AUTO",
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Black,
-                color = MoonGold,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-              )
-            }
-          }
-          Spacer(modifier = Modifier.height(1.dp))
           Text(
-            text = "Describe síntomas • Sugiere y configura tu sesión",
+            text = subtitle,
             fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = CreamText,
+            fontWeight = FontWeight.Medium,
+            color = CreamText.copy(alpha = 0.92f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
