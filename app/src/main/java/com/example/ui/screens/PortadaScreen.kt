@@ -225,7 +225,7 @@ fun PortadaScreen(
             title = "ASISTENTE TERAPÉUTICO IA",
             titleColor = if (canUseAi) Color(0xFF99F6E4) else MoonGoldWarm,
             subtitle =
-              if (canUseAi) "Describe síntomas • Sugiere y configura tu sesión"
+              if (canUseAi) "Describe desequilibrio • Sugiere y configura tu sesión"
               else "Toca para activar Plan PRO y desbloquear la Guía IA",
             containerColor = if (canUseAi) Color(0xFF17263F) else Color(0xFF1B1F35),
             accentStart = if (canUseAi) Color(0xFF40E0D0) else MoonGoldWarm,
@@ -234,7 +234,7 @@ fun PortadaScreen(
             onClick = onOpenTherapistAssistant,
           )
 
-          // Symmetrical 2-column B2B2C Patient Prescription & Patient Mode cards
+          // Symmetrical 2-column B2B2C Consultante Daily Guide & Mode cards
           Row(
             modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -246,8 +246,8 @@ fun PortadaScreen(
                 if (canUseAi) "$therapistCreditsRemaining envíos"
                 else "SOLO PRO",
               badgeColor = if (canUseAi) MoonGold else RecordCoral,
-              title = "ENVIAR A PACIENTE",
-              subtitle = "Crear QR con dosis",
+              title = "ENVIAR A CONSULTANTE",
+              subtitle = "Crear guía diaria QR",
               accentColor = Color(0xFF38BDF8),
               testTag = "card_enviar_paciente",
               onClick = onOpenPatientPlanGenerator,
@@ -256,13 +256,13 @@ fun PortadaScreen(
             val hasPatientDoses = (patientPlanDosesRemaining ?: 0) > 0
             PortadaCompactDualCard(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              emoji = "🩺",
+              emoji = "🌿",
               badgeText =
-                if (hasPatientDoses) "$patientPlanDosesRemaining dosis"
+                if (hasPatientDoses) "$patientPlanDosesRemaining sesiones"
                 else "ESCANEAR QR",
               badgeColor = if (hasPatientDoses) SuccessEmerald else Color(0xFF86EFAC),
-              title = "MODO PACIENTE",
-              subtitle = if (hasPatientDoses) "Iniciar mi dosis hoy" else "Recibir plan y voz",
+              title = "MODO CONSULTANTE",
+              subtitle = if (hasPatientDoses) "Iniciar mi sesión hoy" else "Recibir guía y voz",
               accentColor = SuccessEmerald,
               testTag = "card_modo_paciente",
               onClick = onOpenPatientMode,

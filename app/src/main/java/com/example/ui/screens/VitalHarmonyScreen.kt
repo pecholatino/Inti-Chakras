@@ -550,7 +550,7 @@ fun VitalHarmonyScreen(
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = "🎙️ Voz guía de sanación al iniciar",
+                text = "🎙️ Voz guía de bienestar al iniciar y cerrar",
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -810,15 +810,15 @@ fun VitalHarmonyScreen(
         ) {
           Text(
             text =
-              if (canSendToPatient) "📲 Enviar esta Armonización a Paciente (QR)"
-              else "🔒 Enviar a Paciente por QR (Plan PRO)",
+              if (canSendToPatient) "📲 Enviar esta Armonización a Consultante (QR)"
+              else "🔒 Enviar a Consultante por QR (Plan PRO)",
             color = Color(0xFFBAE6FD),
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
           )
           Text(
-            text = "Prepara la receta digital con el número de dosis para casa",
+            text = "Prepara la guía diaria digital con el número de sesiones para casa",
             color = CreamText.copy(alpha = 0.78f),
             fontSize = 11.sp,
             textAlign = TextAlign.Center,

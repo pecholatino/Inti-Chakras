@@ -85,78 +85,82 @@ enum class IntroVoiceKey(
   val spokenScript: String,
 ) {
   PURE_SOLFEGGIO(
-    cacheFileName = "intro_v1_pure.wav",
+    cacheFileName = "intro_v2_pure.wav",
     soundDescriptor = "Sonido Puro Solfeggio",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Ahora comienza el sonido puro Solfeggio... " +
-        "Deja que su vibración limpie cada célula de tu ser... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo, soltando cualquier tensión. " +
+        "Ahora comienza el sonido puro Solfeggio. " +
+        "Deja que su vibración armonice cada célula de tu ser, en cuerpo, mente y espíritu. " +
+        "Disfruta este momento para ti.",
   ),
   SOLFEGGIO_BINAURAL(
-    cacheFileName = "intro_v1_binaural.wav",
+    cacheFileName = "intro_v2_binaural.wav",
     soundDescriptor = "Sonido Binaural",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Ahora comienza el sonido binaural en perfecta armonía... " +
-        "Siente cómo tu mente entra en calma profunda... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo, soltando cualquier tensión. " +
+        "Ahora comienza el sonido binaural en perfecta armonía. " +
+        "Siente cómo tu mente entra en una quietud profunda y serena. " +
+        "Disfruta este momento para ti.",
   ),
   SOLFEGGIO_8D(
-    cacheFileName = "intro_v1_8d.wav",
+    cacheFileName = "intro_v2_8d.wav",
     soundDescriptor = "Sonido Biofónico Total 8D",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Ahora te envuelve el sonido biofónico total en ocho D... " +
-        "Siente la energía rodearte por completo... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo, soltando cualquier tensión. " +
+        "Ahora te envuelve el sonido biofónico en ocho D. " +
+        "Siente su suave movimiento rodeándote por completo, trayendo paz a tu mente y tu cuerpo. " +
+        "Disfruta este momento para ti.",
   ),
   VITAL_PURE(
-    cacheFileName = "intro_v1_vital_pure.wav",
+    cacheFileName = "intro_v2_vital_pure.wav",
     soundDescriptor = "Armonización Vital • Sonido Puro",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Iniciamos tu armonización vital de todos los chakras, con sonido puro Solfeggio... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo. " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido puro Solfeggio. " +
+        "Permite que esta energía equilibre tu mente, tu cuerpo y tu espíritu. " +
+        "Disfruta este momento para ti.",
   ),
   VITAL_BINAURAL(
-    cacheFileName = "intro_v1_vital_binaural.wav",
+    cacheFileName = "intro_v2_vital_binaural.wav",
     soundDescriptor = "Armonización Vital • Sonido Binaural",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Iniciamos tu armonización vital de todos los chakras, con sonido binaural... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo. " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido binaural. " +
+        "Permite que esta energía equilibre tu mente, tu cuerpo y tu espíritu. " +
+        "Disfruta este momento para ti.",
   ),
   VITAL_8D(
-    cacheFileName = "intro_v1_vital_8d.wav",
+    cacheFileName = "intro_v2_vital_8d.wav",
     soundDescriptor = "Armonización Vital • Sonido Biofónico Total 8D",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Iniciamos tu armonización vital de todos los chakras, con sonido biofónico total en ocho D... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo. " +
+        "Iniciamos tu armonización vital de todos los chakras, con sonido envolvente en ocho D. " +
+        "Permite que esta energía equilibre tu mente, tu cuerpo y tu espíritu. " +
+        "Disfruta este momento para ti.",
   ),
   TUTA_KILLA_BINAURAL(
-    cacheFileName = "intro_v1_tutakilla.wav",
+    cacheFileName = "intro_v2_tutakilla.wav",
     soundDescriptor = "Sonido Binaural Tuta Killa",
     spokenScript =
-      "Por favor, cierra tus ojos... y sin importar lo que pase, no los abras... " +
-        "Respira lento... y profundo... " +
-        "Ahora te acompaña el sonido binaural de Tuta Killa... " +
-        "Suelta toda tensión... " +
-        "y notarás los cambios inmediatos en tu mente, cuerpo y espíritu... " +
-        "Disfruta tu momento de sanación.",
+      "Por favor, cierra suavemente tus ojos, y descansa en calma. " +
+        "Respira lento y profundo, soltando el ritmo del día. " +
+        "Ahora te acompaña el sonido binaural de Tuta Killa. " +
+        "Entrega tu descanso a esta serenidad profunda. " +
+        "Disfruta este momento para ti.",
+  ),
+  SESSION_CLOSING(
+    cacheFileName = "closing_v2.wav",
+    soundDescriptor = "Cierre suave de la sesión",
+    spokenScript =
+      "Tu sesión de armonización ha concluido. " +
+        "Respira profundo una vez más, y agradece a tu cuerpo por este espacio de calma y bienestar. " +
+        "Mueve suavemente tus manos y tus pies, y cuando te sientas listo, abre poco a poco tus ojos en paz.",
   );
 
   companion object {

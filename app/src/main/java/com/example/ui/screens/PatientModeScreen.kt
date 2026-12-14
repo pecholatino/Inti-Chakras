@@ -203,7 +203,7 @@ fun PatientModeScreen(
             border = BorderStroke(1.dp, Color(0xFF40E0D0).copy(alpha = 0.45f)),
           ) {
             Text(
-              text = "🩺 MODO PACIENTE",
+              text = "🌿 MODO CONSULTANTE",
               color = Color(0xFF99F6E4),
               fontSize = 11.sp,
               fontWeight = FontWeight.Black,
@@ -227,9 +227,9 @@ fun PatientModeScreen(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-              Text(text = "💊", fontSize = 38.sp)
+              Text(text = "🌿", fontSize = 38.sp)
               Text(
-                text = "TU TRATAMIENTO DIARIO",
+                text = "TU GUÍA DIARIA",
                 color = MoonGold,
                 fontSize = 17.sp,
                 fontWeight = FontWeight.Black,
@@ -237,7 +237,7 @@ fun PatientModeScreen(
               )
               Text(
                 text =
-                  "Escanea el código QR generado por tu naturópata o pega el código que recibiste por WhatsApp para cargar tu plan personalizado.",
+                  "Escanea el código QR generado por tu naturópata o pega el código que recibiste por WhatsApp para cargar tu guía diaria personalizada.",
                 color = CreamText,
                 fontSize = 13.sp,
                 lineHeight = 19.sp,
@@ -333,7 +333,7 @@ fun PatientModeScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = SlateCardSurface),
               ) {
                 Text(
-                  text = "Cargar mi Plan de Tratamiento",
+                  text = "Cargar mi Guía Diaria",
                   color = MoonGold,
                   fontSize = 14.sp,
                   fontWeight = FontWeight.Black,
@@ -383,7 +383,7 @@ fun PatientModeScreen(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(
-                  text = "Prescrito por: ${rx.therapistName}",
+                  text = "Acompañamiento de: ${rx.therapistName}",
                   color = Color(0xFF99F6E4),
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Bold,
@@ -469,9 +469,9 @@ fun PatientModeScreen(
               Text(
                 text =
                   when {
-                    activePlan.dosesRemaining <= 0 -> "🎉 TRATAMIENTO COMPLETADO"
-                    isDateExpired -> "⏳ PERÍODO DEL PLAN FINALIZADO"
-                    else -> "💊 DOSIS RESTANTES: ${activePlan.dosesRemaining} DE ${rx.totalDoses}"
+                    activePlan.dosesRemaining <= 0 -> "🎉 GUÍA DIARIA COMPLETADA"
+                    isDateExpired -> "⏳ PERÍODO DE LA GUÍA FINALIZADO"
+                    else -> "✨ SESIONES RESTANTES: ${activePlan.dosesRemaining} DE ${rx.totalDoses}"
                   },
                 color = if (isLocked) Color(0xFFFFD5DC) else MoonGold,
                 fontSize = 15.sp,
@@ -817,7 +817,7 @@ fun PatientModeScreen(
                   Spacer(modifier = Modifier.height(2.dp))
                   Text(
                     text =
-                      "Dosis #${activePlan.nextDoseNumber} de ${rx.totalDoses}" +
+                      "Sesión #${activePlan.nextDoseNumber} de ${rx.totalDoses}" +
                         (if (hasPatientVoice) " • Con tu mantra grabado" else " • Luz + frecuencia"),
                     color = HealingGreenText.copy(alpha = 0.88f),
                     fontSize = 12.sp,
@@ -829,7 +829,7 @@ fun PatientModeScreen(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
               text =
-                "💡 Si interrumpes la sesión por una llamada antes de completarla, tu dosis no se pierde.",
+                "💡 Si interrumpes la sesión por una llamada antes de completarla, tu sesión no se descuenta.",
               color = MutedLavender,
               fontSize = 11.sp,
               textAlign = TextAlign.Center,
@@ -863,7 +863,7 @@ fun PatientModeScreen(
                 )
                 Text(
                   text =
-                    "Si grabaste tu mantra, sigue guardado en tu celular para cuando renueves tu tratamiento.",
+                    "Si grabaste tu mantra, sigue guardado en tu celular para cuando renueves tu guía diaria.",
                   color = MutedLavender,
                   fontSize = 11.5.sp,
                   textAlign = TextAlign.Center,
@@ -915,7 +915,7 @@ fun PatientModeScreen(
               border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
             ) {
               Text(
-                text = "📷 Escanear o cargar un nuevo Plan QR",
+                text = "📷 Escanear o cargar una nueva Guía Diaria QR",
                 color = MutedLavender,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -945,7 +945,7 @@ fun PatientModeScreen(
       onDismissRequest = { showImportNewPlanDialog = false },
       containerColor = DeepNightCard,
       titleContentColor = MoonGold,
-      title = { Text("📲 Cargar Plan / Renovación", fontWeight = FontWeight.Black) },
+      title = { Text("📲 Cargar Guía Diaria / Renovación", fontWeight = FontWeight.Black) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           Button(
@@ -1022,7 +1022,7 @@ fun PatientModeScreen(
       title = { Text("¿Volver a Modo Terapeuta?", fontWeight = FontWeight.Black) },
       text = {
         Text(
-          "Tu plan de paciente y las dosis restantes seguirán guardados por si vuelves a entrar a «Modo Paciente»."
+          "Tu guía diaria de consultante y las sesiones restantes seguirán guardadas por si vuelves a entrar a «Modo Consultante»."
         )
       },
       confirmButton = {

@@ -472,7 +472,7 @@ private fun QuickTreatmentDetailDialog(
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         DetailSection(
-          title = "🩺 ¿PARA QUÉ SIRVE?",
+          title = "🌿 ¿PARA QUÉ SIRVE?",
           body = treatment.whatIsItFor,
           accent = Color(0xFF40E0D0),
         )

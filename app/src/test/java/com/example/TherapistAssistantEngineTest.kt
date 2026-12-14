@@ -26,7 +26,7 @@ class TherapistAssistantEngineTest {
 
     var caught: Throwable? = null
     try {
-      engine.sendMessage("Paciente con estrés", emptyList(), 0)
+      engine.sendMessage("Consultante con estrés", emptyList(), 0)
     } catch (t: Throwable) {
       caught = t
     }
@@ -38,7 +38,7 @@ class TherapistAssistantEngineTest {
       TherapistAssistantEngine(context = context, apiKeyProvider = { "GEMINI_API_KEY_DEFAULT_VALUE" })
     var caughtDefault: Throwable? = null
     try {
-      engineWithDefault.sendMessage("Paciente con estrés", emptyList(), 0)
+      engineWithDefault.sendMessage("Consultante con estrés", emptyList(), 0)
     } catch (t: Throwable) {
       caughtDefault = t
     }

@@ -535,7 +535,7 @@ fun ChakraConfigScreen(
           ) {
             Column(modifier = Modifier.weight(1f)) {
               Text(
-                text = "🎙️ Voz guía relajante al iniciar",
+                text = "🎙️ Voz guía relajante al iniciar y cerrar",
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -778,15 +778,15 @@ fun ChakraConfigScreen(
           ) {
             Text(
               text =
-                if (canSendToPatient) "📲 Enviar este tratamiento a Paciente (QR)"
-                else "🔒 Enviar a Paciente por QR (Plan PRO)",
+                if (canSendToPatient) "📲 Enviar Guía Diaria a Consultante (QR)"
+                else "🔒 Enviar a Consultante por QR (Plan PRO)",
               color = Color(0xFFBAE6FD),
               fontSize = 13.5.sp,
               fontWeight = FontWeight.Bold,
               textAlign = TextAlign.Center,
             )
             Text(
-              text = "Configura cuántas dosis diarias llevará a casa",
+              text = "Configura cuántas sesiones diarias llevará a casa",
               color = CreamText.copy(alpha = 0.78f),
               fontSize = 11.sp,
               textAlign = TextAlign.Center,

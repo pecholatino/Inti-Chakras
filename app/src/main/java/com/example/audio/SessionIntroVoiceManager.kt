@@ -56,13 +56,13 @@ sealed interface PreparedIntroVoice {
 }
 
 /**
- * Provides soothing Spanish meditation intro voice clips at session start:
- * 1) If the user imported their own real human audio recording (MP3/WAV/M4A), plays it offline.
- * 2) When Firebase is configured in the APK, generates and caches a natural warm voice using
- *    Firebase AI Logic (`gemini-3.1-flash-tts-preview`) for instant offline replay thereafter.
- * 3) When an external build (e.g., GitHub Actions without `google-services.json`) has no
- *    Firebase configuration bundled, automatically uses Android's highest-quality local Spanish
- *    voice tuned to slow, warm meditative pacing with gentle breathing pauses — zero user setup.
+ * Provides warm, human-sounding Spanish meditation intro & closing voice clips:
+ * 1) If the user recorded/imported their own human audio (MP3/WAV/M4A), plays it offline.
+ * 2) When online with `GEMINI_API_KEY`, synthesizes a natural human female therapist voice via
+ *    Gemini TTS (`gemini-2.5-flash-preview-tts` + `speechConfig` voice `"Aoede"`) and caches WAV
+ *    locally for instant offline replay thereafter.
+ * 3) When offline without cached WAV, uses Android's highest-quality Spanish neural voice with
+ *    native un-shifted pitch (`1.0f`) and full-sentence prosody — avoiding robotic artifacts.
  */
 class SessionIntroVoiceManager(private val context: Context) {
 
@@ -144,8 +144,21 @@ class SessionIntroVoiceManager(private val context: Context) {
     apiKey: String,
     promptText: String,
   ): Pair<String, ByteArray>? {
-    val models = listOf("gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")
-    for (modelName in models) {
+    val attempts =
+      listOf(
+        "gemini-2.5-flash-preview-tts" to "Aoede",
+        "gemini-2.5-flash-preview-tts" to "Leda",
+        "gemini-2.5-pro-preview-tts" to "Aoede",
+      )
+    for ((modelName, voiceName) in attempts) {
+      val speechConfig =
+        JSONObject().put(
+          "voiceConfig",
+          JSONObject().put(
+            "prebuiltVoiceConfig",
+            JSONObject().put("voiceName", voiceName),
+          ),
+        )
       val payload =
         JSONObject()
           .put(
@@ -158,7 +171,9 @@ class SessionIntroVoiceManager(private val context: Context) {
           )
           .put(
             "generationConfig",
-            JSONObject().put("responseModalities", JSONArray().put("AUDIO")),
+            JSONObject()
+              .put("responseModalities", JSONArray().put("AUDIO"))
+              .put("speechConfig", speechConfig),
           )
       val request =
         Request.Builder()
@@ -177,7 +192,7 @@ class SessionIntroVoiceManager(private val context: Context) {
 
       val (code, bodyStr) = responsePair
       if (code !in 200..299 || bodyStr.isBlank()) {
-        Log.w(TAG, "Gemini TTS $modelName HTTP $code; trying fallback or local TTS")
+        Log.w(TAG, "Gemini TTS $modelName ($voiceName) HTTP $code; trying fallback")
         continue
       }
 
@@ -220,7 +235,7 @@ class SessionIntroVoiceManager(private val context: Context) {
    */
   suspend fun prepareIntroVoice(key: IntroVoiceKey): Result<PreparedIntroVoice> =
     withContext(Dispatchers.IO) {
-      if (hasCustomIntroAudio()) {
+      if (key != IntroVoiceKey.SESSION_CLOSING && hasCustomIntroAudio()) {
         return@withContext Result.success(
           PreparedIntroVoice.AudioFile(
             file = customIntroFile,
@@ -246,11 +261,18 @@ class SessionIntroVoiceManager(private val context: Context) {
       }
 
       try {
+        val styleNote =
+          if (key == IntroVoiceKey.SESSION_CLOSING) {
+            "Audio Style: Voz humana femenina latinoamericana real, muy cálida, dulce, " +
+              "serena y reconfortante, como una terapeuta holística cerrando una sesión con ternura. " +
+              "Entonación orgánica con pausas suaves para respirar, nada robótica ni rígida."
+          } else {
+            "Audio Style: Voz humana femenina latinoamericana real, cálida, cercana, dulce y " +
+              "profundamente relajante, como una maestra de meditación guiando en consulta. " +
+              "Habla con ritmo pausado, respiración natural y serenidad, sin tono de locutor ni robótico."
+          }
         val prompt =
-          "Habla en español latinoamericano con una voz humana femenina muy cálida, dulce, " +
-            "susurrante, pausada y profundamente relajante, como una maestra experta en " +
-            "meditación guiada y sanación holística. Respeta las pausas con serenidad y " +
-            "ternura. Lee únicamente el siguiente mensaje exacto, sin añadir ni quitar palabras:\n\n" +
+          "$styleNote\nLee exactamente el siguiente texto en español sin añadir ni cambiar palabras:\n\n" +
             key.spokenScript
 
         val audioPair =
@@ -484,9 +506,10 @@ class SessionIntroVoiceManager(private val context: Context) {
         }
       }
 
-      // Natural, warm, calm feminine cadence without metallic pitch/time-stretch distortion.
-      tts.setSpeechRate(0.86f)
-      tts.setPitch(1.03f)
+      // Preserve native un-shifted pitch (1.0f) and smooth calm rate (0.92f) so Android TTS
+      // stays natural and never introduces metallic/robotic pitch-shifting artifacts.
+      tts.setSpeechRate(0.92f)
+      tts.setPitch(1.0f)
     }.onFailure {
       Log.w(TAG, "Could not apply custom voice tuning to local TTS", it)
     }
@@ -558,9 +581,14 @@ class SessionIntroVoiceManager(private val context: Context) {
         isOtherFemale -> score += 100
       }
 
-      // Avoid generic legacy fallback packs like "es-us-language" when neural voices exist
-      if (lowerName.endsWith("-language")) {
-        score -= 70
+      // Avoid generic legacy/robotic fallback packs
+      if (
+        lowerName.endsWith("-language") ||
+          "compact" in lowerName ||
+          "espeak" in lowerName ||
+          "pico" in lowerName
+      ) {
+        score -= 120
       }
 
       // Favor Google's HD Neural/WaveNet network female voices when online (far smoother than local)
@@ -611,7 +639,8 @@ class SessionIntroVoiceManager(private val context: Context) {
       configureSoothingSpanishVoice(tts)
       val phrases =
         key.spokenScript
-          .split(Regex("(\\.\\.\\.|\\.)"))
+          .replace("...", ", ")
+          .split(Regex("[.!?]+"))
           .map { it.trim() }
           .filter { it.isNotEmpty() }
 
@@ -674,7 +703,7 @@ class SessionIntroVoiceManager(private val context: Context) {
         val utteranceId = "${batchId}_phrase_$index"
         tts.speak(phrase, mode, params, utteranceId)
         if (index < phrases.lastIndex) {
-          val pauseMs = if (index == phrases.lastIndex - 1) 1050L else 760L
+          val pauseMs = if (index == phrases.lastIndex - 1) 750L else 480L
           tts.playSilentUtterance(pauseMs, TextToSpeech.QUEUE_ADD, "${batchId}_pause_$index")
         }
       }

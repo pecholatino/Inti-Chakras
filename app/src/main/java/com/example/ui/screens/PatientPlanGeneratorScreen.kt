@@ -144,7 +144,7 @@ fun PatientPlanGeneratorScreen(
   val dosePresets = remember { listOf(3, 5, 7, 10, 14, 21, 30) }
   val validityOptions = remember {
     listOf(
-      0 to "Solo por dosis",
+      0 to "Solo por sesiones",
       7 to "7 días",
       10 to "10 días",
       15 to "15 días",
@@ -233,7 +233,7 @@ fun PatientPlanGeneratorScreen(
             ) {
               Text(
                 text =
-                  "💊 Saldo: ${packSummary.creditsRemaining} envíos · + Recargar",
+                  "🌿 Saldo: ${packSummary.creditsRemaining} guías · + Recargar",
                 color =
                   if (packSummary.creditsRemaining > 0) Color(0xFFA7F3D0)
                   else Color(0xFFFFD5DC),
@@ -260,14 +260,14 @@ fun PatientPlanGeneratorScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Text(
-              text = "💊 CREAR PLAN DOSIFICADO PARA PACIENTE",
+              text = "🌿 CREAR GUÍA DIARIA PARA CONSULTANTE",
               color = MoonGold,
               fontSize = 14.sp,
               fontWeight = FontWeight.Black,
             )
             Text(
               text =
-                "Configura el tratamiento y cuántas dosis/sesiones compró tu paciente. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz. Al terminar sus dosis, la app le pedirá renovar contigo.",
+                "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz. Al terminar sus sesiones, la app le invitará a renovar contigo.",
               color = CreamText,
               fontSize = 11.5.sp,
               lineHeight = 16.5.sp,
@@ -341,7 +341,7 @@ fun PatientPlanGeneratorScreen(
             DarkField(
               value = title,
               onValueChange = { title = it },
-              label = "Nombre del tratamiento para el paciente",
+              label = "Nombre de la guía diaria para el consultante",
               placeholder = "Ej. Alivio de Estrés y Calma 528 Hz",
               testTag = "input_rx_titulo",
             )
@@ -349,7 +349,7 @@ fun PatientPlanGeneratorScreen(
             DarkField(
               value = patientName,
               onValueChange = { patientName = it },
-              label = "Nombre del paciente (opcional)",
+              label = "Nombre del consultante (opcional)",
               placeholder = "Ej. María Pérez",
               testTag = "input_rx_paciente",
             )
@@ -357,7 +357,7 @@ fun PatientPlanGeneratorScreen(
             DarkField(
               value = mantraText,
               onValueChange = { mantraText = it },
-              label = "Mantra / frase para leer o grabar en el celular del paciente",
+              label = "Mantra / afirmación para leer o grabar en su celular",
               placeholder = "Ej. Respiro calma, mi cuerpo descansa en paz...",
               singleLine = false,
               maxLines = 3,
@@ -377,7 +377,7 @@ fun PatientPlanGeneratorScreen(
         }
       }
 
-      // Dose & Validity Card
+      // Session Count & Validity Card
       item {
         Surface(
           modifier = Modifier.fillMaxWidth(),
@@ -390,7 +390,7 @@ fun PatientPlanGeneratorScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Text(
-              text = "2. CANTIDAD DE DOSIS / SESIONES ACTIVADAS",
+              text = "2. CANTIDAD DE SESIONES DE LA GUÍA DIARIA",
               color = MoonGold,
               fontSize = 12.sp,
               fontWeight = FontWeight.Black,
@@ -407,7 +407,7 @@ fun PatientPlanGeneratorScreen(
                 border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
               ) {
                 Text(
-                  text = "💊 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
+                  text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
                   color = MoonGold,
                   fontSize = 17.sp,
                   fontWeight = FontWeight.Black,
@@ -427,7 +427,7 @@ fun PatientPlanGeneratorScreen(
                   border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.5f)),
                 ) {
                   Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Remove, contentDescription = "Menos dosis", tint = MoonGoldWarm)
+                    Icon(Icons.Rounded.Remove, contentDescription = "Menos sesiones", tint = MoonGoldWarm)
                   }
                 }
                 Surface(
@@ -441,7 +441,7 @@ fun PatientPlanGeneratorScreen(
                   border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.5f)),
                 ) {
                   Box(modifier = Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.Add, contentDescription = "Más dosis", tint = MoonGoldWarm)
+                    Icon(Icons.Rounded.Add, contentDescription = "Más sesiones", tint = MoonGoldWarm)
                   }
                 }
               }
@@ -464,7 +464,7 @@ fun PatientPlanGeneratorScreen(
                   border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
                 ) {
                   Text(
-                    text = "$d dosis",
+                    text = "$d ses.",
                     color = if (active) DeepNightCard else Color.White,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Black,
@@ -591,12 +591,12 @@ fun PatientPlanGeneratorScreen(
           Text(
             text =
               if (packSummary.creditsRemaining > 0) {
-                "GENERAR QR PARA PACIENTE (-1 envío)"
+                "GENERAR GUÍA QR PARA CONSULTANTE (-1 envío)"
               } else {
                 "RECARGAR PACK PARA ENVIAR"
               },
             color = Color.White,
-            fontSize = 14.sp,
+            fontSize = 13.5.sp,
             fontWeight = FontWeight.Black,
           )
         }
@@ -616,7 +616,7 @@ fun PatientPlanGeneratorScreen(
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(
-                text = "📋 PLANES GENERADOS RECIENTES (Reabrir gratis)",
+                text = "📋 GUÍAS DIARIAS RECIENTES (Reabrir gratis)",
                 color = MoonGoldWarm,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
@@ -648,7 +648,7 @@ fun PatientPlanGeneratorScreen(
                       )
                       Text(
                         text =
-                          "${item.totalDoses} dosis" +
+                          "${item.totalDoses} sesiones" +
                             (if (item.validDays > 0) " (${item.validDays} días)" else "") +
                             " • ID #${item.rxId}",
                         color = MutedLavender,
@@ -688,7 +688,7 @@ fun PatientPlanGeneratorScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(
-            text = "✅ PLAN LISTO PARA EL PACIENTE",
+            text = "✅ GUÍA DIARIA LISTA PARA EL CONSULTANTE",
             color = Color(0xFF111111),
             fontSize = 15.5.sp,
             fontWeight = FontWeight.Black,
@@ -696,7 +696,7 @@ fun PatientPlanGeneratorScreen(
           )
           if (rec != null) {
             Text(
-              text = "${rec.patientName} • ${rec.title} (${rec.totalDoses} dosis)",
+              text = "${rec.patientName} • ${rec.title} (${rec.totalDoses} sesiones)",
               color = Color(0xFF374151),
               fontSize = 12.5.sp,
               fontWeight = FontWeight.Bold,
@@ -723,7 +723,7 @@ fun PatientPlanGeneratorScreen(
           }
 
           Text(
-            text = "1. Pide al paciente abrir «Modo Paciente» → «Escanear QR».\n2. Ahí mismo graban su mantra con su propia voz.",
+            text = "1. Pide al consultante abrir «Modo Consultante» → «Escanear QR».\n2. Ahí mismo graban su mantra con su propia voz.",
             color = Color(0xFF4B5563),
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
@@ -757,19 +757,19 @@ fun PatientPlanGeneratorScreen(
                 val pTitle = rec?.title ?: title
                 val pDoses = rec?.totalDoses ?: totalDoses
                 val shareMsg =
-                  "☀️ *INTI CHAKRAS — Tu Plan Personalizado*\n" +
-                    "Prescrito por: *${therapistName.ifBlank { "Tu Terapeuta" }}*\n" +
-                    "• Tratamiento: *$pTitle*\n" +
-                    "• Sesiones activadas: *$pDoses dosis*\n" +
+                  "☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*\n" +
+                    "Acompañamiento de: *${therapistName.ifBlank { "Tu Naturópata" }}*\n" +
+                    "• Pauta: *$pTitle*\n" +
+                    "• Sesiones activadas: *$pDoses sesiones*\n" +
                     (if (guidanceNote.isNotBlank()) "• Indicaciones: ${guidanceNote.trim()}\n" else "") +
-                    "\n📲 Copia todo este mensaje o solo el código de abajo, abre *INTI CHAKRAS → Modo Paciente → Pegar código*:\n\n" +
+                    "\n📲 Copia todo este mensaje o solo el código de abajo, abre *INTI CHAKRAS → Modo Consultante → Pegar código*:\n\n" +
                     latestIssuedCode
                 val intent =
                   Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareMsg)
                   }
-                context.startActivity(Intent.createChooser(intent, "Enviar Plan al Paciente"))
+                context.startActivity(Intent.createChooser(intent, "Enviar Guía al Consultante"))
               },
               modifier = Modifier.weight(1.3f).height(46.dp),
               shape = RoundedCornerShape(12.dp),
@@ -812,7 +812,7 @@ fun PatientPlanGeneratorScreen(
           verticalArrangement = Arrangement.Center,
         ) {
           Text(
-            text = "Escanea este QR en el celular del paciente",
+            text = "Escanea este QR en el celular del consultante",
             color = Color.Black,
             fontSize = 17.sp,
             fontWeight = FontWeight.Black,
@@ -928,9 +928,9 @@ private fun PackRechargeDialog(
     titleContentColor = Color(0xFF111111),
     title = {
       Column {
-        Text("💊 Recargar Pack de Envíos", fontWeight = FontWeight.Black, fontSize = 17.sp)
+        Text("🌿 Recargar Pack de Guías", fontWeight = FontWeight.Black, fontSize = 17.sp)
         Text(
-          text = "Saldo actual: $currentCredits tratamientos • ID: $deviceCode",
+          text = "Saldo actual: $currentCredits guías • ID: $deviceCode",
           color = Color(0xFF4B5563),
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
@@ -981,7 +981,7 @@ private fun PackRechargeDialog(
         Button(
           onClick = {
             val msg =
-              "Hola, quiero recargar un *Pack de Tratamientos para Pacientes* en INTI CHAKRAS.\n" +
+              "Hola, quiero recargar un *Pack de Guías para Consultantes* en INTI CHAKRAS.\n" +
                 "• Mi código de teléfono: $deviceCode\n" +
                 "• Pack elegido: ${selectedPack.label}\n" +
                 "Por favor envíame los datos para activar la recarga."

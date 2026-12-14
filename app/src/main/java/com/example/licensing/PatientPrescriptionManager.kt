@@ -156,7 +156,7 @@ class PatientPrescriptionManager(private val context: Context) {
     val balance = prefs.getInt(KEY_CREDITS_REMAINING, 0).coerceAtLeast(0)
     if (balance <= 0) {
       return IssuePrescriptionResult.InsufficientCredits(
-        "No te quedan envíos disponibles en tu saldo. Recarga un Pack de Tratamientos por WhatsApp para enviar este plan."
+        "No te quedan envíos disponibles en tu saldo. Recarga un Pack de Guías por WhatsApp para enviar esta guía diaria."
       )
     }
 
@@ -185,7 +185,7 @@ class PatientPrescriptionManager(private val context: Context) {
       GeneratedPrescriptionRecord(
         rxId = cleanRx.rxId,
         encodedCode = encoded,
-        patientName = cleanRx.patientName.ifBlank { "Paciente" },
+        patientName = cleanRx.patientName.ifBlank { "Consultante" },
         title = cleanRx.title,
         totalDoses = cleanRx.totalDoses,
         validDays = cleanRx.validDays,
@@ -243,25 +243,25 @@ class PatientPrescriptionManager(private val context: Context) {
     return when (val decoded = PatientPrescriptionCodec.decode(rawInput)) {
       PatientPrescriptionCodec.DecodeOutcome.InvalidFormat ->
         ActivatePatientPlanResult.Rejected(
-          "No se reconoció un Plan de Paciente válido. Asegúrate de escanear el QR o pegar el código completo (ICRX1:...)."
+          "No se reconoció una Guía Diaria válida. Asegúrate de escanear el QR o pegar el código completo (ICRX1:...)."
         )
       PatientPrescriptionCodec.DecodeOutcome.TamperedOrWrongKey ->
         ActivatePatientPlanResult.Rejected(
-          "Este código de tratamiento está alterado o incompleto. Pide a tu terapeuta que lo envíe de nuevo."
+          "Este código de guía diaria está alterado o incompleto. Pide a tu naturópata que lo envíe de nuevo."
         )
       is PatientPrescriptionCodec.DecodeOutcome.Valid -> {
         val rx = decoded.prescription
         val current = currentPatientPlan()
         if (current != null && current.prescription.rxId == rx.rxId) {
           return ActivatePatientPlanResult.Rejected(
-            "Este mismo plan (#${rx.rxId}) ya está cargado en tu teléfono (${current.dosesRemaining} de ${rx.totalDoses} dosis restantes)."
+            "Esta misma guía (#${rx.rxId}) ya está cargada en tu teléfono (${current.dosesRemaining} de ${rx.totalDoses} sesiones restantes)."
           )
         }
         val usedRxIds =
           prefs.getStringSet(KEY_REDEEMED_RX_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
         if (usedRxIds.contains(rx.rxId)) {
           return ActivatePatientPlanResult.Rejected(
-            "Este código de plan (#${rx.rxId}) ya fue utilizado en este dispositivo. Pide a tu terapeuta un nuevo QR de renovación."
+            "Esta guía diaria (#${rx.rxId}) ya fue utilizada en este dispositivo. Pide a tu naturópata un nuevo QR de renovación."
           )
         }
         usedRxIds.add(rx.rxId)
@@ -281,7 +281,7 @@ class PatientPrescriptionManager(private val context: Context) {
         ActivatePatientPlanResult.Success(
           activePlan = activated,
           message =
-            "✅ ¡Plan cargado! ${rx.title} (${rx.totalDoses} sesiones). Puedes grabar tu mantra abajo o iniciar hoy.",
+            "✅ ¡Guía diaria cargada! ${rx.title} (${rx.totalDoses} sesiones). Puedes grabar tu mantra abajo o iniciar hoy.",
         )
       }
     }

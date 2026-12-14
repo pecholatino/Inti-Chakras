@@ -114,45 +114,45 @@ object TherapistQuickPrompts {
     listOf(
       QuickSymptomPrompt(
         emoji = "😰",
-        label = "Estrés y ansiedad",
+        label = "Estrés y agobio",
         promptText =
-          "El paciente llega con mucho estrés, opresión en el pecho y mente acelerada. ¿Qué protocolo recomiendas?",
+          "El consultante llega con mucho estrés, opresión en el pecho y mente acelerada. ¿Qué pauta holística recomiendas?",
       ),
       QuickSymptomPrompt(
         emoji = "🌙",
-        label = "Insomnio",
+        label = "Descanso nocturno",
         promptText =
-          "Paciente con dificultad para conciliar el sueño y despertares nocturnos. Sugiere el mejor tratamiento.",
+          "Consultante con dificultad para conciliar el sueño y despertares nocturnos. Sugiere el mejor acompañamiento.",
       ),
       QuickSymptomPrompt(
         emoji = "⚡",
         label = "Agotamiento vital",
         promptText =
-          "Paciente con cansancio profundo, baja energía y sensación de desbalance general.",
+          "Consultante con cansancio profundo, baja energía y sensación de desbalance general.",
       ),
       QuickSymptomPrompt(
         emoji = "💚",
         label = "Bloqueo emocional",
         promptText =
-          "Paciente atravesando tristeza, duelo o bloqueo afectivo que necesita abrir y calmar el corazón.",
+          "Consultante atravesando tristeza, duelo o bloqueo afectivo que necesita abrir y calmar el corazón.",
       ),
       QuickSymptomPrompt(
         emoji = "💚",
-        label = "Presión alta",
+        label = "Calma cardiovascular",
         promptText =
-          "Paciente con presión arterial alta por estrés, palpitaciones y tensión en el pecho.",
+          "Consultante con tensión elevada por estrés, pulso acelerado y sobrecarga emocional en el pecho.",
       ),
       QuickSymptomPrompt(
         emoji = "🪨",
-        label = "Dolor físico",
+        label = "Tensión física",
         promptText =
-          "Paciente con dolor de cabeza o tensión muscular fuerte en espalda y cuello.",
+          "Consultante con pesadez en la cabeza o tensión muscular fuerte en espalda y cuello.",
       ),
       QuickSymptomPrompt(
         emoji = "💰",
         label = "Prosperidad",
         promptText =
-          "Paciente con bloqueo financiero, miedo a la escasez e inseguridad para emprender.",
+          "Consultante con bloqueo financiero, miedo a la escasez e inseguridad para emprender.",
       ),
     )
 }
@@ -168,7 +168,7 @@ data class TherapistAssistantUiState(
         id = "welcome",
         isUser = false,
         text =
-          "Hola, soy tu Asistente Terapéutico de Inti Chakras. Describe cómo llega tu paciente (síntomas, estado emocional o meta de la sesión) y te sugeriré el protocolo más adecuado con sus frecuencias, sonido y duración para cargarlo con 1 toque.\n\nNota: Estas sugerencias son de bienestar holístico y relajación; tú siempre revisas y decides antes de iniciar.",
+          "Hola, soy tu Asistente Holístico de Inti Chakras. Describe cómo llega tu consultante (molestias, estado emocional, desequilibrio energético o meta de la sesión) y te sugeriré la pauta más adecuada con sus frecuencias, sonido y duración para cargarla con 1 toque.\n\nNota: Estas sugerencias son de bienestar naturopático y relajación; tú siempre revisas y decides antes de iniciar.",
       )
   }
 }

@@ -411,15 +411,15 @@ fun SessionSelectScreen(
           ) {
             Text(
               text =
-                if (canSendToPatient) "📲 Enviar este tratamiento a Paciente (QR)"
-                else "🔒 Enviar a Paciente por QR (Plan PRO)",
+                if (canSendToPatient) "📲 Enviar Guía Diaria a Consultante (QR)"
+                else "🔒 Enviar a Consultante por QR (Plan PRO)",
               color = Color(0xFFBAE6FD),
               fontSize = 13.5.sp,
               fontWeight = FontWeight.Bold,
               textAlign = TextAlign.Center,
             )
             Text(
-              text = "Configura cuántas noches/días tendrá acceso el paciente",
+              text = "Configura cuántas noches/sesiones tendrá el consultante",
               color = Color(0xFFE0D8C8),
               fontSize = 11.sp,
               textAlign = TextAlign.Center,

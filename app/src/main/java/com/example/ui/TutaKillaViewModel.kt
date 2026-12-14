@@ -60,6 +60,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -1466,6 +1467,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         _therapyState.update { it.copy(stage = TherapyStage.PROGRAM) }
         startCountdownLoop()
 
+        // Prefetch natural human closing voice quietly while the program runs (if no custom closing file exists)
+        val closingVoiceDeferred =
+          if (!repository.hasClosingAudio() && _introVoiceEnabled.value) {
+            async { introVoiceManager.prepareIntroVoice(IntroVoiceKey.SESSION_CLOSING).getOrNull() }
+          } else {
+            null
+          }
+
         // --- 2B) MAIN TREATMENT LOOP ---
         if (voiceFile != null && voiceFile.exists() && voiceFile.length() > 44L) {
           val repeatMs = (voiceRepeatSeconds.coerceIn(15, 90)) * 1000L
@@ -1533,8 +1542,24 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         _therapyState.update { it.copy(stage = TherapyStage.CLOSING) }
         val closingFile = repository.closingAudioFile()
         if (repository.hasClosingAudio()) {
+          closingVoiceDeferred?.cancel()
           sessionExtraPlayer.playFileAndAwaitCompletion(closingFile, volume = 1.0f)
           delayWhileActiveAndNotPaused(220L)
+        } else if (closingVoiceDeferred != null && _introVoiceEnabled.value) {
+          val preparedClosing = closingVoiceDeferred.await()
+          if (preparedClosing != null && isActive && _therapyState.value.isActive) {
+            _introVoiceState.value = IntroVoiceUiState.Speaking("Cerrando sesión con voz guía...")
+            introVoiceManager.playPreparedAndAwait(
+              prepared = preparedClosing,
+              volume = 1.0f,
+              onStarted = { label -> _introVoiceState.value = IntroVoiceUiState.Speaking(label) },
+              onError = { err -> _introVoiceState.value = IntroVoiceUiState.Error(err) },
+            )
+            _introVoiceState.value = IntroVoiceUiState.Idle
+            delayWhileActiveAndNotPaused(220L)
+          }
+        } else {
+          closingVoiceDeferred?.cancel()
         }
         if (!isActive || !_therapyState.value.isActive) return@launch
 
@@ -2372,13 +2397,13 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         if (updated != null) {
           _userBanner.value =
             if (updated.dosesRemaining > 0) {
-              "✅ ¡Dosis aplicada! Quedan ${updated.dosesRemaining} de ${updated.prescription.totalDoses}."
+              "✅ ¡Sesión completada! Quedan ${updated.dosesRemaining} de ${updated.prescription.totalDoses}."
             } else {
-              "🎉 ¡Completaste todas las sesiones de tu tratamiento!"
+              "🎉 ¡Completaste todas las sesiones de tu guía diaria!"
             }
         }
       } else {
-        _userBanner.value = "Sesión detenida antes de completarse: no se descontó tu dosis."
+        _userBanner.value = "Sesión detenida antes de completarse: no se descontó tu sesión."
       }
     }
   }
@@ -2675,7 +2700,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun notifyPatientPlanProRequired() {
-    _userBanner.value = "👑 Enviar planes por QR a pacientes es exclusivo del Plan PRO."
+    _userBanner.value = "👑 Enviar guías diarias por QR a consultantes es exclusivo del Plan PRO."
   }
 
   fun preparePatientPlanDraftFromChakra() {
@@ -2818,13 +2843,14 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
           GeneratedPrescriptionRecord(
             rxId = res.prescription.rxId,
             encodedCode = res.encodedCode,
-            patientName = res.prescription.patientName.ifBlank { "Paciente" },
+            patientName = res.prescription.patientName.ifBlank { "Consultante" },
             title = res.prescription.title,
             totalDoses = res.prescription.totalDoses,
             validDays = res.prescription.validDays,
             createdAtMs = res.prescription.issuedAtMs,
           )
-        _userBanner.value = "✅ QR generado (${res.prescription.totalDoses} dosis). Saldo: ${res.creditsRemaining}"
+        _userBanner.value =
+          "✅ Guía QR generada (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"
       }
       is IssuePrescriptionResult.InsufficientCredits -> {
         _packRechargeFeedback.value = false to res.message
@@ -3075,7 +3101,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     val plan = patientPrescriptionManager.currentPatientPlan()
     if (plan == null || plan.isLocked()) {
       _patientActivePlan.value = plan
-      _userBanner.value = "Tu ciclo de sesiones concluyó. Renueva con tu terapeuta para continuar."
+      _userBanner.value = "Tu ciclo de sesiones concluyó. Renueva con tu naturópata para continuar."
       return false
     }
 
@@ -3084,7 +3110,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     val hasVoice = repository.hasMantraVoice(voiceKey)
     val voiceFile = if (hasVoice) repository.mantraVoiceFile(voiceKey) else null
     val mode = if (hasVoice) PlaybackMode.VOICE else PlaybackMode.SCREEN_ONLY
-    val doseLabel = "Dosis #${plan.nextDoseNumber} de ${rx.totalDoses} • ${rx.therapistName}"
+    val doseLabel = "Sesión #${plan.nextDoseNumber} de ${rx.totalDoses} • ${rx.therapistName}"
     val customMantraObj =
       rx.mantraText.trim().takeIf { it.isNotEmpty() }?.let { text ->
         MantraItem(

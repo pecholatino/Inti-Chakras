@@ -6,7 +6,7 @@ import com.example.ai.RecommendedProtocol
 
 enum class QuickTreatmentCategory(val label: String, val emoji: String) {
   ALL("Todos (10)", "🌈"),
-  HEALTH("Salud", "🩺"),
+  HEALTH("Salud", "🌿"),
   MIND("Mente", "🧠"),
   LOVE("Amor", "❤️"),
   PROSPERITY("Dinero", "💰"),
@@ -86,7 +86,7 @@ object QuickTreatmentCatalog {
         number = 1,
         emoji = "🪨",
         title = "Alivio de Dolor Físico e Inflamación",
-        shortFocus = "Migraña, espalda, contracturas y dolor muscular",
+        shortFocus = "Cabeza cargada, espalda, contracturas y tensión muscular",
         category = QuickTreatmentCategory.HEALTH,
         accentColor = Color(0xFFD96B27),
         programKind = QuickProgramKind.CHAKRA_SOLFEGGIO,
@@ -101,20 +101,20 @@ object QuickTreatmentCatalog {
         soundBadge = "Binaural Delta 2.0 Hz",
         lightColorName = "Terracota cálido sedante",
         whatIsItFor =
-          "Indicado para dolores musculares, contracturas cervicales o lumbares, cefaleas tensionales, inflamación articular y fatiga física acumulada.",
+          "Indicado para tensión muscular, sobrecarga cervical o lumbar, pesadez tensional en la cabeza, rigidez articular y fatiga física acumulada.",
         frequencyDetails =
-          "• Frecuencia base: 174 Hz (Solfeggio somático, considerada anestésico vibracional natural para relajar fibras musculares).\n" +
-            "• Pulso cerebral: Onda Delta 2.0 Hz (induce distensión profunda del sistema nervioso periférico).\n" +
+          "• Frecuencia base: 174 Hz (frecuencia Solfeggio somática de distensión profunda para relajar fibras musculares).\n" +
+            "• Pulso cerebral: Onda Delta 2.0 Hz (induce descanso profundo y calma del sistema nervioso).\n" +
             "• Luz cromática: Terracota cálido en pulso lento de descanso.",
         patientGuidance =
-          "Paciente recostado cómodamente con audífonos. Pedir que inhale llevando la atención a la zona de tensión y exhale soltando el peso corporal. Apoyo complementario de bienestar; no sustituye atención médica.",
+          "Consultante recostado cómodamente con audífonos. Pedir que inhale llevando la atención a la zona de tensión y exhale soltando el peso corporal. Apoyo complementario de bienestar holístico.",
       ),
       QuickTreatment(
         id = "qt_presion_arterial",
         number = 2,
         emoji = "💚",
-        title = "Presión Arterial y Calma Cardiovascular",
-        shortFocus = "Hipertensión nerviosa, palpitaciones y nervio vago",
+        title = "Equilibrio Vascular y Calma Cardíaca",
+        shortFocus = "Tensión nerviosa, pulso acelerado y nervio vago",
         category = QuickTreatmentCategory.HEALTH,
         accentColor = Color(0xFF43A047),
         programKind = QuickProgramKind.CHAKRA_SOLFEGGIO,
@@ -129,20 +129,20 @@ object QuickTreatmentCatalog {
         soundBadge = "Schumann 7.83 Hz",
         lightColorName = "Verde esmeralda calmante",
         whatIsItFor =
-          "Apoyo en casos de tensión arterial elevada por estrés, taquicardia nerviosa, respiración agitada y sobrecarga emocional en el pecho.",
+          "Apoyo natural en casos de tensión arterial elevada por estrés, pulso acelerado nervioso, respiración agitada y sobrecarga emocional en el pecho.",
         frequencyDetails =
           "• Frecuencia base: 639 Hz (resonancia cardíaca que favorece la coherencia entre respiración y ritmo del corazón).\n" +
             "• Pulso cerebral: Resonancia Schumann 7.83 Hz (equilibra el sistema nervioso autónomo y activa respuesta vagal de calma).\n" +
-            "• Luz cromática: Verde esmeralda suave, longitud de onda asociada a reposo vascular.",
+            "• Luz cromática: Verde esmeralda suave, longitud de onda asociada a serenidad y reposo.",
         patientGuidance =
-          "Usar audífonos con volumen suave. Guiar respiración lenta (4 s inhalar, 6 s exhalar) con ojos cerrados. Apoyo relajante complementario: mantener siempre el control y medicación indicada por su médico.",
+          "Usar audífonos con volumen suave. Guiar respiración lenta (4 s inhalar, 6 s exhalar) con ojos cerrados. Apoyo relajante complementario que acompaña el cuidado habitual del consultante.",
       ),
       QuickTreatment(
         id = "qt_detox_digestivo",
         number = 3,
         emoji = "💛",
-        title = "Detox Digestivo y Alivio Estomacal",
-        shortFocus = "Gastritis nerviosa, colon irritable y digestión pesada",
+        title = "Armonía Digestiva y Alivio Estomacal",
+        shortFocus = "Tensión estomacal, pesadez y digestión lenta",
         category = QuickTreatmentCategory.HEALTH,
         accentColor = Color(0xFFFDD835),
         programKind = QuickProgramKind.CHAKRA_SOLFEGGIO,
@@ -156,9 +156,9 @@ object QuickTreatmentCatalog {
         soundBadge = "Tono Puro Solfeggio",
         lightColorName = "Amarillo dorado solar",
         whatIsItFor =
-          "Ideal para nudo en el estómago por estrés, gastritis emocional, inflamación abdominal, colon irritable y sensación de pesadez digestiva.",
+          "Ideal para nudo en el estómago por estrés, acidez emocional, hinchazón abdominal, sensibilidad intestinal y sensación de pesadez digestiva.",
         frequencyDetails =
-          "• Frecuencia base: 528 Hz (frecuencia Solfeggio de reparación celular y armonización directa del Plexo Solar / sistema digestivo).\n" +
+          "• Frecuencia base: 528 Hz (frecuencia Solfeggio de regeneración y armonización directa del Plexo Solar / centro digestivo).\n" +
             "• Motor sonoro: Tono Puro Solfeggio (onda limpia sin latido; funciona perfecto con altavoz o audífonos).\n" +
             "• Luz cromática: Amarillo dorado solar en ciclo respiratorio suave.",
         patientGuidance =
@@ -179,19 +179,19 @@ object QuickTreatmentCatalog {
         soundBadge = "Tuta Killa • Delta Progresivo",
         lightColorName = "Azul noche a oscuridad total",
         whatIsItFor =
-          "Insomnio de conciliación, mente hiperactiva al acostarse, despertares frecuentes en la madrugada y sueño poco reparador.",
+          "Dificultad para conciliar el descanso, mente hiperactiva al acostarse, despertares frecuentes en la madrugada y sueño poco reparador.",
         frequencyDetails =
           "• Curva progresiva Tuta Killa (30 min): Desciende gradualmente desde Beta/Alfa (14–10 Hz) → Theta (6 Hz) → Delta profundo (2.0 Hz).\n" +
             "• Motor sonoro: Pulso binaural progresivo adaptado al ciclo natural del dormir.\n" +
             "• Luz cromática: Transición del ámbar suave al azul índigo profundo y apagado paulatino.",
         patientGuidance =
-          "Habitáculo en penumbra total y audífonos cómodos. Si el paciente se queda dormido antes de terminar los 30 min, la sesión concluye suavemente sin sobresaltos.",
+          "Habitáculo en penumbra total y audífonos cómodos. Si el consultante se queda dormido antes de terminar los 30 min, la sesión concluye suavemente sin sobresaltos.",
       ),
       QuickTreatment(
         id = "qt_antiestres_ansiedad",
         number = 5,
         emoji = "🌀",
-        title = "Antiestrés y Crisis de Ansiedad (Samay)",
+        title = "Antiestrés y Serenidad Emocional (Samay)",
         shortFocus = "Opresión en el pecho, agobio mental y calma rápida",
         category = QuickTreatmentCategory.MIND,
         accentColor = Color(0xFF40E0D0),
@@ -207,13 +207,13 @@ object QuickTreatmentCatalog {
         soundBadge = "8D Envolvente 360° (12s)",
         lightColorName = "Ámbar / Dorado respiración",
         whatIsItFor =
-          "Ansiedad aguda, pensamientos catastróficos en bucle, sensación de ahogo o saturación nerviosa laboral.",
+          "Agobio intenso, pensamientos repetitivos en bucle, sensación de ahogo o saturación nerviosa laboral.",
         frequencyDetails =
           "• Frecuencia base: 528 Hz (armonía integral del sistema nervioso).\n" +
-            "• Motor sonoro: Audio espacial 8D 360° en giro lento de 12 segundos; al mover el foco sonoro suavemente alrededor de la cabeza, interrumpe el bucle de rumiación mental.\n" +
+            "• Motor sonoro: Audio espacial 8D 360° en giro lento de 12 segundos; al mover el foco sonoro suavemente alrededor de la cabeza, interrumpe el bucle de saturación mental.\n" +
             "• Luz cromática: Pulso respiratorio cálido para sincronizar inhalación y exhalación.",
         patientGuidance =
-          "Audífonos obligatorios para percibir la rotación 360°. Indicar al paciente seguir mentalmente el movimiento circular del sonido con los ojos cerrados.",
+          "Audífonos obligatorios para percibir la rotación 360°. Indicar al consultante seguir mentalmente el movimiento circular del sonido con los ojos cerrados.",
       ),
       QuickTreatment(
         id = "qt_claridad_enfoque",
@@ -241,7 +241,7 @@ object QuickTreatmentCatalog {
             "• Pulso cerebral: Onda Alfa 10.0 Hz (estado de alerta tranquila, foco sostenido sin nerviosismo).\n" +
             "• Luz cromática: Azul cielo luminoso en cadencia rítmica suave.",
         patientGuidance =
-          "Sesión breve de 10 minutos con paciente sentado cómodo y espalda recta, usando audífonos. Ideal por la mañana o antes de jornadas de estudio.",
+          "Sesión breve de 10 minutos con el consultante sentado cómodo y espalda recta, usando audífonos. Ideal por la mañana o antes de jornadas de estudio.",
       ),
       QuickTreatment(
         id = "qt_prosperidad_dinero",
@@ -269,7 +269,7 @@ object QuickTreatmentCatalog {
             "• Pulso cerebral: Onda Alfa 10.0 Hz (reprogramación receptiva con enfoque activo).\n" +
             "• Mantra sugerido: «Estoy seguro, merezco prosperidad y la abundancia fluye hacia mí».",
         patientGuidance =
-          "Recomendar usar la voz grabada cada 30 s mientras el paciente visualiza estabilidad y acción serena con los pies firmes en el suelo.",
+          "Recomendar usar la voz grabada cada 30 s mientras el consultante visualiza estabilidad y acción serena con los pies firmes en el suelo.",
       ),
       QuickTreatment(
         id = "qt_amor_propio",
@@ -325,14 +325,14 @@ object QuickTreatmentCatalog {
             "• Motor sonoro: 8D Envolvente dinámico (ciclo activo de 5 segundos con audífonos para estimular suavemente el tono anímico).\n" +
             "• Luz cromática: Naranja radiante de impulso vital.",
         patientGuidance =
-          "Audífonos recomendados para la inmersión 8D. Si hay depresión clínica severa o ideas de daño, acompañar siempre con atención psicológica o médica.",
+          "Audífonos recomendados para la inmersión 8D. Si hay tristeza profunda persistente o sobrecarga severa, acompañar siempre con apoyo emocional especializado.",
       ),
       QuickTreatment(
         id = "qt_vitalidad_total",
         number = 10,
         emoji = "🌟",
-        title = "Vitalidad Total y Regeneración Celular",
-        shortFocus = "Convalecencia, agotamiento extremo y renovación energética",
+        title = "Vitalidad Total y Renovación Energética",
+        shortFocus = "Convalecencia, agotamiento extremo y recarga vital",
         category = QuickTreatmentCategory.HEALTH,
         accentColor = Color(0xFFF5D36F),
         programKind = QuickProgramKind.CHAKRA_SOLFEGGIO,
@@ -347,10 +347,10 @@ object QuickTreatmentCatalog {
         soundBadge = "Schumann 7.83 Hz",
         lightColorName = "Oro solar regenerador",
         whatIsItFor =
-          "Recuperación tras enfermedades, agotamiento general, bajas defensas percibidas, desgaste energético tras jornadas intensas y necesidad de recarga global.",
+          "Recuperación tras periodos de desgaste físico, agotamiento general, vitalidad baja y necesidad de recarga integral.",
         frequencyDetails =
-          "• Frecuencia base: 285 Hz (Solfeggio de restauración del campo biológico y sensación de regeneración tisular).\n" +
-            "• Pulso cerebral: Resonancia Schumann 7.83 Hz (sincronía terrestre fundamental de recuperación y homeostasis).\n" +
+          "• Frecuencia base: 285 Hz (Solfeggio de restauración del campo vital y equilibrio energético).\n" +
+            "• Pulso cerebral: Resonancia Schumann 7.83 Hz (sincronía terrestre fundamental de recuperación y equilibrio natural).\n" +
             "• Luz cromática: Dorado ámbar cálido.",
         patientGuidance =
           "Sesión revitalizante de 10 min con respiración profunda y pausas suaves. Puede complementarse después con Armonización Vital de 7 Chakras si se dispone de más tiempo.",

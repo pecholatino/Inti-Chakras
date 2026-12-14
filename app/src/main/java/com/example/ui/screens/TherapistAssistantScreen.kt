@@ -225,7 +225,7 @@ fun TherapistAssistantScreen(
               enabled = !state.isLoading,
               placeholder = {
                 Text(
-                  text = "Describe síntomas o meta del paciente...",
+                  text = "Describe molestias o meta del consultante...",
                   fontSize = 13.sp,
                   color = MutedLavender.copy(alpha = 0.8f),
                 )
@@ -686,7 +686,7 @@ private fun AssistantThinkingBubble() {
         strokeWidth = 2.2.dp,
       )
       Text(
-        text = "Analizando síntomas y armando el protocolo...",
+        text = "Analizando desequilibrio y armando la pauta...",
         fontSize = 12.5.sp,
         fontWeight = FontWeight.SemiBold,
         color = CreamText,
