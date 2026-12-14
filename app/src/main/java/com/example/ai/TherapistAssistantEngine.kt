@@ -109,7 +109,7 @@ class TherapistAssistantEngine(
   private val systemInstructionText: String by lazy {
     val freqCatalogText =
       ChakraCatalog.allFrequencies.joinToString("\n") { f ->
-        "- ${f.id} (${f.hz} Hz, ${f.spanishName} / ${f.sanskritName}): ${f.purpose}. Mantra por defecto: mantra_${f.id} (${f.bijaMantra})."
+        "- ${f.id} (${f.hz} Hz, ${f.spanishName} / ${f.sanskritName}): ${f.purpose}. Mantra por defecto: mantra_${f.id} (${f.bijaMantra}: \"${f.defaultMantraText}\")."
       }
     val sacredMantrasText =
       ChakraCatalog.sacredMantras.joinToString("\n") { m ->
