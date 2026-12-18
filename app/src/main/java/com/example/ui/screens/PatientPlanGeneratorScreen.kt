@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -203,6 +204,8 @@ fun PatientPlanGeneratorScreen(
                 color = MoonGoldWarm,
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
               )
             }
           }
@@ -227,19 +230,19 @@ fun PatientPlanGeneratorScreen(
               ),
           ) {
             Row(
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
+              modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.Center,
             ) {
               Text(
-                text =
-                  "🌿 Saldo: ${packSummary.creditsRemaining} guías · + Recargar",
+                text = "🌿 Saldo: ${packSummary.creditsRemaining} guías · + Recargar",
                 color =
                   if (packSummary.creditsRemaining > 0) Color(0xFFA7F3D0)
                   else Color(0xFFFFD5DC),
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Black,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis,
               )
             }
@@ -298,45 +301,52 @@ fun PatientPlanGeneratorScreen(
                 color = MoonGold,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
               )
-              OutlinedButton(
-                onClick = { showQuickPicker = true },
+              Spacer(modifier = Modifier.width(8.dp))
+              Surface(
+                modifier =
+                  Modifier
+                    .minimumInteractiveComponentSize()
+                    .clip(CircleShape)
+                    .clickable { showQuickPicker = true }
+                    .testTag("btn_rx_cambiar_protocolo"),
                 shape = CircleShape,
-                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.65f)),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                modifier = Modifier.height(34.dp).testTag("btn_rx_cambiar_protocolo"),
+                color = MoonGoldWarm.copy(alpha = 0.14f),
+                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.7f)),
               ) {
-                Text(
-                  text = "⚡ Cambiar rápido",
-                  color = MoonGoldWarm,
-                  fontSize = 11.sp,
-                  fontWeight = FontWeight.Bold,
-                )
+                Row(
+                  modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(5.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = "Cambiar protocolo",
+                    tint = MoonGoldWarm,
+                    modifier = Modifier.size(16.dp),
+                  )
+                  Text(
+                    text = "Cambiar",
+                    color = MoonGoldWarm,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                  )
+                }
               }
             }
 
-            Surface(
-              modifier = Modifier.fillMaxWidth(),
-              shape = RoundedCornerShape(12.dp),
-              color = NightIndigoBg,
-              border = BorderStroke(1.dp, Color(0xFF40E0D0).copy(alpha = 0.45f)),
-            ) {
-              Column(modifier = Modifier.padding(10.dp)) {
-                Text(
-                  text = draftSeed.technicalSummary,
-                  color = Color(0xFF99F6E4),
-                  fontSize = 12.5.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-                Text(
-                  text =
-                    if (draftSeed.requiresHeadphones) "🎧 Indicado usar audífonos durante la sesión"
-                    else "🔊 Funciona con altavoz o audífonos",
-                  color = MutedLavender,
-                  fontSize = 11.sp,
-                )
-              }
-            }
+            DarkField(
+              value = patientName,
+              onValueChange = { patientName = it },
+              label = "Nombre del consultante (opcional)",
+              placeholder = "Ej. María Pérez",
+              testTag = "input_rx_paciente",
+            )
 
             DarkField(
               value = title,
@@ -346,13 +356,48 @@ fun PatientPlanGeneratorScreen(
               testTag = "input_rx_titulo",
             )
 
-            DarkField(
-              value = patientName,
-              onValueChange = { patientName = it },
-              label = "Nombre del consultante (opcional)",
-              placeholder = "Ej. María Pérez",
-              testTag = "input_rx_paciente",
-            )
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(12.dp),
+              color = NightIndigoBg,
+              border = BorderStroke(1.dp, Color(0xFF40E0D0).copy(alpha = 0.45f)),
+            ) {
+              Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+              ) {
+                Text(
+                  text = "Frecuencias, modo y duración",
+                  color = MutedLavender,
+                  fontSize = 10.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                  text = draftSeed.technicalSummary,
+                  color = Color(0xFF99F6E4),
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  Text(
+                    text = if (draftSeed.requiresHeadphones) "🎧" else "🔊",
+                    fontSize = 12.sp,
+                  )
+                  Text(
+                    text =
+                      if (draftSeed.requiresHeadphones) "Indicado usar audífonos durante la sesión"
+                      else "Funciona con altavoz o audífonos",
+                    color = MutedLavender,
+                    fontSize = 11.sp,
+                    modifier = Modifier.weight(1f),
+                  )
+                }
+              }
+            }
 
             DarkField(
               value = mantraText,
@@ -402,6 +447,7 @@ fun PatientPlanGeneratorScreen(
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
               Surface(
+                modifier = Modifier.weight(1f, fill = false),
                 shape = RoundedCornerShape(12.dp),
                 color = NightIndigoBg,
                 border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
@@ -409,11 +455,15 @@ fun PatientPlanGeneratorScreen(
                 Text(
                   text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
                   color = MoonGold,
-                  fontSize = 17.sp,
+                  fontSize = 16.sp,
                   fontWeight = FontWeight.Black,
+                  maxLines = 1,
+                  softWrap = false,
                   modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
               }
+
+              Spacer(modifier = Modifier.width(8.dp))
 
               Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Surface(
@@ -456,6 +506,7 @@ fun PatientPlanGeneratorScreen(
                 Surface(
                   modifier =
                     Modifier
+                      .minimumInteractiveComponentSize()
                       .clip(CircleShape)
                       .clickable { totalDoses = d }
                       .testTag("chip_rx_dosis_$d"),
@@ -468,7 +519,9 @@ fun PatientPlanGeneratorScreen(
                     color = if (active) DeepNightCard else Color.White,
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Black,
-                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                   )
                 }
               }
@@ -490,7 +543,11 @@ fun PatientPlanGeneratorScreen(
               validityOptions.forEach { (days, label) ->
                 val active = validDays == days
                 Surface(
-                  modifier = Modifier.clip(CircleShape).clickable { validDays = days },
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { validDays = days },
                   shape = CircleShape,
                   color = if (active) SuccessEmerald else NightIndigoBg,
                   border =
@@ -504,7 +561,9 @@ fun PatientPlanGeneratorScreen(
                     color = Color.White,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                   )
                 }
               }
@@ -573,7 +632,7 @@ fun PatientPlanGeneratorScreen(
               )
             }
           },
-          modifier = Modifier.fillMaxWidth().height(54.dp).testTag("btn_generar_qr_paciente"),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("btn_generar_qr_paciente"),
           shape = RoundedCornerShape(16.dp),
           colors =
             ButtonDefaults.buttonColors(
@@ -591,13 +650,16 @@ fun PatientPlanGeneratorScreen(
           Text(
             text =
               if (packSummary.creditsRemaining > 0) {
-                "GENERAR GUÍA QR PARA CONSULTANTE (-1 envío)"
+                "GENERAR GUÍA QR (-1 envío)"
               } else {
                 "RECARGAR PACK PARA ENVIAR"
               },
             color = Color.White,
             fontSize = 13.5.sp,
             fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
@@ -633,7 +695,7 @@ fun PatientPlanGeneratorScreen(
                   border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
                 ) {
                   Row(
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.fillMaxWidth().padding(10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween,
                   ) {
@@ -655,11 +717,14 @@ fun PatientPlanGeneratorScreen(
                         fontSize = 11.sp,
                       )
                     }
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(
                       text = "Ver QR →",
                       color = MoonGold,
                       fontSize = 11.5.sp,
                       fontWeight = FontWeight.Black,
+                      maxLines = 1,
+                      softWrap = false,
                     )
                   }
                 }
@@ -738,7 +803,7 @@ fun PatientPlanGeneratorScreen(
               onClick = {
                 clipboardManager.setText(AnnotatedString(latestIssuedCode))
               },
-              modifier = Modifier.weight(1f).height(46.dp),
+              modifier = Modifier.weight(1f).heightIn(min = 48.dp),
               shape = RoundedCornerShape(12.dp),
               border = BorderStroke(1.dp, HealingGreenDarkStart),
             ) {
@@ -749,7 +814,14 @@ fun PatientPlanGeneratorScreen(
                 modifier = Modifier.size(16.dp),
               )
               Spacer(modifier = Modifier.width(4.dp))
-              Text("Copiar", color = HealingGreenDarkStart, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+              Text(
+                text = "Copiar",
+                color = HealingGreenDarkStart,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+              )
             }
 
             Button(
@@ -771,13 +843,20 @@ fun PatientPlanGeneratorScreen(
                   }
                 context.startActivity(Intent.createChooser(intent, "Enviar Guía al Consultante"))
               },
-              modifier = Modifier.weight(1.3f).height(46.dp),
+              modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
               shape = RoundedCornerShape(12.dp),
               colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
             ) {
               Icon(Icons.Rounded.Share, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
               Spacer(modifier = Modifier.width(4.dp))
-              Text("WhatsApp", color = Color.White, fontSize = 12.5.sp, fontWeight = FontWeight.Black)
+              Text(
+                text = "WhatsApp",
+                color = Color.White,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                softWrap = false,
+              )
             }
           }
 
@@ -786,10 +865,22 @@ fun PatientPlanGeneratorScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
           ) {
             TextButton(onClick = { showFullscreenQr = true }) {
-              Text("🔍 Ampliar QR", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold)
+              Text(
+                text = "🔍 Ampliar QR",
+                color = HealingGreenDarkStart,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+              )
             }
             TextButton(onClick = onClearIssuedModal) {
-              Text("Cerrar", color = Color(0xFF374151), fontWeight = FontWeight.Bold)
+              Text(
+                text = "Cerrar",
+                color = Color(0xFF374151),
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                softWrap = false,
+              )
             }
           }
         }
@@ -843,7 +934,7 @@ fun PatientPlanGeneratorScreen(
       onDismissRequest = { showQuickPicker = false },
       containerColor = DeepNightCard,
       titleContentColor = MoonGold,
-      title = { Text("⚡ Elegir tratamiento base", fontWeight = FontWeight.Black) },
+      title = { Text("⚡ Elegir protocolo base", fontWeight = FontWeight.Black) },
       text = {
         LazyColumn(
           modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
@@ -952,7 +1043,11 @@ private fun PackRechargeDialog(
           packChoices.forEach { opt ->
             val selected = selectedPack == opt
             Surface(
-              modifier = Modifier.clip(CircleShape).clickable { selectedPack = opt },
+              modifier =
+                Modifier
+                  .minimumInteractiveComponentSize()
+                  .clip(CircleShape)
+                  .clickable { selectedPack = opt },
               shape = CircleShape,
               color = if (selected) DeepNightCard else Color(0xFFF3F4F6),
               border =
@@ -966,7 +1061,9 @@ private fun PackRechargeDialog(
                 color = if (selected) MoonGold else Color(0xFF111111),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
               )
             }
           }
@@ -991,11 +1088,17 @@ private fun PackRechargeDialog(
               )
             context.startActivity(Intent(Intent.ACTION_VIEW, uri))
           },
-          modifier = Modifier.fillMaxWidth().height(44.dp),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
           shape = RoundedCornerShape(10.dp),
           colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
         ) {
-          Text("📲 Pedir Pack por WhatsApp", color = Color.White, fontWeight = FontWeight.Black)
+          Text(
+            text = "📲 Pedir Pack por WhatsApp",
+            color = Color.White,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            softWrap = false,
+          )
         }
 
         HorizontalDivider(color = Color(0xFFE5E7EB))
