@@ -92,7 +92,6 @@ fun VitalHarmonyScreen(
   onDeleteCustomIntroAudio: () -> Unit,
   onSendToPatient: () -> Unit = {},
   onStartVitalSession: (PlaybackMode) -> Unit,
-  onOpenIndividualChakras: () -> Unit,
   onOpenMantras: () -> Unit,
   onBackToPortada: () -> Unit,
 ) {
@@ -128,12 +127,12 @@ fun VitalHarmonyScreen(
       // Compact Top Navigation Bar
       Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.Start,
       ) {
         Surface(
           modifier =
             Modifier
-              .weight(1f)
+              .fillMaxWidth()
               .minimumInteractiveComponentSize()
               .clip(CircleShape)
               .clickable(onClick = onBackToPortada)
@@ -143,38 +142,13 @@ fun VitalHarmonyScreen(
           border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.45f)),
         ) {
           Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
               text = "← Portada",
               color = MoonGoldWarm,
-              fontSize = 12.sp,
-              fontWeight = FontWeight.Bold,
-            )
-          }
-        }
-
-        Surface(
-          modifier =
-            Modifier
-              .weight(1.2f)
-              .minimumInteractiveComponentSize()
-              .clip(CircleShape)
-              .clickable(onClick = onOpenIndividualChakras)
-              .testTag("btn_vital_individual"),
-          shape = CircleShape,
-          color = Color(0xFFFDD835).copy(alpha = 0.14f),
-          border = BorderStroke(1.dp, Color(0xFFFDD835).copy(alpha = 0.45f)),
-        ) {
-          Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center,
-          ) {
-            Text(
-              text = "🌈 Elegir 1 Chakra",
-              color = MoonGold,
-              fontSize = 12.sp,
+              fontSize = 12.5.sp,
               fontWeight = FontWeight.Bold,
             )
           }
@@ -283,6 +257,7 @@ fun VitalHarmonyScreen(
             color = MoonGold,
           )
 
+          val vitalSelectionFlash = rememberActiveTabFlash("vital_selection_flash")
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             VitalJourneyMode.entries.forEach { mode ->
               val selected = config.journeyMode == mode
@@ -295,11 +270,14 @@ fun VitalHarmonyScreen(
                     .clickable { onSelectJourneyMode(mode) }
                     .testTag("opt_vital_journey_${mode.name.lowercase()}"),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) MoonGold.copy(alpha = 0.16f) else NightIndigoBg,
+                color =
+                  if (selected) lerp(MoonGold.copy(alpha = 0.12f), MoonGold.copy(alpha = 0.48f), vitalSelectionFlash)
+                  else NightIndigoBg,
                 border =
                   BorderStroke(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) MoonGold else Color.White.copy(alpha = 0.14f),
+                    if (selected) 2.5.dp else 1.dp,
+                    if (selected) lerp(MoonGold.copy(alpha = 0.35f), Color.White, vitalSelectionFlash)
+                    else Color.White.copy(alpha = 0.14f),
                   ),
               ) {
                 Row(
@@ -313,23 +291,32 @@ fun VitalHarmonyScreen(
                       text = mode.title,
                       fontSize = 12.5.sp,
                       fontWeight = FontWeight.Bold,
-                      color = if (selected) MoonGold else Color.White,
+                      color = if (selected) lerp(MoonGold, Color.White, vitalSelectionFlash) else Color.White,
                     )
                     Text(
                       text = mode.subtitle,
                       fontSize = 10.5.sp,
-                      color = MutedLavender,
+                      color = if (selected) CreamText else MutedLavender,
                     )
                   }
                   if (selected) {
-                    Surface(shape = CircleShape, color = MoonGold) {
-                      Text(
-                        text = "✓",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Black,
-                        color = DeepNightCard,
-                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                      )
+                    Row(
+                      verticalAlignment = Alignment.CenterVertically,
+                      horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                      FlashingActiveDot(color = Color.White, flash = vitalSelectionFlash, size = 8.dp)
+                      Surface(
+                        shape = CircleShape,
+                        color = lerp(MoonGold.copy(alpha = 0.65f), Color.White, vitalSelectionFlash),
+                      ) {
+                        Text(
+                          text = "✓",
+                          fontSize = 11.sp,
+                          fontWeight = FontWeight.Black,
+                          color = DeepNightCard,
+                          modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
+                        )
+                      }
                     }
                   }
                 }
@@ -367,18 +354,21 @@ fun VitalHarmonyScreen(
                       .clickable { onSelectMinutesPerChakra(mins) }
                       .testTag("opt_vital_mins_$mins"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, vitalSelectionFlash)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, vitalSelectionFlash)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
                   Text(
                     text = "${mins}m",
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                    color = if (active) lerp(Color.White, DeepNightCard, vitalSelectionFlash) else Color.White,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                   )
                 }
@@ -497,20 +487,31 @@ fun VitalHarmonyScreen(
                       .clickable { onSelectBinauralPreset(preset) }
                       .testTag("opt_vital_binaural_${preset.name.lowercase()}"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, flashAlpha)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
-                  Text(
-                    text = preset.label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                  Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (active) {
+                      FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+                    }
+                    Text(
+                      text = preset.label,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (active) lerp(Color.White, DeepNightCard, flashAlpha) else Color.White,
+                    )
+                  }
                 }
               }
             }
@@ -533,20 +534,31 @@ fun VitalHarmonyScreen(
                       .clickable { onSelect8DSpeed(speed) }
                       .testTag("opt_vital_8d_${speed.name.lowercase()}"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, flashAlpha)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
-                  Text(
-                    text = speed.label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                  Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (active) {
+                      FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+                    }
+                    Text(
+                      text = speed.label,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (active) lerp(Color.White, DeepNightCard, flashAlpha) else Color.White,
+                    )
+                  }
                 }
               }
             }

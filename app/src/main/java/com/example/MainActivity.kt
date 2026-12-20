@@ -349,10 +349,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
             }
           },
-          onOpenIndividualChakras = {
-            viewModel.stopIntroVoice()
-            navController.navigate(TutaKillaRoutes.CHAKRA_EXPLORER)
-          },
           onOpenMantras = {
             viewModel.stopIntroVoice()
             viewModel.refreshMantraAudioStatus()

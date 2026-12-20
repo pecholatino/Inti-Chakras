@@ -52,6 +52,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -60,7 +61,9 @@ import androidx.compose.ui.unit.sp
 import com.example.model.QuickTreatment
 import com.example.model.QuickTreatmentCatalog
 import com.example.model.QuickTreatmentCategory
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.MoonGold
@@ -198,6 +201,7 @@ fun QuickTreatmentsScreen(
 
       // Category filter strip
       item {
+        val tabFlash = rememberActiveTabFlash("qt_category_flash")
         Row(
           modifier =
             Modifier
@@ -207,6 +211,15 @@ fun QuickTreatmentsScreen(
         ) {
           QuickTreatmentCategory.entries.forEach { category ->
             val selected = selectedCategory == category
+            val bgColor =
+              if (selected) lerp(MoonGold.copy(alpha = 0.22f), MoonGold, tabFlash)
+              else SlateCardSurface
+            val borderColor =
+              if (selected) lerp(MoonGold.copy(alpha = 0.35f), Color.White, tabFlash)
+              else Color.White.copy(alpha = 0.16f)
+            val textColor =
+              if (selected) lerp(Color.White, DeepNightCard, tabFlash)
+              else Color.White
             Surface(
               modifier =
                 Modifier
@@ -215,24 +228,27 @@ fun QuickTreatmentsScreen(
                   .clickable { selectedCategory = category }
                   .testTag("chip_qt_cat_${category.name.lowercase()}"),
               shape = CircleShape,
-              color = if (selected) MoonGold else SlateCardSurface,
-              border =
-                BorderStroke(
-                  1.dp,
-                  if (selected) MoonGold else Color.White.copy(alpha = 0.16f),
-                ),
+              color = bgColor,
+              border = BorderStroke(if (selected) 2.5.dp else 1.dp, borderColor),
             ) {
               Row(
                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
               ) {
+                if (selected) {
+                  FlashingActiveDot(
+                    color = Color.White,
+                    flash = tabFlash,
+                    size = 7.dp,
+                  )
+                }
                 Text(text = category.emoji, fontSize = 13.sp)
                 Text(
                   text = category.label,
                   fontSize = 12.sp,
                   fontWeight = FontWeight.Black,
-                  color = if (selected) DeepNightCard else Color.White,
+                  color = textColor,
                 )
               }
             }

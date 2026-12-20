@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -47,7 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -204,12 +207,22 @@ fun ChakraExplorerScreen(
 
       // Clean Category Filter Bar
       item {
+        val filterFlash = rememberActiveTabFlash("chakra_filter_flash")
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           ChakraFilter.entries.forEach { filter ->
             val active = selectedFilter == filter
+            val bgColor =
+              if (active) lerp(MoonGold.copy(alpha = 0.22f), MoonGold, filterFlash)
+              else DeepNightCard
+            val borderColor =
+              if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, filterFlash)
+              else Color.White.copy(alpha = 0.18f)
+            val textColor =
+              if (active) lerp(Color.White, DeepNightCard, filterFlash)
+              else CreamText
             Surface(
               modifier =
                 Modifier
@@ -219,20 +232,24 @@ fun ChakraExplorerScreen(
                   .clickable { selectedFilter = filter }
                   .testTag("filter_chakra_${filter.name.lowercase()}"),
               shape = CircleShape,
-              color = if (active) MoonGold else DeepNightCard,
-              border =
-                BorderStroke(
-                  1.dp,
-                  if (active) MoonGold else Color.White.copy(alpha = 0.18f),
-                ),
+              color = bgColor,
+              border = BorderStroke(if (active) 2.5.dp else 1.dp, borderColor),
             ) {
-              Box(
+              Row(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center,
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
               ) {
+                if (active) {
+                  FlashingActiveDot(
+                    color = Color.White,
+                    flash = filterFlash,
+                    size = 6.dp,
+                  )
+                }
                 Text(
                   text = filter.label,
-                  color = if (active) DeepNightCard else CreamText,
+                  color = textColor,
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold,
                   textAlign = TextAlign.Center,
