@@ -41,6 +41,7 @@ import com.example.model.PatientActivePlan
 import com.example.model.PatientPrescription
 import com.example.model.PatientPrescriptionCodec
 import com.example.model.PlaybackMode
+import com.example.model.PrescriptionSourceTab
 import com.example.model.QuickTreatment
 import com.example.model.SessionType
 import com.example.model.Spatial8DSpeed
@@ -291,6 +292,10 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       )
     )
   val draftPrescription: StateFlow<PatientPrescription> = _draftPrescription.asStateFlow()
+
+  private val _selectedPrescriptionSource = MutableStateFlow<PrescriptionSourceTab?>(null)
+  val selectedPrescriptionSource: StateFlow<PrescriptionSourceTab?> =
+    _selectedPrescriptionSource.asStateFlow()
 
   private val _latestIssuedCode = MutableStateFlow<String?>(null)
   val latestIssuedCode: StateFlow<String?> = _latestIssuedCode.asStateFlow()
@@ -2703,6 +2708,11 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _userBanner.value = "👑 Enviar guías diarias por QR a consultantes es exclusivo del Plan PRO."
   }
 
+  fun clearPatientPlanDraftSelection() {
+    refreshTherapistPackSummary()
+    _selectedPrescriptionSource.value = null
+  }
+
   fun preparePatientPlanDraftFromChakra() {
     refreshTherapistPackSummary()
     val cfg = _chakraConfig.value
@@ -2733,6 +2743,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         totalDoses = 5,
         validDays = 0,
       )
+    _selectedPrescriptionSource.value = PrescriptionSourceTab.CHAKRAS
   }
 
   fun preparePatientPlanDraftFromVital() {
@@ -2764,6 +2775,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         totalDoses = 5,
         validDays = 0,
       )
+    _selectedPrescriptionSource.value = PrescriptionSourceTab.VITAL_HARMONY
   }
 
   fun preparePatientPlanDraftFromTutaKilla() {
@@ -2789,6 +2801,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         totalDoses = 7,
         validDays = 0,
       )
+    _selectedPrescriptionSource.value = PrescriptionSourceTab.TUTA_KILLA
   }
 
   fun loadQuickTreatmentIntoPrescriptionDraft(qt: QuickTreatment) {
@@ -2827,6 +2840,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         totalDoses = _draftPrescription.value.totalDoses,
         validDays = _draftPrescription.value.validDays,
       )
+    _selectedPrescriptionSource.value = PrescriptionSourceTab.QUICK_BASE
   }
 
   fun saveTherapistProfile(name: String, whatsapp: String) {
@@ -2849,6 +2863,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             validDays = res.prescription.validDays,
             createdAtMs = res.prescription.issuedAtMs,
           )
+        _selectedPrescriptionSource.value = null
         _userBanner.value =
           "✅ Guía QR generada (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"
       }

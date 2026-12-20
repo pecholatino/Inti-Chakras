@@ -84,11 +84,13 @@ import com.example.licensing.LicenseManager
 import com.example.licensing.PackOption
 import com.example.model.GeneratedPrescriptionRecord
 import com.example.model.PatientPrescription
+import com.example.model.PrescriptionSourceTab
 import com.example.model.QuickTreatment
 import com.example.model.QuickTreatmentCatalog
 import com.example.model.TherapistPackSummary
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.components.generatePrescriptionQrBitmap
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkStart
@@ -106,6 +108,7 @@ import kotlinx.coroutines.withContext
 @Composable
 fun PatientPlanGeneratorScreen(
   draftSeed: PatientPrescription,
+  selectedSource: PrescriptionSourceTab?,
   deviceCode: String,
   packSummary: TherapistPackSummary,
   packFeedback: Pair<Boolean, String>?,
@@ -256,6 +259,7 @@ fun PatientPlanGeneratorScreen(
 
       // 4 Source Tabs to jump directly to Protocolo Base, Armonización Vital, Chakras y Solfeggio, or Sueño y Calma
       item {
+        val flashAlpha = rememberActiveTabFlash("rx_source_tab_flash")
         Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(16.dp),
@@ -284,7 +288,8 @@ fun PatientPlanGeneratorScreen(
                 emoji = "⚡",
                 label = "Protocolo base",
                 accent = Color(0xFF86EFAC),
-                highlighted = false,
+                highlighted = selectedSource == PrescriptionSourceTab.QUICK_BASE,
+                flashAlpha = flashAlpha,
                 testTag = "tab_rx_protocolo_base",
                 onClick = { showQuickPicker = true },
               )
@@ -293,7 +298,8 @@ fun PatientPlanGeneratorScreen(
                 emoji = "✨",
                 label = "Armonización vital",
                 accent = MoonGold,
-                highlighted = draftSeed.programType == RecommendedProgramType.VITAL_HARMONY,
+                highlighted = selectedSource == PrescriptionSourceTab.VITAL_HARMONY,
+                flashAlpha = flashAlpha,
                 testTag = "tab_rx_armonizacion_vital",
                 onClick = onOpenVitalHarmonyTab,
               )
@@ -307,7 +313,8 @@ fun PatientPlanGeneratorScreen(
                 emoji = "🌈",
                 label = "Chakras y Solfeggio",
                 accent = Color(0xFFFDD835),
-                highlighted = draftSeed.programType == RecommendedProgramType.CHAKRA,
+                highlighted = selectedSource == PrescriptionSourceTab.CHAKRAS,
+                flashAlpha = flashAlpha,
                 testTag = "tab_rx_chakras",
                 onClick = onOpenChakrasTab,
               )
@@ -316,7 +323,8 @@ fun PatientPlanGeneratorScreen(
                 emoji = "🌙",
                 label = "Sueño y calma",
                 accent = Color(0xFF7FA8C2),
-                highlighted = draftSeed.programType == RecommendedProgramType.TUTA_KILLA,
+                highlighted = selectedSource == PrescriptionSourceTab.TUTA_KILLA,
+                flashAlpha = flashAlpha,
                 testTag = "tab_rx_sueno_calma",
                 onClick = onOpenTutaKillaTab,
               )
@@ -345,7 +353,11 @@ fun PatientPlanGeneratorScreen(
             )
             Text(
               text =
-                "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz. Al terminar sus sesiones, la app le invitará a renovar contigo.",
+                if (selectedSource == null) {
+                  "Toca una de las 4 pestañas de arriba para elegir el protocolo. Solo entonces aparecerá el formulario para generar el QR."
+                } else {
+                  "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz."
+                },
               color = CreamText,
               fontSize = 11.5.sp,
               lineHeight = 16.5.sp,
@@ -354,6 +366,7 @@ fun PatientPlanGeneratorScreen(
         }
       }
 
+      if (selectedSource != null) {
       // Active Treatment Configuration Card
       item {
         Surface(
@@ -737,6 +750,7 @@ fun PatientPlanGeneratorScreen(
             overflow = TextOverflow.Ellipsis,
           )
         }
+      }
       }
 
       // Issued History
@@ -1281,6 +1295,7 @@ private fun PlanSourceTabCard(
   label: String,
   accent: Color,
   highlighted: Boolean,
+  flashAlpha: Float = 1f,
   testTag: String,
   onClick: () -> Unit,
 ) {
@@ -1292,11 +1307,14 @@ private fun PlanSourceTabCard(
         .clickable(onClick = onClick)
         .testTag(testTag),
     shape = RoundedCornerShape(12.dp),
-    color = if (highlighted) accent.copy(alpha = 0.22f) else NightIndigoBg,
+    color =
+      if (highlighted) accent.copy(alpha = 0.20f + 0.22f * flashAlpha)
+      else NightIndigoBg,
     border =
       BorderStroke(
-        if (highlighted) 1.5.dp else 1.dp,
-        if (highlighted) accent else accent.copy(alpha = 0.4f),
+        if (highlighted) 2.2.dp else 1.dp,
+        if (highlighted) accent.copy(alpha = flashAlpha)
+        else accent.copy(alpha = 0.4f),
       ),
   ) {
     Row(

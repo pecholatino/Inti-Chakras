@@ -54,6 +54,7 @@ import com.example.model.Spatial8DSpeed
 import com.example.model.VitalJourneyMode
 import com.example.ui.VitalHarmonyConfig
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -404,6 +405,7 @@ fun VitalHarmonyScreen(
             color = MoonGold,
           )
 
+          val flashAlpha = rememberActiveTabFlash("vital_mode_flash")
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -431,11 +433,14 @@ fun VitalHarmonyScreen(
                     .clickable { onSelectAudioStyle(style) }
                     .testTag("opt_vital_audio_${style.name.lowercase()}"),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) MoonGold.copy(alpha = 0.20f) else NightIndigoBg,
+                color =
+                  if (selected) MoonGold.copy(alpha = 0.16f + 0.16f * flashAlpha)
+                  else NightIndigoBg,
                 border =
                   BorderStroke(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) MoonGold else Color.White.copy(alpha = 0.16f),
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) MoonGold.copy(alpha = flashAlpha)
+                    else Color.White.copy(alpha = 0.16f),
                   ),
               ) {
                 Column(
@@ -728,7 +733,7 @@ fun VitalHarmonyScreen(
         ) {
           Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-              text = "🎵 Iniciar con música / mantras de fondo",
+              text = "🎵 Ejecutar con audio/música / mantras",
               fontSize = 13.5.sp,
               fontWeight = FontWeight.Black,
               color = HealingSageText,

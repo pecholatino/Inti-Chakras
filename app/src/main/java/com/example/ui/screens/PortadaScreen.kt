@@ -302,22 +302,6 @@ fun PortadaScreen(
             onClick = onOpenMantras,
           )
 
-          // Single global Welcome & Closing audio recorder card
-          val wcCount = (if (hasWelcomeAudio) 1 else 0) + (if (hasClosingAudio) 1 else 0)
-          PortadaCategoryCard(
-            emoji = "🌅",
-            title = "BIENVENIDA Y FINALIZACIÓN",
-            subtitle =
-              when (wcCount) {
-                2 -> "✅ Ambos audios grabados · Listos para tus sesiones"
-                1 -> "1 de 2 listos · Graba una sola vez inicio y cierre"
-                else -> "Graba una sola vez tu saludo inicial y despedida"
-              },
-            accentColor = Color(0xFFF5D36F),
-            testTag = "card_bienvenida_cierre",
-            onClick = onOpenWelcomeClosingAudio,
-          )
-
           // 6th Card: Tuta Killa • Sueño y Calma
           PortadaCategoryCard(
             emoji = "🌙",
@@ -401,9 +385,32 @@ fun PortadaScreen(
         Spacer(modifier = Modifier.height(6.dp))
 
         Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          val wcReady = hasWelcomeAudio && hasClosingAudio
+          Surface(
+            modifier =
+              Modifier
+                .minimumInteractiveComponentSize()
+                .clip(CircleShape)
+                .clickable(onClick = onOpenWelcomeClosingAudio)
+                .testTag("btn_portada_bienvenida_cierre"),
+            shape = CircleShape,
+            color = Color(0xFFF5D36F).copy(alpha = 0.12f),
+            border = BorderStroke(1.dp, Color(0xFFF5D36F).copy(alpha = 0.48f)),
+          ) {
+            Text(
+              text = if (wcReady) "🌅 Inicio/Fin ✓" else "🌅 Inicio/Fin",
+              fontSize = 10.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFFF5D36F),
+              maxLines = 1,
+              softWrap = false,
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            )
+          }
+
           Surface(
             modifier =
               Modifier
@@ -417,12 +424,12 @@ fun PortadaScreen(
           ) {
             Text(
               text = "🧪 Pruebas",
-              fontSize = 11.sp,
+              fontSize = 10.5.sp,
               fontWeight = FontWeight.Bold,
               color = Color(0xFFBAE6FD),
               maxLines = 1,
               softWrap = false,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             )
           }
 
@@ -439,12 +446,12 @@ fun PortadaScreen(
           ) {
             Text(
               text = "📲 Compartir QR",
-              fontSize = 11.sp,
+              fontSize = 10.5.sp,
               fontWeight = FontWeight.SemiBold,
               color = MoonGold,
               maxLines = 1,
               softWrap = false,
-              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+              modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             )
           }
         }

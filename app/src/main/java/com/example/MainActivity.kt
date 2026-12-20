@@ -149,6 +149,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val therapistPackSummary by viewModel.therapistPackSummary.collectAsStateWithLifecycle()
   val packRechargeFeedback by viewModel.packRechargeFeedback.collectAsStateWithLifecycle()
   val draftPrescription by viewModel.draftPrescription.collectAsStateWithLifecycle()
+  val selectedPrescriptionSource by viewModel.selectedPrescriptionSource.collectAsStateWithLifecycle()
   val latestIssuedCode by viewModel.latestIssuedCode.collectAsStateWithLifecycle()
   val latestIssuedRecord by viewModel.latestIssuedRecord.collectAsStateWithLifecycle()
   val patientActivePlan by viewModel.patientActivePlan.collectAsStateWithLifecycle()
@@ -229,7 +230,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onOpenPatientPlanGenerator = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseAiAssistant) {
-              viewModel.preparePatientPlanDraftFromChakra()
+              viewModel.clearPatientPlanDraftSelection()
               navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
             } else {
               viewModel.notifyPatientPlanProRequired()
@@ -736,7 +737,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onOpenPackRecharge = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseAiAssistant) {
-              viewModel.preparePatientPlanDraftFromChakra()
+              viewModel.clearPatientPlanDraftSelection()
               navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
             } else {
               viewModel.notifyPatientPlanProRequired()
@@ -824,6 +825,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.PATIENT_PLAN_GENERATOR) {
         PatientPlanGeneratorScreen(
           draftSeed = draftPrescription,
+          selectedSource = selectedPrescriptionSource,
           deviceCode = licenseStatus.deviceCode,
           packSummary = therapistPackSummary,
           packFeedback = packRechargeFeedback,

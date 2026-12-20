@@ -279,7 +279,7 @@ fun SessionSelectScreen(
           ) {
             SessionActionButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = if (canUseVoice) "🔊 con voz" else "🔒 con voz (PRO)",
+              title = if (canUseVoice) "🔊 ejecutar con mi voz" else "🔒 ejecutar con mi voz (PRO)",
               subtitle =
                 when {
                   !canUseVoice -> "Exclusivo Plan PRO • Toca"
@@ -334,7 +334,7 @@ fun SessionSelectScreen(
           ) {
             SessionActionButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = "🎵 con música",
+              title = "🎵 ejecutar con audio/música",
               subtitle =
                 if (hasAvailableMusic) "con tu música subida"
                 else "Falta subir • Toca",

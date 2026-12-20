@@ -45,6 +45,7 @@ import com.example.model.TreatmentAudioSlot
 import com.example.model.TreatmentAudioStudioState
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.components.TreatmentAudioStudioPanel
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.MoonGold
@@ -153,6 +154,7 @@ fun WelcomeClosingAudioScreen(
 
       // Only the 2 requested options: Grabar Bienvenida & Grabar Finalización
       item {
+        val flashAlpha = rememberActiveTabFlash("wc_tab_flash")
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -184,11 +186,14 @@ fun WelcomeClosingAudioScreen(
                   .clickable { activeSlot = slot }
                   .testTag("tab_wc_${slot.name.lowercase()}"),
               shape = RoundedCornerShape(14.dp),
-              color = if (selected) accent else DeepNightCard,
+              color =
+                if (selected) accent.copy(alpha = 0.65f + 0.35f * flashAlpha)
+                else DeepNightCard,
               border =
                 BorderStroke(
-                  if (selected) 1.5.dp else 1.dp,
-                  if (selected) accent else accent.copy(alpha = 0.45f),
+                  if (selected) 2.dp else 1.dp,
+                  if (selected) Color.White.copy(alpha = flashAlpha)
+                  else accent.copy(alpha = 0.45f),
                 ),
             ) {
               Box(

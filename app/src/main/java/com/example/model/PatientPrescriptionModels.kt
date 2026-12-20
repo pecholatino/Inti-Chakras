@@ -8,6 +8,13 @@ import java.util.zip.Deflater
 import java.util.zip.Inflater
 import org.json.JSONObject
 
+enum class PrescriptionSourceTab {
+  QUICK_BASE,
+  VITAL_HARMONY,
+  CHAKRAS,
+  TUTA_KILLA,
+}
+
 data class PatientPrescription(
   val rxId: String,
   val patientName: String,

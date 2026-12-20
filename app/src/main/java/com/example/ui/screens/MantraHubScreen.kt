@@ -60,6 +60,7 @@ import com.example.model.ChakraCatalog
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -184,6 +185,7 @@ fun MantraHubScreen(
 
       // 3 Mantra Category tabs
       item {
+        val flashAlpha = rememberActiveTabFlash("mantra_tab_flash")
         Row(
           modifier = Modifier.fillMaxWidth(),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -205,11 +207,14 @@ fun MantraHubScreen(
                   .clickable { activeTab = cat }
                   .testTag("tab_mantra_${cat.name.lowercase()}"),
               shape = CircleShape,
-              color = if (selected) MoonGold else DeepNightCard,
+              color =
+                if (selected) MoonGold.copy(alpha = 0.65f + 0.35f * flashAlpha)
+                else DeepNightCard,
               border =
                 BorderStroke(
-                  1.dp,
-                  if (selected) MoonGold else Color.White.copy(alpha = 0.18f),
+                  if (selected) 2.dp else 1.dp,
+                  if (selected) Color.White.copy(alpha = flashAlpha)
+                  else Color.White.copy(alpha = 0.18f),
                 ),
             ) {
               Box(

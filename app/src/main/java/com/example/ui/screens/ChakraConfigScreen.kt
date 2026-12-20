@@ -64,6 +64,7 @@ import com.example.model.PlaybackMode
 import com.example.model.Spatial8DSpeed
 import com.example.ui.ChakraSessionConfig
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
@@ -311,6 +312,7 @@ fun ChakraConfigScreen(
             color = MoonGold,
           )
 
+          val flashAlpha = rememberActiveTabFlash("chakra_mode_flash")
           Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -338,11 +340,14 @@ fun ChakraConfigScreen(
                     .clickable { onSelectAudioStyle(style) }
                     .testTag("opt_audio_${style.name.lowercase()}"),
                 shape = RoundedCornerShape(12.dp),
-                color = if (selected) freq.color.copy(alpha = 0.25f) else NightIndigoBg,
+                color =
+                  if (selected) freq.color.copy(alpha = 0.22f + 0.16f * flashAlpha)
+                  else NightIndigoBg,
                 border =
                   BorderStroke(
-                    if (selected) 1.5.dp else 1.dp,
-                    if (selected) MoonGold else Color.White.copy(alpha = 0.16f),
+                    if (selected) 2.dp else 1.dp,
+                    if (selected) MoonGold.copy(alpha = flashAlpha)
+                    else Color.White.copy(alpha = 0.16f),
                   ),
               ) {
                 Column(
@@ -601,7 +606,7 @@ fun ChakraConfigScreen(
           ) {
             ChakraLaunchButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = if (canUseVoice) "🔊 con mi voz" else "🔒 con mi voz (PRO)",
+              title = if (canUseVoice) "🔊 ejecutar con mi voz" else "🔒 ejecutar con mi voz (PRO)",
               subtitle =
                 when {
                   !canUseVoice -> "Exclusivo Plan PRO • Toca"
@@ -659,7 +664,7 @@ fun ChakraConfigScreen(
           ) {
             ChakraLaunchButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = "🎵 con audio/música",
+              title = "🎵 ejecutar con audio/música",
               subtitle =
                 if (hasAnyMusic) "Audio de mantra + ${freq.hz} Hz"
                 else "Sube un audio • Toca aquí",
