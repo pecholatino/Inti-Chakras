@@ -1014,7 +1014,7 @@ private fun ClientEditorView(
                 value = phone,
                 onValueChange = { phone = it },
                 label = "Teléfono / WhatsApp",
-                placeholder = "Ej. 0991234567",
+                placeholder = "Ej. 593991234567",
                 keyboardType = KeyboardType.Phone,
                 leadingIcon = {
                   Icon(Icons.Rounded.Phone, contentDescription = null, tint = MoonGold, modifier = Modifier.size(18.dp))

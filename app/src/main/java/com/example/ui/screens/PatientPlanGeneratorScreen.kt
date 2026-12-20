@@ -1312,7 +1312,7 @@ fun PatientPlanGeneratorScreen(
               value = whatsAppPhoneDraft,
               onValueChange = { whatsAppPhoneDraft = it },
               label = { Text("Teléfono / WhatsApp del consultante") },
-              placeholder = { Text("Ej. 0991234567 o 593991234567") },
+              placeholder = { Text("Ej. 593991234567") },
               singleLine = true,
               keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
               modifier = Modifier.fillMaxWidth().testTag("input_rx_whatsapp_phone"),

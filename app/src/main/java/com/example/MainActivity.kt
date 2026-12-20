@@ -4,6 +4,7 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -124,6 +125,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val navController = rememberNavController()
+  val backDispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
 
   val activeSession by viewModel.activeSession.collectAsStateWithLifecycle()
   val voiceDays by viewModel.voiceDays.collectAsStateWithLifecycle()
@@ -933,7 +935,11 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.clearPackRechargeFeedback()
             viewModel.clearIssuedPrescriptionModal()
           }
-          navController.popBackStack()
+          if (currentRoute == TutaKillaRoutes.CLIENT_RECORDS && backDispatcher != null) {
+            backDispatcher.onBackPressed()
+          } else {
+            navController.popBackStack()
+          }
         },
       )
     }
