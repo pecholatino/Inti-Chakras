@@ -35,15 +35,17 @@ data class LicenseStatus(
     get() =
       when (tier) {
         EffectiveTier.TRIAL_PRO ->
-          if (daysRemaining <= 1) "⏳ Prueba gratis: último día"
-          else "⏳ Prueba gratis: $daysRemaining días"
+          if (daysRemaining <= 1) "⏳ Queda 1 día de prueba gratis"
+          else "⏳ Quedan $daysRemaining días de prueba gratis"
         EffectiveTier.PAID_BASIC ->
-          if (isLifetime) "✅ Plan Básico • Permanente"
-          else "✅ Plan Básico • $daysRemaining d"
+          if (isLifetime) "✅ Plan Básico • Activo permanente"
+          else if (daysRemaining <= 1) "✅ Plan Básico • Queda 1 día"
+          else "✅ Plan Básico • Quedan $daysRemaining días"
         EffectiveTier.PAID_PRO ->
-          if (isLifetime) "👑 Plan PRO • Permanente"
-          else "👑 Plan PRO • $daysRemaining d"
-        EffectiveTier.EXPIRED -> "🔒 Prueba vencida · Activar"
+          if (isLifetime) "👑 Plan PRO • Activo permanente"
+          else if (daysRemaining <= 1) "👑 Plan PRO • Queda 1 día"
+          else "👑 Plan PRO • Quedan $daysRemaining días"
+        EffectiveTier.EXPIRED -> "🔒 Prueba vencida · Activar plan"
       }
 }
 

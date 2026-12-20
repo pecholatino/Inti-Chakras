@@ -64,7 +64,6 @@ import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.LicenseScreen
 import com.example.ui.screens.MantraDetailStudioScreen
 import com.example.ui.screens.MantraHubScreen
-import com.example.ui.screens.MantraHubTab
 import com.example.ui.screens.PatientModeScreen
 import com.example.ui.screens.PatientPlanGeneratorScreen
 import com.example.ui.screens.PortadaScreen
@@ -76,6 +75,7 @@ import com.example.ui.screens.SessionSelectScreen
 import com.example.ui.screens.TherapistAssistantScreen
 import com.example.ui.screens.TutaKillaHubScreen
 import com.example.ui.screens.VitalHarmonyScreen
+import com.example.ui.screens.WelcomeClosingAudioScreen
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
@@ -102,6 +102,7 @@ object TutaKillaRoutes {
   const val QUICK_TESTS = "quick_tests"
   const val PATIENT_PLAN_GENERATOR = "patient_plan_generator"
   const val PATIENT_MODE = "patient_mode"
+  const val WELCOME_CLOSING_AUDIO = "welcome_closing_audio"
 }
 
 class MainActivity : ComponentActivity() {
@@ -157,7 +158,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
-  var initialMantraHubTab by remember { mutableStateOf(MantraHubTab.WELCOME) }
 
   val allMantras = remember(customMantras) {
     ChakraCatalog.chakraMantras + ChakraCatalog.sacredMantras + customMantras
@@ -193,6 +193,8 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           licenseStatus = licenseStatus,
           therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
           patientPlanDosesRemaining = patientActivePlan?.dosesRemaining,
+          hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
+          hasClosingAudio = treatmentAudioState.hasClosingAudio,
           onOpenVitalHarmony = {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
@@ -253,9 +255,17 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
-              viewModel.refreshTreatmentAudioStatus()
-              initialMantraHubTab = MantraHubTab.WELCOME
               navController.navigate(TutaKillaRoutes.MANTRA_HUB)
+            } else {
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
+          onOpenWelcomeClosingAudio = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseSessions) {
+              viewModel.refreshTreatmentAudioStatus()
+              navController.navigate(TutaKillaRoutes.WELCOME_CLOSING_AUDIO)
             } else {
               initialLicensePlan = LicensePlan.PRO
               navController.navigate(TutaKillaRoutes.LICENSE)
@@ -289,8 +299,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           introVoiceEnabled = introVoiceEnabled,
           introVoiceState = introVoiceState,
           hasCustomIntroAudio = hasCustomIntroAudio,
-          hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
-          hasClosingAudio = treatmentAudioState.hasClosingAudio,
           onSelectJourneyMode = { viewModel.updateVitalJourneyMode(it) },
           onSelectMinutesPerChakra = { viewModel.updateVitalMinutesPerChakra(it) },
           onSelectAudioStyle = { viewModel.updateVitalAudioStyle(it) },
@@ -300,12 +308,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onPreviewIntroVoice = { viewModel.previewIntroVoice(it) },
           onImportCustomIntroAudio = { viewModel.importCustomIntroAudio(it) },
           onDeleteCustomIntroAudio = { viewModel.deleteCustomIntroAudio() },
-          onOpenTreatmentAudioTabs = {
-            viewModel.stopIntroVoice()
-            viewModel.refreshTreatmentAudioStatus()
-            initialMantraHubTab = MantraHubTab.WELCOME
-            navController.navigate(TutaKillaRoutes.MANTRA_HUB)
-          },
           onSendToPatient = {
             viewModel.stopIntroVoice()
             viewModel.refreshLicenseStatus()
@@ -333,8 +335,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onOpenMantras = {
             viewModel.stopIntroVoice()
             viewModel.refreshMantraAudioStatus()
-            viewModel.refreshTreatmentAudioStatus()
-            initialMantraHubTab = MantraHubTab.CHAKRA
             navController.navigate(TutaKillaRoutes.MANTRA_HUB)
           },
           onBackToPortada = {
@@ -390,8 +390,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           previewProgress = previewState.progress,
           introVoiceEnabled = introVoiceEnabled,
           introVoiceState = introVoiceState,
-          hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
-          hasClosingAudio = treatmentAudioState.hasClosingAudio,
           onSelectAudioStyle = { viewModel.updateChakraAudioStyle(it) },
           onSelectBinauralPreset = { viewModel.updateChakraBinauralPreset(it) },
           onSelect8DSpeed = { viewModel.updateChakra8DSpeed(it) },
@@ -400,13 +398,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onSelectMantra = { viewModel.selectMantraForChakraSession(it) },
           onToggleIntroVoice = { viewModel.toggleIntroVoice(it) },
           onPreviewIntroVoice = { viewModel.previewIntroVoice(it) },
-          onOpenTreatmentAudioTabs = {
-            viewModel.stopPreviewPlayback()
-            viewModel.stopIntroVoice()
-            viewModel.refreshTreatmentAudioStatus()
-            initialMantraHubTab = MantraHubTab.WELCOME
-            navController.navigate(TutaKillaRoutes.MANTRA_HUB)
-          },
           onOpenMantraStudio = { mantraId ->
             viewModel.stopPreviewPlayback()
             viewModel.stopIntroVoice()
@@ -459,19 +450,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           customMantras = customMantras,
           mantraVoiceSet = mantraVoiceSet,
           mantraMusicSet = mantraMusicSet,
-          treatmentAudioState = treatmentAudioState,
-          initialTab = initialMantraHubTab,
-          onStartTreatmentRecording = { slot -> viewModel.startTreatmentAudioRecording(slot) },
-          onStopAndSaveTreatmentRecording = { viewModel.stopAndSaveTreatmentAudioRecording() },
-          onCancelTreatmentRecording = { viewModel.cancelTreatmentAudioRecording() },
-          onImportTreatmentAudio = { slot, uri -> viewModel.importTreatmentAudio(slot, uri) },
-          onToggleTreatmentPreview = { slot -> viewModel.toggleTreatmentAudioPreview(slot) },
-          onDeleteTreatmentAudio = { slot -> viewModel.deleteTreatmentAudio(slot) },
-          onTreatmentPermissionResult = { slot, granted, permanentlyDenied ->
-            if (!granted) viewModel.showTreatmentMicPermissionHelp(slot, permanentlyDenied)
-          },
-          onDismissTreatmentPermissionHelp = { viewModel.dismissTreatmentMicPermissionHelp() },
-          onStopTreatmentStudioOnExit = { viewModel.stopTreatmentStudioIfActive() },
           onOpenMantraStudio = { mantra ->
             viewModel.openMantraStudio(mantra.id)
             navController.navigate(TutaKillaRoutes.MANTRA_STUDIO)
@@ -488,6 +466,26 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.createCustomMantra(title, tag, text, meaning)
           },
           onDeleteCustomMantra = { viewModel.deleteCustomMantra(it) },
+          onBackToPortada = {
+            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+          },
+        )
+      }
+
+      composable(TutaKillaRoutes.WELCOME_CLOSING_AUDIO) {
+        WelcomeClosingAudioScreen(
+          treatmentAudioState = treatmentAudioState,
+          onStartRecording = { slot -> viewModel.startTreatmentAudioRecording(slot) },
+          onStopAndSaveRecording = { viewModel.stopAndSaveTreatmentAudioRecording() },
+          onCancelRecording = { viewModel.cancelTreatmentAudioRecording() },
+          onImportAudio = { slot, uri -> viewModel.importTreatmentAudio(slot, uri) },
+          onTogglePreview = { slot -> viewModel.toggleTreatmentAudioPreview(slot) },
+          onDeleteAudio = { slot -> viewModel.deleteTreatmentAudio(slot) },
+          onPermissionResult = { slot, granted, permanentlyDenied ->
+            if (!granted) viewModel.showTreatmentMicPermissionHelp(slot, permanentlyDenied)
+          },
+          onDismissPermissionHelp = { viewModel.dismissTreatmentMicPermissionHelp() },
+          onStopStudioOnExit = { viewModel.stopTreatmentStudioIfActive() },
           onBackToPortada = {
             viewModel.stopTreatmentStudioIfActive()
             navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
@@ -728,12 +726,22 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.LICENSE) {
         LicenseScreen(
           licenseStatus = licenseStatus,
+          therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
           activationFeedback = activationFeedback,
           updateResult = updateResult,
           initialSelectedPlan = initialLicensePlan,
           onActivateCode = { viewModel.activateLicenseCode(it) },
           onCheckUpdates = { viewModel.checkForUpdates() },
           onClearFeedback = { viewModel.clearActivationFeedback() },
+          onOpenPackRecharge = {
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.preparePatientPlanDraftFromChakra()
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+            }
+          },
           onBack = {
             viewModel.clearActivationFeedback()
             navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
@@ -822,6 +830,23 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           latestIssuedCode = latestIssuedCode,
           latestIssuedRecord = latestIssuedRecord,
           onLoadQuickTreatmentIntoDraft = { qt -> viewModel.loadQuickTreatmentIntoPrescriptionDraft(qt) },
+          onOpenVitalHarmonyTab = {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
+            viewModel.refreshMantraAudioStatus()
+            navController.navigate(TutaKillaRoutes.VITAL_HARMONY)
+          },
+          onOpenChakrasTab = {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
+            viewModel.refreshMantraAudioStatus()
+            navController.navigate(TutaKillaRoutes.CHAKRA_EXPLORER)
+          },
+          onOpenTutaKillaTab = {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
+            navController.navigate(TutaKillaRoutes.TUTA_KILLA_HUB)
+          },
           onGeneratePlan = { draft -> viewModel.issuePatientPrescription(draft) },
           onSaveTherapistProfile = { name, whatsapp -> viewModel.saveTherapistProfile(name, whatsapp) },
           onRedeemPackCode = { code -> viewModel.redeemPackCode(code) },

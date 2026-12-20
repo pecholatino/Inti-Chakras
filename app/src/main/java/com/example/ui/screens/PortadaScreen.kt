@@ -66,6 +66,8 @@ fun PortadaScreen(
   licenseStatus: LicenseStatus,
   therapistCreditsRemaining: Int,
   patientPlanDosesRemaining: Int?,
+  hasWelcomeAudio: Boolean = false,
+  hasClosingAudio: Boolean = false,
   onOpenVitalHarmony: () -> Unit,
   onOpenQuickTreatments: () -> Unit,
   onOpenTherapistAssistant: () -> Unit,
@@ -73,6 +75,7 @@ fun PortadaScreen(
   onOpenPatientMode: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
+  onOpenWelcomeClosingAudio: () -> Unit,
   onOpenTutaKillaHub: () -> Unit,
   onOpenInfo: () -> Unit,
   onOpenQuickTests: () -> Unit,
@@ -299,6 +302,22 @@ fun PortadaScreen(
             onClick = onOpenMantras,
           )
 
+          // Single global Welcome & Closing audio recorder card
+          val wcCount = (if (hasWelcomeAudio) 1 else 0) + (if (hasClosingAudio) 1 else 0)
+          PortadaCategoryCard(
+            emoji = "🌅",
+            title = "BIENVENIDA Y FINALIZACIÓN",
+            subtitle =
+              when (wcCount) {
+                2 -> "✅ Ambos audios grabados · Listos para tus sesiones"
+                1 -> "1 de 2 listos · Graba una sola vez inicio y cierre"
+                else -> "Graba una sola vez tu saludo inicial y despedida"
+              },
+            accentColor = Color(0xFFF5D36F),
+            testTag = "card_bienvenida_cierre",
+            onClick = onOpenWelcomeClosingAudio,
+          )
+
           // 6th Card: Tuta Killa • Sueño y Calma
           PortadaCategoryCard(
             emoji = "🌙",
@@ -336,32 +355,55 @@ fun PortadaScreen(
             EffectiveTier.PAID_PRO, EffectiveTier.PAID_BASIC -> SuccessEmerald
             EffectiveTier.TRIAL_PRO -> MoonGold
           }
-        FlowRow(
-          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .widthIn(max = 360.dp)
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(16.dp))
+              .clickable(onClick = onOpenLicense)
+              .testTag("btn_portada_licencia"),
+          shape = RoundedCornerShape(16.dp),
+          color = licenseAccent.copy(alpha = 0.14f),
+          border = BorderStroke(1.2.dp, licenseAccent.copy(alpha = 0.55f)),
         ) {
-          Surface(
-            modifier =
-              Modifier
-                .minimumInteractiveComponentSize()
-                .clip(CircleShape)
-                .clickable(onClick = onOpenLicense)
-                .testTag("btn_portada_licencia"),
-            shape = CircleShape,
-            color = licenseAccent.copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, licenseAccent.copy(alpha = 0.5f)),
+          Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
           ) {
             Text(
               text = licenseStatus.shortBadgeText,
-              fontSize = 11.sp,
-              fontWeight = FontWeight.Bold,
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Black,
               color =
                 if (licenseStatus.tier == EffectiveTier.EXPIRED) Color(0xFFFFD5DC)
                 else licenseAccent,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              textAlign = TextAlign.Center,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "✨ Adquirir planes y recargar tratamientos",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = CreamText.copy(alpha = 0.9f),
+              textAlign = TextAlign.Center,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
             )
           }
+        }
 
+        Spacer(modifier = Modifier.height(6.dp))
+
+        Row(
+          horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
           Surface(
             modifier =
               Modifier
@@ -378,7 +420,9 @@ fun PortadaScreen(
               fontSize = 11.sp,
               fontWeight = FontWeight.Bold,
               color = Color(0xFFBAE6FD),
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              maxLines = 1,
+              softWrap = false,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
           }
 
@@ -398,7 +442,9 @@ fun PortadaScreen(
               fontSize = 11.sp,
               fontWeight = FontWeight.SemiBold,
               color = MoonGold,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+              maxLines = 1,
+              softWrap = false,
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
           }
         }

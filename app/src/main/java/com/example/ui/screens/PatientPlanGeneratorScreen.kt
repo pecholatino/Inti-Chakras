@@ -79,6 +79,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.example.ai.RecommendedProgramType
 import com.example.licensing.LicenseManager
 import com.example.licensing.PackOption
 import com.example.model.GeneratedPrescriptionRecord
@@ -111,6 +112,9 @@ fun PatientPlanGeneratorScreen(
   latestIssuedCode: String?,
   latestIssuedRecord: GeneratedPrescriptionRecord?,
   onLoadQuickTreatmentIntoDraft: (QuickTreatment) -> Unit,
+  onOpenVitalHarmonyTab: () -> Unit = {},
+  onOpenChakrasTab: () -> Unit = {},
+  onOpenTutaKillaTab: () -> Unit = {},
   onGeneratePlan: (PatientPrescription) -> Unit,
   onSaveTherapistProfile: (String, String) -> Unit,
   onRedeemPackCode: (String) -> Unit,
@@ -244,6 +248,77 @@ fun PatientPlanGeneratorScreen(
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+        }
+      }
+
+      // 4 Source Tabs to jump directly to Protocolo Base, Armonización Vital, Chakras y Solfeggio, or Sueño y Calma
+      item {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
+          color = DeepNightCard,
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.35f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "ELEGIR PROTOCOLO PARA LA GUÍA",
+              color = MoonGold,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Black,
+              letterSpacing = 0.6.sp,
+              maxLines = 1,
+              softWrap = false,
+            )
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              PlanSourceTabCard(
+                modifier = Modifier.weight(1f),
+                emoji = "⚡",
+                label = "Protocolo base",
+                accent = Color(0xFF86EFAC),
+                highlighted = false,
+                testTag = "tab_rx_protocolo_base",
+                onClick = { showQuickPicker = true },
+              )
+              PlanSourceTabCard(
+                modifier = Modifier.weight(1f),
+                emoji = "✨",
+                label = "Armonización vital",
+                accent = MoonGold,
+                highlighted = draftSeed.programType == RecommendedProgramType.VITAL_HARMONY,
+                testTag = "tab_rx_armonizacion_vital",
+                onClick = onOpenVitalHarmonyTab,
+              )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              PlanSourceTabCard(
+                modifier = Modifier.weight(1f),
+                emoji = "🌈",
+                label = "Chakras y Solfeggio",
+                accent = Color(0xFFFDD835),
+                highlighted = draftSeed.programType == RecommendedProgramType.CHAKRA,
+                testTag = "tab_rx_chakras",
+                onClick = onOpenChakrasTab,
+              )
+              PlanSourceTabCard(
+                modifier = Modifier.weight(1f),
+                emoji = "🌙",
+                label = "Sueño y calma",
+                accent = Color(0xFF7FA8C2),
+                highlighted = draftSeed.programType == RecommendedProgramType.TUTA_KILLA,
+                testTag = "tab_rx_sueno_calma",
+                onClick = onOpenTutaKillaTab,
               )
             }
           }
@@ -1197,4 +1272,49 @@ private fun DarkField(
         cursorColor = MoonGold,
       ),
   )
+}
+
+@Composable
+private fun PlanSourceTabCard(
+  modifier: Modifier = Modifier,
+  emoji: String,
+  label: String,
+  accent: Color,
+  highlighted: Boolean,
+  testTag: String,
+  onClick: () -> Unit,
+) {
+  Surface(
+    modifier =
+      modifier
+        .minimumInteractiveComponentSize()
+        .clip(RoundedCornerShape(12.dp))
+        .clickable(onClick = onClick)
+        .testTag(testTag),
+    shape = RoundedCornerShape(12.dp),
+    color = if (highlighted) accent.copy(alpha = 0.22f) else NightIndigoBg,
+    border =
+      BorderStroke(
+        if (highlighted) 1.5.dp else 1.dp,
+        if (highlighted) accent else accent.copy(alpha = 0.4f),
+      ),
+  ) {
+    Row(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 11.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.Center,
+    ) {
+      Text(text = emoji, fontSize = 14.sp)
+      Spacer(modifier = Modifier.width(6.dp))
+      Text(
+        text = label,
+        color = if (highlighted) Color.White else accent,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Black,
+        maxLines = 1,
+        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+  }
 }

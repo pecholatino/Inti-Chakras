@@ -85,12 +85,14 @@ import com.example.ui.theme.SuccessEmerald
 @Composable
 fun LicenseScreen(
   licenseStatus: LicenseStatus,
+  therapistCreditsRemaining: Int = 0,
   activationFeedback: Pair<Boolean, String>?,
   updateResult: UpdateCheckResult,
   initialSelectedPlan: LicensePlan = LicensePlan.PRO,
   onActivateCode: (String) -> Unit,
   onCheckUpdates: () -> Unit,
   onClearFeedback: () -> Unit,
+  onOpenPackRecharge: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
   BackHandler { onBack() }
@@ -302,6 +304,50 @@ fun LicenseScreen(
                 textAlign = TextAlign.Center,
               )
             }
+          }
+        }
+      }
+
+      if (onOpenPackRecharge != null) {
+        Surface(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .minimumInteractiveComponentSize()
+              .clip(RoundedCornerShape(16.dp))
+              .clickable(onClick = onOpenPackRecharge)
+              .testTag("card_licencia_recargar_pack"),
+          shape = RoundedCornerShape(16.dp),
+          color = Color(0xFF102A26),
+          border = BorderStroke(1.2.dp, SuccessEmerald.copy(alpha = 0.65f)),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+          ) {
+            Column(modifier = Modifier.weight(1f)) {
+              Text(
+                text = "🌿 Packs de guías para consultantes",
+                color = Color(0xFFA7F3D0),
+                fontSize = 13.sp,
+                fontWeight = FontWeight.Black,
+              )
+              Text(
+                text = "Saldo actual: $therapistCreditsRemaining envíos QR • Toca para recargar",
+                color = Color(0xFFD1FAE5),
+                fontSize = 11.sp,
+              )
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+              text = "Recargar →",
+              color = MoonGold,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Black,
+              maxLines = 1,
+              softWrap = false,
+            )
           }
         }
       }
