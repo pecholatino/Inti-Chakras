@@ -113,6 +113,9 @@ import com.example.ui.theme.SlateCardSurface
 import com.example.ui.theme.SuccessEmerald
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -125,6 +128,7 @@ fun PatientPlanGeneratorScreen(
   latestIssuedCode: String?,
   latestIssuedRecord: GeneratedPrescriptionRecord?,
   latestIssuedClientPhone: String = "",
+  latestIssuedClientSafetyNote: String = "",
   clients: List<ClientRecord> = emptyList(),
   selectedClient: ClientRecord? = null,
   onSelectClient: (ClientRecord?) -> Unit = {},
@@ -1239,16 +1243,50 @@ fun PatientPlanGeneratorScreen(
 
     if (showWhatsAppConfirm) {
       val recipientName = rec?.patientName?.takeIf { it.isNotBlank() } ?: patientName.ifBlank { "Consultante" }
+      val pTherapist = therapistName.ifBlank { "Tu Naturópata" }
       val pTitle = rec?.title ?: title
       val pDoses = rec?.totalDoses ?: totalDoses
+      val pValidDays = rec?.validDays ?: validDays
+      val pDateMs = rec?.createdAtMs ?: System.currentTimeMillis()
+      val formattedDate =
+        remember(pDateMs) {
+          SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(pDateMs))
+        }
+      val validityLine =
+        if (pValidDays > 0) "$pValidDays días" else "Sin vencimiento (por sesiones)"
+      val pMantraLine =
+        when {
+          mantraText.isNotBlank() -> "“${mantraText.trim()}”"
+          mantraTitle.isNotBlank() -> mantraTitle.trim()
+          else -> ""
+        }
       val shareMsg =
-        "☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*\n" +
-          "Acompañamiento de: *${therapistName.ifBlank { "Tu Naturópata" }}*\n" +
-          "• Pauta: *$pTitle*\n" +
-          "• Sesiones activadas: *$pDoses sesiones*\n" +
-          (if (guidanceNote.isNotBlank()) "• Indicaciones: ${guidanceNote.trim()}\n" else "") +
-          "\n📲 Guarda este mensaje o copia el código de abajo para activar tu guía diaria en *INTI CHAKRAS*:\n\n" +
-          latestIssuedCode
+        buildString {
+          appendLine("☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*")
+          appendLine()
+          appendLine("• *Terapeuta:* $pTherapist")
+          appendLine("• *Consultante:* $recipientName")
+          appendLine("• *Tratamiento:* $pTitle")
+          appendLine("• *Sesiones activadas:* $pDoses sesiones")
+          appendLine("• *Vigencia:* $validityLine")
+          appendLine("• *Fecha de envío:* $formattedDate")
+          if (pMantraLine.isNotBlank()) {
+            appendLine("• *Mantra sugerido:* $pMantraLine")
+          }
+          if (guidanceNote.isNotBlank()) {
+            appendLine("• *Indicaciones:* ${guidanceNote.trim()}")
+          }
+          if (latestIssuedClientSafetyNote.isNotBlank()) {
+            appendLine("• *⚠️ Cuidados:* $latestIssuedClientSafetyNote")
+          }
+          if (therapistWhatsapp.isNotBlank()) {
+            appendLine("• *Contacto terapeuta:* ${therapistWhatsapp.trim()}")
+          }
+          appendLine()
+          appendLine("📲 Guarda este mensaje o copia el código de abajo para activar tu guía diaria en *INTI CHAKRAS*:")
+          appendLine()
+          append(latestIssuedCode)
+        }
       val normalizedWaPhone = normalizeWhatsAppPhone(whatsAppPhoneDraft)
       val hasValidPhone = normalizedWaPhone.length >= 8
 

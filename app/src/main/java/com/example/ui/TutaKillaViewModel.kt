@@ -310,6 +310,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _latestIssuedClientPhone = MutableStateFlow("")
   val latestIssuedClientPhone: StateFlow<String> = _latestIssuedClientPhone.asStateFlow()
 
+  private val _latestIssuedClientSafetyNote = MutableStateFlow("")
+  val latestIssuedClientSafetyNote: StateFlow<String> = _latestIssuedClientSafetyNote.asStateFlow()
+
   private val _clients = MutableStateFlow(clientRecordStore.loadAll())
   val clients: StateFlow<List<ClientRecord>> = _clients.asStateFlow()
 
@@ -2948,6 +2951,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             createdAtMs = res.prescription.issuedAtMs,
           )
         _latestIssuedClientPhone.value = _selectedClientForPlan.value?.phone.orEmpty().trim()
+        _latestIssuedClientSafetyNote.value = buildClientSafetyNote(_selectedClientForPlan.value)
         _selectedClientForPlan.value?.let { linkedClient ->
           val updated =
             clientRecordStore.appendHistoryEntry(
@@ -2997,22 +3001,39 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   fun selectIssuedHistoryRecord(record: GeneratedPrescriptionRecord) {
     _latestIssuedCode.value = record.encodedCode
     _latestIssuedRecord.value = record
-    val matchedPhone =
+    val matchedClient =
       _clients.value.firstOrNull { client ->
         client.history.any { it.rxId == record.rxId }
-      }?.phone
+      }
         ?: _clients.value.firstOrNull { client ->
           record.patientName.isNotBlank() &&
             !record.patientName.equals("Consultante", ignoreCase = true) &&
             client.fullName.equals(record.patientName.trim(), ignoreCase = true)
-        }?.phone
-    _latestIssuedClientPhone.value = matchedPhone.orEmpty().trim()
+        }
+    _latestIssuedClientPhone.value = matchedClient?.phone.orEmpty().trim()
+    _latestIssuedClientSafetyNote.value = buildClientSafetyNote(matchedClient)
   }
 
   fun clearIssuedPrescriptionModal() {
     _latestIssuedCode.value = null
     _latestIssuedRecord.value = null
     _latestIssuedClientPhone.value = ""
+    _latestIssuedClientSafetyNote.value = ""
+  }
+
+  private fun buildClientSafetyNote(client: ClientRecord?): String {
+    if (client == null) return ""
+    val tips = mutableListOf<String>()
+    if (client.lightSensitivityEpilepsy) {
+      tips += "realizar con los ojos cerrados o solo escuchando el audio suave (sensibilidad a la luz)"
+    }
+    if (client.audioSensitivityTinnitus) {
+      tips += "usar volumen bajo y cómodo"
+    }
+    if (client.pregnancyOrPacemaker) {
+      tips += "mantener intensidad suave sin vibración directa sobre el cuerpo"
+    }
+    return tips.joinToString("; ")
   }
 
   // --- Patient Mode State, Voice Mantra Recording & Session Launcher ---

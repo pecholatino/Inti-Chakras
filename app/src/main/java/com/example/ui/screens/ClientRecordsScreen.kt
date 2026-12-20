@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.QrCode2
@@ -96,6 +97,7 @@ import java.util.Locale
 
 private sealed class ClientViewMode {
   data object List : ClientViewMode()
+  data class Detail(val clientId: String) : ClientViewMode()
   data class Editor(val existingClientId: String?) : ClientViewMode()
 }
 
@@ -116,10 +118,14 @@ fun ClientRecordsScreen(
   var showDeleteConfirmFor by remember { mutableStateOf<ClientRecord?>(null) }
 
   BackHandler {
-    if (viewMode is ClientViewMode.Editor) {
-      viewMode = ClientViewMode.List
-    } else {
-      onBackToPortada()
+    when (val mode = viewMode) {
+      is ClientViewMode.Editor -> {
+        viewMode =
+          if (mode.existingClientId != null) ClientViewMode.Detail(mode.existingClientId)
+          else ClientViewMode.List
+      }
+      is ClientViewMode.Detail -> viewMode = ClientViewMode.List
+      ClientViewMode.List -> onBackToPortada()
     }
   }
 
@@ -333,10 +339,29 @@ fun ClientRecordsScreen(
             items(filteredClients, key = { it.id }) { client ->
               ClientSummaryCard(
                 client = client,
-                onOpen = { viewMode = ClientViewMode.Editor(existingClientId = client.id) },
+                onOpen = { viewMode = ClientViewMode.Detail(clientId = client.id) },
               )
             }
           }
+        }
+      }
+
+      is ClientViewMode.Detail -> {
+        val selectedClient =
+          remember(clients, mode.clientId) {
+            clients.firstOrNull { it.id == mode.clientId }
+          }
+        if (selectedClient == null) {
+          viewMode = ClientViewMode.List
+        } else {
+          ClientDetailView(
+            client = selectedClient,
+            canSendToPatient = canSendToPatient,
+            onSendQrClick = { onSendQrToClient(selectedClient) },
+            onEditClick = { viewMode = ClientViewMode.Editor(existingClientId = selectedClient.id) },
+            onAddNoteClick = { showNoteDialogForId = selectedClient.id },
+            onBackToList = { viewMode = ClientViewMode.List },
+          )
         }
       }
 
@@ -347,15 +372,16 @@ fun ClientRecordsScreen(
           }
         ClientEditorView(
           initialClient = existingClient,
-          canSendToPatient = canSendToPatient,
           onSave = { saved ->
             onSaveClient(saved)
-            viewMode = ClientViewMode.Editor(existingClientId = saved.id)
+            viewMode = ClientViewMode.Detail(clientId = saved.id)
           },
-          onAddNoteClick = { existingClient?.let { showNoteDialogForId = it.id } },
-          onSendQrClick = { client -> onSendQrToClient(client) },
           onDeleteClick = { existingClient?.let { showDeleteConfirmFor = it } },
-          onBackToList = { viewMode = ClientViewMode.List },
+          onBack = {
+            viewMode =
+              if (mode.existingClientId != null) ClientViewMode.Detail(mode.existingClientId)
+              else ClientViewMode.List
+          },
         )
       }
     }
@@ -520,15 +546,291 @@ private fun ClientSummaryCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ClientDetailView(
+  client: ClientRecord,
+  canSendToPatient: Boolean,
+  onSendQrClick: () -> Unit,
+  onEditClick: () -> Unit,
+  onAddNoteClick: () -> Unit,
+  onBackToList: () -> Unit,
+) {
+  LazyColumn(
+    modifier =
+      Modifier
+        .widthIn(max = 480.dp)
+        .fillMaxSize()
+        .windowInsetsPadding(WindowInsets.safeDrawing),
+    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 92.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
+  ) {
+    item { IntiChakrasCompactHeader() }
+
+    item {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Surface(
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable(onClick = onBackToList)
+              .testTag("btn_detalle_volver_lista"),
+          shape = CircleShape,
+          color = MoonGoldWarm.copy(alpha = 0.14f),
+          border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.45f)),
+        ) {
+          Text(
+            text = "← Lista",
+            color = MoonGoldWarm,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+          )
+        }
+
+        Text(
+          text = "Consultante",
+          color = MoonGold,
+          fontSize = 15.sp,
+          fontWeight = FontWeight.Black,
+          modifier = Modifier.weight(1f),
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+
+        Surface(
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .clip(CircleShape)
+              .clickable(onClick = onEditClick)
+              .testTag("btn_ficha_editar"),
+          shape = CircleShape,
+          color = DeepNightCard,
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.7f)),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.Edit,
+              contentDescription = "Editar ficha",
+              tint = MoonGold,
+              modifier = Modifier.size(16.dp),
+            )
+            Text(
+              text = "Editar",
+              color = MoonGold,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold,
+              maxLines = 1,
+              softWrap = false,
+            )
+          }
+        }
+      }
+    }
+
+    // Compact read-only identity header
+    item {
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = DeepNightCard,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Text(
+            text = client.fullName,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.Black,
+          )
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+          ) {
+            if (client.cedula.isNotBlank()) {
+              ClientMetaPill(icon = "🪪", text = client.cedula)
+            }
+            if (client.phone.isNotBlank()) {
+              ClientMetaPill(icon = "📱", text = client.phone)
+            }
+            if (client.age.isNotBlank()) {
+              ClientMetaPill(icon = "🎂", text = "${client.age} años")
+            }
+          }
+          if (client.mainGoal.isNotBlank()) {
+            Text(
+              text = "Meta: ${client.mainGoal}",
+              color = CreamText.copy(alpha = 0.92f),
+              fontSize = 12.5.sp,
+            )
+          }
+          if (client.hasAnySafetyAlert) {
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              if (client.lightSensitivityEpilepsy) {
+                SafetyTagPill(text = "⚠️ Luz / Epilepsia", bg = RecordCoral)
+              }
+              if (client.audioSensitivityTinnitus) {
+                SafetyTagPill(text = "👂 Sensib. auditiva", bg = Color(0xFFD97706))
+              }
+              if (client.pregnancyOrPacemaker) {
+                SafetyTagPill(text = "💛 Embarazo / implante", bg = Color(0xFFB45309))
+              }
+            }
+          }
+          if (client.lightSensitivityEpilepsy) {
+            Text(
+              text = "Se mostrará alerta automática antes de generar guías QR con luz.",
+              color = Color(0xFFFFB4AB),
+              fontSize = 11.sp,
+              fontWeight = FontWeight.SemiBold,
+            )
+          }
+        }
+      }
+    }
+
+    // Primary action: Send QR
+    item {
+      Surface(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .minimumInteractiveComponentSize()
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(onClick = onSendQrClick)
+            .testTag("btn_ficha_enviar_qr"),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.Transparent,
+        shadowElevation = 5.dp,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.30f)),
+      ) {
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(Brush.linearGradient(listOf(HealingGreenDarkStart, HealingGreenDarkEnd)))
+              .padding(horizontal = 16.dp, vertical = 16.dp),
+          horizontalArrangement = Arrangement.Center,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Icon(
+            imageVector = Icons.Rounded.QrCode2,
+            contentDescription = null,
+            tint = HealingGreenText,
+            modifier = Modifier.size(22.dp),
+          )
+          Spacer(modifier = Modifier.width(8.dp))
+          Text(
+            text =
+              if (canSendToPatient) "Enviar guía QR a este consultante"
+              else "Enviar guía QR (requiere Plan PRO)",
+            color = HealingGreenText,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Black,
+          )
+        }
+      }
+    }
+
+    // History Section
+    item {
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = DeepNightCard,
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+      ) {
+        Column(
+          modifier = Modifier.fillMaxWidth().padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Row(
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.History,
+                contentDescription = null,
+                tint = MoonGold,
+                modifier = Modifier.size(18.dp),
+              )
+              Text(
+                text = "HISTORIAL (${client.history.size})",
+                color = MoonGold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.6.sp,
+              )
+            }
+            OutlinedButton(
+              onClick = onAddNoteClick,
+              shape = CircleShape,
+              contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+              border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.65f)),
+              modifier = Modifier.heightIn(min = 48.dp).testTag("btn_ficha_nueva_nota"),
+            ) {
+              Icon(
+                imageVector = Icons.Rounded.Add,
+                contentDescription = null,
+                tint = MoonGoldWarm,
+                modifier = Modifier.size(16.dp),
+              )
+              Spacer(modifier = Modifier.width(3.dp))
+              Text(
+                text = "Nota",
+                color = MoonGoldWarm,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+              )
+            }
+          }
+
+          if (client.history.isEmpty()) {
+            Text(
+              text =
+                "Aún no hay guías QR ni notas en el historial. Cada guía QR que envíes se registrará aquí automáticamente.",
+              color = MutedLavender,
+              fontSize = 11.5.sp,
+              lineHeight = 16.sp,
+            )
+          } else {
+            client.history.forEach { entry ->
+              HistoryEntryCard(entry = entry)
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
 @Composable
 private fun ClientEditorView(
   initialClient: ClientRecord?,
-  canSendToPatient: Boolean,
   onSave: (ClientRecord) -> Unit,
-  onAddNoteClick: () -> Unit,
-  onSendQrClick: (ClientRecord) -> Unit,
   onDeleteClick: () -> Unit,
-  onBackToList: () -> Unit,
+  onBack: () -> Unit,
 ) {
   val clientKey = initialClient?.id ?: "NEW"
   var fullName by remember(clientKey) { mutableStateOf(initialClient?.fullName.orEmpty()) }
@@ -592,14 +894,14 @@ private fun ClientEditorView(
             Modifier
               .minimumInteractiveComponentSize()
               .clip(CircleShape)
-              .clickable(onClick = onBackToList)
+              .clickable(onClick = onBack)
               .testTag("btn_ficha_volver_lista"),
           shape = CircleShape,
           color = MoonGoldWarm.copy(alpha = 0.14f),
           border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.45f)),
         ) {
           Text(
-            text = "← Lista",
+            text = if (initialClient == null) "← Lista" else "← Ficha",
             color = MoonGoldWarm,
             fontSize = 12.5.sp,
             fontWeight = FontWeight.Bold,
@@ -608,7 +910,7 @@ private fun ClientEditorView(
         }
 
         Text(
-          text = if (initialClient == null) "Nueva Ficha" else "Ficha de Consultante",
+          text = if (initialClient == null) "Nueva Ficha" else "Editar Ficha",
           color = MoonGold,
           fontSize = 15.sp,
           fontWeight = FontWeight.Black,
@@ -855,159 +1157,31 @@ private fun ClientEditorView(
       }
     }
 
-    // Primary Actions: Save + Send QR
+    // Primary Action: Save only (Send QR & History live in the read-only Detail view)
     item {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-          onClick = {
-            if (fullName.trim().isEmpty()) {
-              validationError = "Ingresa al menos el nombre completo del consultante."
-              return@Button
-            }
-            onSave(buildCurrentRecord())
-          },
-          modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_ficha_guardar"),
-          shape = RoundedCornerShape(14.dp),
-          colors =
-            ButtonDefaults.buttonColors(
-              containerColor = MoonGold,
-              contentColor = DeepNightCard,
-            ),
-        ) {
-          Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(19.dp))
-          Spacer(modifier = Modifier.width(6.dp))
-          Text(
-            text = if (initialClient == null) "Guardar ficha" else "Guardar cambios",
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Black,
-          )
-        }
-
-        // Direct link to "Enviar Guía Diaria (QR)"
-        Surface(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .clip(RoundedCornerShape(14.dp))
-              .clickable {
-                if (fullName.trim().isEmpty()) {
-                  validationError = "Ingresa el nombre antes de enviar una guía QR."
-                  return@clickable
-                }
-                val saved = buildCurrentRecord()
-                onSave(saved)
-                onSendQrClick(saved)
-              }
-              .testTag("btn_ficha_enviar_qr"),
-          shape = RoundedCornerShape(14.dp),
-          color = Color.Transparent,
-          shadowElevation = 4.dp,
-          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
-        ) {
-          Row(
-            modifier =
-              Modifier
-                .fillMaxWidth()
-                .background(Brush.linearGradient(listOf(HealingGreenDarkStart, HealingGreenDarkEnd)))
-                .padding(horizontal = 14.dp, vertical = 13.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-          ) {
-            Icon(
-              imageVector = Icons.Rounded.QrCode2,
-              contentDescription = null,
-              tint = HealingGreenText,
-              modifier = Modifier.size(20.dp),
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(
-              text =
-                if (canSendToPatient) "Enviar guía QR a este consultante"
-                else "Enviar guía QR (requiere Plan PRO)",
-              color = HealingGreenText,
-              fontSize = 13.5.sp,
-              fontWeight = FontWeight.Black,
-            )
+      Button(
+        onClick = {
+          if (fullName.trim().isEmpty()) {
+            validationError = "Ingresa al menos el nombre completo del consultante."
+            return@Button
           }
-        }
-      }
-    }
-
-    // History Section (only for saved records)
-    if (initialClient != null) {
-      item {
-        Surface(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(18.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
-        ) {
-          Column(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.History,
-                  contentDescription = null,
-                  tint = MoonGold,
-                  modifier = Modifier.size(18.dp),
-                )
-                Text(
-                  text = "3. HISTORIAL (${initialClient.history.size})",
-                  color = MoonGold,
-                  fontSize = 12.sp,
-                  fontWeight = FontWeight.Black,
-                  letterSpacing = 0.6.sp,
-                )
-              }
-              OutlinedButton(
-                onClick = onAddNoteClick,
-                shape = CircleShape,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.65f)),
-                modifier = Modifier.heightIn(min = 36.dp).testTag("btn_ficha_nueva_nota"),
-              ) {
-                Icon(
-                  imageVector = Icons.Rounded.Add,
-                  contentDescription = null,
-                  tint = MoonGoldWarm,
-                  modifier = Modifier.size(15.dp),
-                )
-                Spacer(modifier = Modifier.width(3.dp))
-                Text(
-                  text = "Nota",
-                  color = MoonGoldWarm,
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.Bold,
-                )
-              }
-            }
-
-            if (initialClient.history.isEmpty()) {
-              Text(
-                text =
-                  "Aún no hay guías QR ni notas en el historial. Cuando generes un QR para este consultante se guardará aquí automáticamente.",
-                color = MutedLavender,
-                fontSize = 11.5.sp,
-                lineHeight = 16.sp,
-              )
-            } else {
-              initialClient.history.forEach { entry ->
-                HistoryEntryCard(entry = entry)
-              }
-            }
-          }
-        }
+          onSave(buildCurrentRecord())
+        },
+        modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_ficha_guardar"),
+        shape = RoundedCornerShape(14.dp),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = MoonGold,
+            contentColor = DeepNightCard,
+          ),
+      ) {
+        Icon(Icons.Rounded.Save, contentDescription = null, modifier = Modifier.size(19.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+          text = if (initialClient == null) "Guardar ficha" else "Guardar cambios",
+          fontSize = 14.sp,
+          fontWeight = FontWeight.Black,
+        )
       }
     }
   }
