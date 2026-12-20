@@ -22,6 +22,7 @@ import com.example.data.AudioRepository
 import com.example.licensing.ActivatePatientPlanResult
 import com.example.licensing.ActivationResult
 import com.example.licensing.IssuePrescriptionResult
+import com.example.data.ClientRecordStore
 import com.example.licensing.LicenseManager
 import com.example.licensing.LicenseStatus
 import com.example.licensing.PackRechargeResult
@@ -32,6 +33,8 @@ import com.example.model.BinauralWavePreset
 import com.example.model.ChakraAudioStyle
 import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
+import com.example.model.ClientHistoryEntry
+import com.example.model.ClientRecord
 import com.example.model.DailyAffirmation
 import com.example.model.GeneratedPrescriptionRecord
 import com.example.model.IntroVoiceKey
@@ -187,6 +190,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val introVoiceManager = SessionIntroVoiceManager(application)
   private val assistantEngine = TherapistAssistantEngine(application)
   private val patientPrescriptionManager = PatientPrescriptionManager(application)
+  private val clientRecordStore = ClientRecordStore(application)
 
   private val _licenseStatus = MutableStateFlow(licenseManager.currentStatus())
   val licenseStatus: StateFlow<LicenseStatus> = _licenseStatus.asStateFlow()
@@ -302,6 +306,12 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val _latestIssuedRecord = MutableStateFlow<GeneratedPrescriptionRecord?>(null)
   val latestIssuedRecord: StateFlow<GeneratedPrescriptionRecord?> = _latestIssuedRecord.asStateFlow()
+
+  private val _clients = MutableStateFlow(clientRecordStore.loadAll())
+  val clients: StateFlow<List<ClientRecord>> = _clients.asStateFlow()
+
+  private val _selectedClientForPlan = MutableStateFlow<ClientRecord?>(null)
+  val selectedClientForPlan: StateFlow<ClientRecord?> = _selectedClientForPlan.asStateFlow()
 
   private val _patientActivePlan = MutableStateFlow(patientPrescriptionManager.currentPatientPlan())
   val patientActivePlan: StateFlow<PatientActivePlan?> = _patientActivePlan.asStateFlow()
@@ -2724,8 +2734,63 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _userBanner.value = "👑 Enviar guías diarias por QR a consultantes es exclusivo del Plan PRO."
   }
 
-  fun clearPatientPlanDraftSelection() {
+  fun refreshClients() {
+    val loaded = clientRecordStore.loadAll()
+    _clients.value = loaded
+    val currentLinkedId = _selectedClientForPlan.value?.id
+    if (currentLinkedId != null) {
+      _selectedClientForPlan.value = loaded.firstOrNull { it.id == currentLinkedId }
+    }
+  }
+
+  fun saveClientRecord(record: ClientRecord) {
+    val updated = clientRecordStore.save(record)
+    _clients.value = updated
+    if (_selectedClientForPlan.value?.id == record.id) {
+      _selectedClientForPlan.value = updated.firstOrNull { it.id == record.id }
+    }
+    _userBanner.value = "✅ Ficha de ${record.fullName.trim()} guardada en este teléfono."
+  }
+
+  fun deleteClientRecord(clientId: String) {
+    val updated = clientRecordStore.delete(clientId)
+    _clients.value = updated
+    if (_selectedClientForPlan.value?.id == clientId) {
+      _selectedClientForPlan.value = null
+    }
+    _userBanner.value = "Ficha eliminada."
+  }
+
+  fun addClientSessionNote(clientId: String, title: String, note: String) {
+    val entry =
+      ClientHistoryEntry(
+        title = title.ifBlank { "Sesión en consulta" },
+        note = note,
+        createdAtMs = System.currentTimeMillis(),
+        isQrPrescription = false,
+      )
+    val updated = clientRecordStore.appendHistoryEntry(clientId, entry)
+    _clients.value = updated
+    if (_selectedClientForPlan.value?.id == clientId) {
+      _selectedClientForPlan.value = updated.firstOrNull { it.id == clientId }
+    }
+    _userBanner.value = "📝 Nota agregada al historial."
+  }
+
+  fun selectClientForPlan(client: ClientRecord?) {
+    _selectedClientForPlan.value = client
+    _draftPrescription.value =
+      _draftPrescription.value.copy(
+        patientName = client?.fullName.orEmpty(),
+      )
+  }
+
+  fun clearPatientPlanDraftSelection(keepSelectedClient: Boolean = false) {
     refreshTherapistPackSummary()
+    refreshClients()
+    if (!keepSelectedClient) {
+      _selectedClientForPlan.value = null
+    }
     _selectedPrescriptionSource.value = null
   }
 
@@ -2737,7 +2802,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _draftPrescription.value =
       PatientPrescription(
         rxId = "DRAFT_${System.currentTimeMillis()}",
-        patientName = "",
+        patientName = _selectedClientForPlan.value?.fullName.orEmpty(),
         therapistName = summary.therapistName,
         therapistWhatsapp = summary.therapistWhatsapp,
         title = "${cfg.frequency.hz} Hz • ${cfg.frequency.spanishName}",
@@ -2769,7 +2834,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _draftPrescription.value =
       PatientPrescription(
         rxId = "DRAFT_${System.currentTimeMillis()}",
-        patientName = "",
+        patientName = _selectedClientForPlan.value?.fullName.orEmpty(),
         therapistName = summary.therapistName,
         therapistWhatsapp = summary.therapistWhatsapp,
         title = "Armonización Vital • ${cfg.journeyMode.shortLabel}",
@@ -2802,7 +2867,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _draftPrescription.value =
       PatientPrescription(
         rxId = "DRAFT_${System.currentTimeMillis()}",
-        patientName = "",
+        patientName = _selectedClientForPlan.value?.fullName.orEmpty(),
         therapistName = summary.therapistName,
         therapistWhatsapp = summary.therapistWhatsapp,
         title = session.title,
@@ -2879,6 +2944,24 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             validDays = res.prescription.validDays,
             createdAtMs = res.prescription.issuedAtMs,
           )
+        _selectedClientForPlan.value?.let { linkedClient ->
+          val updated =
+            clientRecordStore.appendHistoryEntry(
+              linkedClient.id,
+              ClientHistoryEntry(
+                rxId = res.prescription.rxId,
+                title = res.prescription.title,
+                summary = res.prescription.technicalSummary,
+                totalDoses = res.prescription.totalDoses,
+                validDays = res.prescription.validDays,
+                note = res.prescription.guidanceNote,
+                createdAtMs = res.prescription.issuedAtMs,
+                isQrPrescription = true,
+              ),
+            )
+          _clients.value = updated
+        }
+        _selectedClientForPlan.value = null
         _selectedPrescriptionSource.value = null
         _userBanner.value =
           "✅ Guía QR generada (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"

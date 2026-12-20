@@ -35,12 +35,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -84,6 +87,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.example.ai.RecommendedProgramType
 import com.example.licensing.LicenseManager
 import com.example.licensing.PackOption
+import com.example.model.ClientRecord
 import com.example.model.GeneratedPrescriptionRecord
 import com.example.model.PatientPrescription
 import com.example.model.PrescriptionSourceTab
@@ -119,6 +123,9 @@ fun PatientPlanGeneratorScreen(
   packFeedback: Pair<Boolean, String>?,
   latestIssuedCode: String?,
   latestIssuedRecord: GeneratedPrescriptionRecord?,
+  clients: List<ClientRecord> = emptyList(),
+  selectedClient: ClientRecord? = null,
+  onSelectClient: (ClientRecord?) -> Unit = {},
   onLoadQuickTreatmentIntoDraft: (QuickTreatment) -> Unit,
   onOpenVitalHarmonyTab: () -> Unit = {},
   onOpenChakrasTab: () -> Unit = {},
@@ -136,7 +143,9 @@ fun PatientPlanGeneratorScreen(
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
 
-  var patientName by remember(draftSeed.rxId) { mutableStateOf(draftSeed.patientName) }
+  var patientName by remember(draftSeed.rxId, selectedClient?.id) {
+    mutableStateOf(selectedClient?.fullName ?: draftSeed.patientName)
+  }
   var title by remember(draftSeed.title, draftSeed.frequencyId, draftSeed.programType) {
     mutableStateOf(draftSeed.title)
   }
@@ -151,6 +160,8 @@ fun PatientPlanGeneratorScreen(
   }
 
   var showQuickPicker by remember { mutableStateOf(false) }
+  var showClientPicker by remember { mutableStateOf(false) }
+  var showLightAlertConfirm by remember { mutableStateOf(false) }
   var showRechargeDialog by remember { mutableStateOf(false) }
   var showFullscreenQr by remember { mutableStateOf(false) }
 
@@ -444,6 +455,119 @@ fun PatientPlanGeneratorScreen(
               }
             }
 
+            if (clients.isNotEmpty() || selectedClient != null) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Surface(
+                  modifier =
+                    Modifier
+                      .weight(1f)
+                      .minimumInteractiveComponentSize()
+                      .clip(RoundedCornerShape(10.dp))
+                      .clickable { showClientPicker = true }
+                      .testTag("btn_rx_elegir_ficha"),
+                  shape = RoundedCornerShape(10.dp),
+                  color =
+                    if (selectedClient != null) SuccessEmerald.copy(alpha = 0.20f)
+                    else DeepNightCard,
+                  border =
+                    BorderStroke(
+                      1.dp,
+                      if (selectedClient != null) SuccessEmerald.copy(alpha = 0.7f)
+                      else MoonGold.copy(alpha = 0.45f),
+                    ),
+                ) {
+                  Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Search,
+                      contentDescription = null,
+                      tint = if (selectedClient != null) Color(0xFFA7F3D0) else MoonGold,
+                      modifier = Modifier.size(16.dp),
+                    )
+                    Text(
+                      text =
+                        if (selectedClient != null) {
+                          val doc = selectedClient.cedula.takeIf { it.isNotBlank() }?.let { " • $it" }.orEmpty()
+                          "Ficha: ${selectedClient.fullName}$doc"
+                        } else {
+                          "Elegir de Ficha de Consultantes (${clients.size})"
+                        },
+                      color = if (selectedClient != null) Color(0xFFD1FAE5) else MoonGoldWarm,
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                  }
+                }
+                if (selectedClient != null) {
+                  IconButton(
+                    onClick = { onSelectClient(null) },
+                    modifier = Modifier.minimumInteractiveComponentSize().testTag("btn_rx_quitar_ficha"),
+                  ) {
+                    Icon(
+                      imageVector = Icons.Rounded.Close,
+                      contentDescription = "Desvincular ficha",
+                      tint = MutedLavender,
+                    )
+                  }
+                }
+              }
+            }
+
+            if (selectedClient != null && selectedClient.hasAnySafetyAlert) {
+              Surface(
+                modifier = Modifier.fillMaxWidth().testTag("banner_rx_alerta_seguridad"),
+                shape = RoundedCornerShape(12.dp),
+                color =
+                  if (selectedClient.lightSensitivityEpilepsy) Color(0xFF4A121C)
+                  else Color(0xFF3E2A0B),
+                border =
+                  BorderStroke(
+                    1.3.dp,
+                    if (selectedClient.lightSensitivityEpilepsy) RecordCoral
+                    else MoonGold,
+                  ),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(10.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Icon(
+                    imageVector = Icons.Rounded.Warning,
+                    contentDescription = null,
+                    tint = if (selectedClient.lightSensitivityEpilepsy) Color(0xFFFFD1DC) else MoonGold,
+                    modifier = Modifier.size(20.dp),
+                  )
+                  Text(
+                    text = buildString {
+                      if (selectedClient.lightSensitivityEpilepsy) {
+                        append("⚠️ ALERTA: Sensibilidad a luces / epilepsia. ")
+                      }
+                      if (selectedClient.audioSensitivityTinnitus) {
+                        append("Sensibilidad auditiva/tinnitus. ")
+                      }
+                      if (selectedClient.pregnancyOrPacemaker) {
+                        append("Embarazo o marcapasos/implante.")
+                      }
+                    }.trim(),
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    lineHeight = 15.sp,
+                  )
+                }
+              }
+            }
+
             DarkField(
               value = patientName,
               onValueChange = { patientName = it },
@@ -719,6 +843,8 @@ fun PatientPlanGeneratorScreen(
           onClick = {
             if (packSummary.creditsRemaining <= 0) {
               showRechargeDialog = true
+            } else if (selectedClient?.lightSensitivityEpilepsy == true) {
+              showLightAlertConfirm = true
             } else {
               onSaveTherapistProfile(therapistName, therapistWhatsapp)
               onGeneratePlan(
@@ -841,6 +967,133 @@ fun PatientPlanGeneratorScreen(
 
       item { Spacer(modifier = Modifier.height(24.dp)) }
     }
+  }
+
+  if (showClientPicker) {
+    var clientSearch by remember { mutableStateOf("") }
+    val filtered = remember(clients, clientSearch) { clients.filter { it.matchesQuery(clientSearch) } }
+    AlertDialog(
+      onDismissRequest = { showClientPicker = false },
+      containerColor = DeepNightCard,
+      titleContentColor = MoonGold,
+      title = { Text("Elegir consultante", fontWeight = FontWeight.Black) },
+      text = {
+        Column(
+          modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedTextField(
+            value = clientSearch,
+            onValueChange = { clientSearch = it },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            placeholder = { Text("Nombre, cédula o teléfono...", fontSize = 12.sp, color = MutedLavender) },
+            colors =
+              OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = MoonGold,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.25f),
+                focusedContainerColor = NightIndigoBg,
+                unfocusedContainerColor = NightIndigoBg,
+                cursorColor = MoonGold,
+              ),
+          )
+          LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(filtered, key = { it.id }) { c ->
+              Surface(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable {
+                      onSelectClient(c)
+                      patientName = c.fullName
+                      showClientPicker = false
+                    },
+                shape = RoundedCornerShape(10.dp),
+                color = SlateCardSurface,
+                border =
+                  BorderStroke(
+                    1.dp,
+                    if (c.lightSensitivityEpilepsy) RecordCoral else Color.White.copy(alpha = 0.14f),
+                  ),
+              ) {
+                Column(modifier = Modifier.padding(10.dp)) {
+                  Text(c.fullName, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                  val meta =
+                    listOfNotNull(
+                      c.cedula.takeIf { it.isNotBlank() }?.let { "CI: $it" },
+                      c.phone.takeIf { it.isNotBlank() }?.let { "Tel: $it" },
+                    ).joinToString(" • ")
+                  if (meta.isNotBlank()) {
+                    Text(meta, color = MutedLavender, fontSize = 11.sp)
+                  }
+                  if (c.lightSensitivityEpilepsy) {
+                    Text(
+                      text = "⚠️ Alerta: luz / epilepsia",
+                      color = Color(0xFFFFB4AB),
+                      fontSize = 10.5.sp,
+                      fontWeight = FontWeight.Bold,
+                    )
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      confirmButton = {
+        TextButton(onClick = { showClientPicker = false }) {
+          Text("Cerrar", color = MoonGoldWarm)
+        }
+      },
+    )
+  }
+
+  if (showLightAlertConfirm && selectedClient != null) {
+    AlertDialog(
+      onDismissRequest = { showLightAlertConfirm = false },
+      containerColor = DeepNightCard,
+      titleContentColor = RecordCoral,
+      textContentColor = CreamText,
+      title = { Text("⚠️ Alerta de luz / epilepsia", fontWeight = FontWeight.Black) },
+      text = {
+        Text(
+          "La ficha de «${selectedClient.fullName}» indica sensibilidad a luces parpadeantes o epilepsia.\n\nAsegúrate de indicar que realice la sesión con los ojos cerrados o únicamente escuchando el audio suave. ¿Deseas generar la guía QR de todos modos?"
+        )
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            showLightAlertConfirm = false
+            onSaveTherapistProfile(therapistName, therapistWhatsapp)
+            onGeneratePlan(
+              draftSeed.copy(
+                patientName = patientName.trim(),
+                therapistName = therapistName.trim(),
+                therapistWhatsapp = therapistWhatsapp.trim(),
+                title = title.trim().ifEmpty { draftSeed.title },
+                mantraTitle = mantraTitle.trim(),
+                mantraText = mantraText.trim(),
+                guidanceNote = guidanceNote.trim(),
+                totalDoses = totalDoses,
+                validDays = validDays,
+              )
+            )
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = RecordCoral),
+        ) {
+          Text("Sí, generar QR", color = Color.White, fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { showLightAlertConfirm = false }) {
+          Text("Revisar protocolo", color = MoonGoldWarm)
+        }
+      },
+    )
   }
 
   // Modal: Show Generated QR + WhatsApp Share

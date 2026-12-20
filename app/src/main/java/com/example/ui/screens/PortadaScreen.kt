@@ -68,7 +68,7 @@ import com.example.ui.theme.SuccessEmerald
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
   therapistCreditsRemaining: Int,
-  patientPlanDosesRemaining: Int?,
+  savedClientsCount: Int = 0,
   hasWelcomeAudio: Boolean = false,
   hasClosingAudio: Boolean = false,
   lastVisitedTag: String? = null,
@@ -76,7 +76,7 @@ fun PortadaScreen(
   onOpenQuickTreatments: () -> Unit,
   onOpenTherapistAssistant: () -> Unit,
   onOpenPatientPlanGenerator: () -> Unit,
-  onOpenPatientMode: () -> Unit,
+  onOpenClientRecords: () -> Unit,
   onOpenChakras: () -> Unit,
   onOpenMantras: () -> Unit,
   onOpenWelcomeClosingAudio: () -> Unit,
@@ -267,21 +267,20 @@ fun PortadaScreen(
               onClick = onOpenPatientPlanGenerator,
             )
 
-            val hasPatientDoses = (patientPlanDosesRemaining ?: 0) > 0
             PortadaCompactDualCard(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              emoji = "🌿",
+              emoji = "📋",
               badgeText =
-                if (hasPatientDoses) "$patientPlanDosesRemaining sesiones"
-                else "ESCANEAR QR",
-              badgeColor = if (hasPatientDoses) SuccessEmerald else Color(0xFF86EFAC),
-              title = "MODO CONSULTANTE",
-              subtitle = if (hasPatientDoses) "Iniciar mi sesión hoy" else "Recibir guía y voz",
+                if (savedClientsCount > 0) "$savedClientsCount fichas"
+                else "NUEVA FICHA",
+              badgeColor = if (savedClientsCount > 0) SuccessEmerald else Color(0xFF86EFAC),
+              title = "FICHA CONSULTANTES",
+              subtitle = "Datos, alertas e historial",
               accentColor = SuccessEmerald,
-              testTag = "card_modo_paciente",
-              isLastVisited = lastVisitedTag == "card_modo_paciente",
+              testTag = "card_ficha_consultantes",
+              isLastVisited = lastVisitedTag == "card_ficha_consultantes",
               flashAlpha = flashAlpha,
-              onClick = onOpenPatientMode,
+              onClick = onOpenClientRecords,
             )
           }
 

@@ -60,12 +60,12 @@ import com.example.ui.components.DraggableBackFab
 import com.example.ui.screens.ActiveSessionScreen
 import com.example.ui.screens.ChakraConfigScreen
 import com.example.ui.screens.ChakraExplorerScreen
+import com.example.ui.screens.ClientRecordsScreen
 import com.example.ui.screens.DayDetailRecordingScreen
 import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.LicenseScreen
 import com.example.ui.screens.MantraDetailStudioScreen
 import com.example.ui.screens.MantraHubScreen
-import com.example.ui.screens.PatientModeScreen
 import com.example.ui.screens.PatientPlanGeneratorScreen
 import com.example.ui.screens.PortadaScreen
 import com.example.ui.screens.QrTestScreen
@@ -102,7 +102,7 @@ object TutaKillaRoutes {
   const val QUICK_TREATMENTS = "quick_treatments"
   const val QUICK_TESTS = "quick_tests"
   const val PATIENT_PLAN_GENERATOR = "patient_plan_generator"
-  const val PATIENT_MODE = "patient_mode"
+  const val CLIENT_RECORDS = "client_records"
   const val WELCOME_CLOSING_AUDIO = "welcome_closing_audio"
 }
 
@@ -153,10 +153,8 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val selectedPrescriptionSource by viewModel.selectedPrescriptionSource.collectAsStateWithLifecycle()
   val latestIssuedCode by viewModel.latestIssuedCode.collectAsStateWithLifecycle()
   val latestIssuedRecord by viewModel.latestIssuedRecord.collectAsStateWithLifecycle()
-  val patientActivePlan by viewModel.patientActivePlan.collectAsStateWithLifecycle()
-  val patientActivationFeedback by viewModel.patientActivationFeedback.collectAsStateWithLifecycle()
-  val patientVoiceReady by viewModel.patientVoiceReady.collectAsStateWithLifecycle()
-  val patientVoiceStudioState by viewModel.patientVoiceStudioState.collectAsStateWithLifecycle()
+  val clients by viewModel.clients.collectAsStateWithLifecycle()
+  val selectedClientForPlan by viewModel.selectedClientForPlan.collectAsStateWithLifecycle()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
@@ -171,12 +169,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
     viewModel.refreshMantraAudioStatus()
     viewModel.refreshTreatmentAudioStatus()
     viewModel.refreshTherapistPackSummary()
-    viewModel.refreshPatientPlanState()
-    if (viewModel.isPatientModePreferred.value && viewModel.patientActivePlan.value != null) {
-      navController.navigate(TutaKillaRoutes.PATIENT_MODE) {
-        launchSingleTop = true
-      }
-    }
+    viewModel.refreshClients()
   }
 
   LaunchedEffect(userBanner) {
@@ -195,7 +188,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         PortadaScreen(
           licenseStatus = licenseStatus,
           therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
-          patientPlanDosesRemaining = patientActivePlan?.dosesRemaining,
+          savedClientsCount = clients.size,
           hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
           hasClosingAudio = treatmentAudioState.hasClosingAudio,
           lastVisitedTag = lastVisitedPortadaTag,
@@ -245,10 +238,10 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               navController.navigate(TutaKillaRoutes.LICENSE)
             }
           },
-          onOpenPatientMode = {
-            lastVisitedPortadaTag = "card_modo_paciente"
-            viewModel.enterPatientMode()
-            navController.navigate(TutaKillaRoutes.PATIENT_MODE)
+          onOpenClientRecords = {
+            lastVisitedPortadaTag = "card_ficha_consultantes"
+            viewModel.refreshClients()
+            navController.navigate(TutaKillaRoutes.CLIENT_RECORDS)
           },
           onOpenChakras = {
             lastVisitedPortadaTag = "card_chakras_solfeggio"
@@ -849,6 +842,9 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           packFeedback = packRechargeFeedback,
           latestIssuedCode = latestIssuedCode,
           latestIssuedRecord = latestIssuedRecord,
+          clients = clients,
+          selectedClient = selectedClientForPlan,
+          onSelectClient = { client -> viewModel.selectClientForPlan(client) },
           onLoadQuickTreatmentIntoDraft = { qt -> viewModel.loadQuickTreatmentIntoPrescriptionDraft(qt) },
           onOpenVitalHarmonyTab = {
             viewModel.clearPackRechargeFeedback()
@@ -881,29 +877,26 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         )
       }
 
-      composable(TutaKillaRoutes.PATIENT_MODE) {
-        PatientModeScreen(
-          activePlan = patientActivePlan,
-          hasPatientVoice = patientVoiceReady,
-          voiceStudioState = patientVoiceStudioState,
-          activationFeedback = patientActivationFeedback,
-          onActivatePrescriptionInput = { raw -> viewModel.activatePatientPrescriptionCode(raw) },
-          onClearActivationFeedback = { viewModel.clearPatientActivationFeedback() },
-          onStartPatientVoiceRecording = { viewModel.startPatientVoiceRecording() },
-          onStopAndSavePatientVoice = { viewModel.stopAndSavePatientVoiceRecording() },
-          onCancelPatientVoiceRecording = { viewModel.cancelPatientVoiceRecording() },
-          onTogglePatientVoicePreview = { viewModel.togglePatientVoicePreview() },
-          onMicPermissionResult = { granted, permanentlyDenied ->
-            if (!granted) viewModel.showPatientMicPermissionHelp(permanentlyDenied)
-          },
-          onDismissMicPermissionHelp = { viewModel.dismissPatientMicPermissionHelp() },
-          onStartPatientSession = {
-            if (viewModel.startPatientPlanSession()) {
-              navController.navigate(TutaKillaRoutes.ACTIVE_SESSION)
+      composable(TutaKillaRoutes.CLIENT_RECORDS) {
+        ClientRecordsScreen(
+          clients = clients,
+          canSendToPatient = licenseStatus.canUseAiAssistant,
+          onSaveClient = { record -> viewModel.saveClientRecord(record) },
+          onDeleteClient = { id -> viewModel.deleteClientRecord(id) },
+          onAddSessionNote = { id, title, note -> viewModel.addClientSessionNote(id, title, note) },
+          onSendQrToClient = { client ->
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              viewModel.selectClientForPlan(client)
+              viewModel.clearPatientPlanDraftSelection(keepSelectedClient = true)
+              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
+            } else {
+              viewModel.notifyPatientPlanProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
             }
           },
-          onExitToTherapistMode = {
-            viewModel.exitPatientModeToTherapist()
+          onBackToPortada = {
             navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
           },
         )
@@ -932,18 +925,11 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         onClick = {
           viewModel.stopPreviewPlayback()
           viewModel.stopIntroVoice()
-          when (currentRoute) {
-            TutaKillaRoutes.PATIENT_MODE -> {
-              viewModel.exitPatientModeToTherapist()
-              navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
-            }
-            TutaKillaRoutes.PATIENT_PLAN_GENERATOR -> {
-              viewModel.clearPackRechargeFeedback()
-              viewModel.clearIssuedPrescriptionModal()
-              navController.popBackStack()
-            }
-            else -> navController.popBackStack()
+          if (currentRoute == TutaKillaRoutes.PATIENT_PLAN_GENERATOR) {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
           }
+          navController.popBackStack()
         },
       )
     }
