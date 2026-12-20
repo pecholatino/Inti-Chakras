@@ -871,6 +871,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             viewModel.clearIssuedPrescriptionModal()
             navController.navigate(TutaKillaRoutes.TUTA_KILLA_HUB)
           },
+          onOpenTherapistAssistantTab = {
+            viewModel.clearPackRechargeFeedback()
+            viewModel.clearIssuedPrescriptionModal()
+            viewModel.refreshLicenseStatus()
+            if (viewModel.licenseStatus.value.canUseAiAssistant) {
+              navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
+            } else {
+              viewModel.notifyAiProRequired()
+              initialLicensePlan = LicensePlan.PRO
+              navController.navigate(TutaKillaRoutes.LICENSE)
+            }
+          },
           onGeneratePlan = { draft -> viewModel.issuePatientPrescription(draft) },
           onSaveTherapistProfile = { name, whatsapp -> viewModel.saveTherapistProfile(name, whatsapp) },
           onRedeemPackCode = { code -> viewModel.redeemPackCode(code) },

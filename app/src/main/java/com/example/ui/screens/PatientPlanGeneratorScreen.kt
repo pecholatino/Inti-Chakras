@@ -136,6 +136,7 @@ fun PatientPlanGeneratorScreen(
   onOpenVitalHarmonyTab: () -> Unit = {},
   onOpenChakrasTab: () -> Unit = {},
   onOpenTutaKillaTab: () -> Unit = {},
+  onOpenTherapistAssistantTab: () -> Unit = {},
   onGeneratePlan: (PatientPrescription) -> Unit,
   onSaveTherapistProfile: (String, String) -> Unit,
   onRedeemPackCode: (String) -> Unit,
@@ -361,6 +362,16 @@ fun PatientPlanGeneratorScreen(
                 onClick = onOpenTutaKillaTab,
               )
             }
+            PlanSourceTabCard(
+              modifier = Modifier.fillMaxWidth(),
+              emoji = "🤖",
+              label = "Asistente Terapéutico IA",
+              accent = Color(0xFF99F6E4),
+              highlighted = false,
+              flashAlpha = flashAlpha,
+              testTag = "tab_rx_asistente_ia",
+              onClick = onOpenTherapistAssistantTab,
+            )
           }
         }
       }
@@ -905,8 +916,9 @@ fun PatientPlanGeneratorScreen(
       }
       }
 
-      // Issued History
-      if (packSummary.history.isNotEmpty()) {
+      // Issued History (temporarily hidden at user request to avoid confusion)
+      val showRecentDailyGuides = false
+      if (showRecentDailyGuides && packSummary.history.isNotEmpty()) {
         item {
           Surface(
             modifier = Modifier.fillMaxWidth(),
