@@ -1772,6 +1772,22 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       }
   }
 
+  /** Short 8-second Binaural preview tone (carrier Hz + 6 Hz Theta beat) for Quick Test. */
+  fun playQuickBinauralTone(
+    hz: Int,
+    beatHz: Double = 6.0,
+    durationMs: Long = 8000L,
+  ) {
+    stopPreviewPlayback()
+    stopQuickTonePreview()
+    binauralEngine.startSolfeggio(hz.toDouble(), beatHz)
+    quickToneJob =
+      viewModelScope.launch {
+        delay(durationMs)
+        binauralEngine.stop()
+      }
+  }
+
   /** Short 8-second 8D Envolvente 360° preview tone for Quick Test (headphones recommended). */
   fun playQuickSolfeggio8D(hz: Int, durationMs: Long = 8000L) {
     stopPreviewPlayback()

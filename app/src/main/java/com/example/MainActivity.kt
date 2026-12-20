@@ -56,6 +56,7 @@ import com.example.model.PlaybackMode
 import com.example.model.TutaKillaAffirmations
 import com.example.ui.AudioKind
 import com.example.ui.TutaKillaViewModel
+import com.example.ui.components.DraggableBackFab
 import com.example.ui.screens.ActiveSessionScreen
 import com.example.ui.screens.ChakraConfigScreen
 import com.example.ui.screens.ChakraExplorerScreen
@@ -701,6 +702,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       composable(TutaKillaRoutes.QUICK_TESTS) {
         QuickTestsScreen(
           onPlayQuickSolfeggioTone = { hz -> viewModel.playQuickSolfeggioTone(hz) },
+          onPlayQuickBinauralTone = { hz -> viewModel.playQuickBinauralTone(hz) },
           onPlayQuickSolfeggio8D = { hz -> viewModel.playQuickSolfeggio8D(hz) },
           onStopQuickTone = { viewModel.stopQuickTonePreview() },
           onStartQuickVitalTest = {
@@ -924,58 +926,26 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       visible = showFloatingBackButton,
       enter = fadeIn(),
       exit = fadeOut(),
-      modifier =
-        Modifier
-          .align(Alignment.BottomEnd)
-          .windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(end = 16.dp, bottom = floatingBackBottomPadding),
     ) {
-      Surface(
-        modifier =
-          Modifier
-            .minimumInteractiveComponentSize()
-            .clip(CircleShape)
-            .clickable {
-              viewModel.stopPreviewPlayback()
-              viewModel.stopIntroVoice()
-              when (currentRoute) {
-                TutaKillaRoutes.PATIENT_MODE -> {
-                  viewModel.exitPatientModeToTherapist()
-                  navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
-                }
-                TutaKillaRoutes.PATIENT_PLAN_GENERATOR -> {
-                  viewModel.clearPackRechargeFeedback()
-                  viewModel.clearIssuedPrescriptionModal()
-                  navController.popBackStack()
-                }
-                else -> navController.popBackStack()
-              }
+      DraggableBackFab(
+        defaultBottomPadding = floatingBackBottomPadding,
+        onClick = {
+          viewModel.stopPreviewPlayback()
+          viewModel.stopIntroVoice()
+          when (currentRoute) {
+            TutaKillaRoutes.PATIENT_MODE -> {
+              viewModel.exitPatientModeToTherapist()
+              navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
             }
-            .testTag("fab_retornar_atras"),
-        shape = CircleShape,
-        color = Color(0xFF1A2A48),
-        border = BorderStroke(1.4.dp, MoonGoldWarm.copy(alpha = 0.85f)),
-        shadowElevation = 8.dp,
-      ) {
-        Row(
-          modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
-          verticalAlignment = Alignment.CenterVertically,
-          horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Icon(
-            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-            contentDescription = "Retornar atrás",
-            tint = MoonGold,
-            modifier = Modifier.size(18.dp),
-          )
-          Text(
-            text = "Retornar atrás",
-            color = MoonGoldWarm,
-            fontSize = 12.5.sp,
-            fontWeight = FontWeight.Black,
-          )
-        }
-      }
+            TutaKillaRoutes.PATIENT_PLAN_GENERATOR -> {
+              viewModel.clearPackRechargeFeedback()
+              viewModel.clearIssuedPrescriptionModal()
+              navController.popBackStack()
+            }
+            else -> navController.popBackStack()
+          }
+        },
+      )
     }
 
     AnimatedVisibility(

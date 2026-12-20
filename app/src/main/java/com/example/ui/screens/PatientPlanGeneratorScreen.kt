@@ -64,6 +64,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
@@ -95,7 +96,9 @@ import com.example.ui.components.generatePrescriptionQrBitmap
 import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
+import com.example.ui.theme.HealingGreenText
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
@@ -346,16 +349,21 @@ fun PatientPlanGeneratorScreen(
         Surface(
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(18.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.2.dp, MoonGold.copy(alpha = 0.45f)),
+          color = Color.Transparent,
+          shadowElevation = 4.dp,
+          border = BorderStroke(1.2.dp, Color.White.copy(alpha = 0.28f)),
         ) {
           Column(
-            modifier = Modifier.padding(14.dp),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(listOf(HealingGreenDarkStart, HealingGreenDarkEnd)))
+                .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Text(
               text = "🌿 CREAR GUÍA DIARIA PARA CONSULTANTE",
-              color = MoonGold,
+              color = HealingGreenText,
               fontSize = 14.sp,
               fontWeight = FontWeight.Black,
             )
@@ -366,7 +374,7 @@ fun PatientPlanGeneratorScreen(
                 } else {
                   "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Al generar el QR se limpiará la selección automáticamente."
                 },
-              color = CreamText,
+              color = HealingGreenText.copy(alpha = 0.92f),
               fontSize = 11.5.sp,
               lineHeight = 16.5.sp,
             )

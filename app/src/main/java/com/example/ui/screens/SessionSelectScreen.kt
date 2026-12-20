@@ -402,26 +402,32 @@ fun SessionSelectScreen(
               .clickable(onClick = onSendToPatient)
               .testTag("btn_tuta_enviar_paciente"),
           shape = RoundedCornerShape(14.dp),
-          color = Color(0xFF0F263A),
-          border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.55f)),
+          color = Color.Transparent,
+          shadowElevation = 4.dp,
+          border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f)),
         ) {
           Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp),
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(Brush.linearGradient(listOf(HealingGreenDarkStart, HealingGreenDarkEnd)))
+                .padding(horizontal = 14.dp, vertical = 12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
           ) {
             Text(
               text =
                 if (canSendToPatient) "📲 Enviar Guía Diaria a Consultante (QR)"
                 else "🔒 Enviar a Consultante por QR (Plan PRO)",
-              color = Color(0xFFBAE6FD),
+              color = HealingGreenText,
               fontSize = 13.5.sp,
-              fontWeight = FontWeight.Bold,
+              fontWeight = FontWeight.Black,
               textAlign = TextAlign.Center,
             )
             Text(
               text = "Configura cuántas noches/sesiones tendrá el consultante",
-              color = Color(0xFFE0D8C8),
+              color = HealingGreenText.copy(alpha = 0.90f),
               fontSize = 11.sp,
+              fontWeight = FontWeight.SemiBold,
               textAlign = TextAlign.Center,
             )
           }
