@@ -63,6 +63,8 @@ import com.example.model.MantraItem
 import com.example.model.PlaybackMode
 import com.example.model.Spatial8DSpeed
 import com.example.ui.ChakraSessionConfig
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
@@ -341,12 +343,12 @@ fun ChakraConfigScreen(
                     .testTag("opt_audio_${style.name.lowercase()}"),
                 shape = RoundedCornerShape(12.dp),
                 color =
-                  if (selected) freq.color.copy(alpha = 0.22f + 0.16f * flashAlpha)
+                  if (selected) lerp(freq.color.copy(alpha = 0.14f), freq.color.copy(alpha = 0.72f), flashAlpha)
                   else NightIndigoBg,
                 border =
                   BorderStroke(
-                    if (selected) 2.dp else 1.dp,
-                    if (selected) MoonGold.copy(alpha = flashAlpha)
+                    if (selected) 2.5.dp else 1.dp,
+                    if (selected) lerp(MoonGold.copy(alpha = 0.3f), Color.White, flashAlpha)
                     else Color.White.copy(alpha = 0.16f),
                   ),
               ) {
@@ -354,14 +356,22 @@ fun ChakraConfigScreen(
                   modifier = Modifier.padding(horizontal = 5.dp, vertical = 8.dp),
                   horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                  Text(
-                    text = styleTitle,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Black,
-                    color = if (selected) MoonGold else Color.White,
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                  )
+                  Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (selected) {
+                      FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+                    }
+                    Text(
+                      text = styleTitle,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Black,
+                      color = if (selected) Color.White else Color.White.copy(alpha = 0.9f),
+                      textAlign = TextAlign.Center,
+                      maxLines = 1,
+                    )
+                  }
                   Spacer(modifier = Modifier.height(2.dp))
                   Text(
                     text = styleSub,

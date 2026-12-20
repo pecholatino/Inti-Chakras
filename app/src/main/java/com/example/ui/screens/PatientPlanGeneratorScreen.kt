@@ -67,6 +67,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -88,6 +89,7 @@ import com.example.model.PrescriptionSourceTab
 import com.example.model.QuickTreatment
 import com.example.model.QuickTreatmentCatalog
 import com.example.model.TherapistPackSummary
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.components.generatePrescriptionQrBitmap
 import com.example.ui.components.rememberActiveTabFlash
@@ -271,13 +273,19 @@ fun PatientPlanGeneratorScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
-              text = "ELEGIR PROTOCOLO PARA LA GUÍA",
+              text =
+                if (selectedSource == null) {
+                  "ELIGE UNA OPCIÓN (sin protocolo activo aún)"
+                } else {
+                  "PROTOCOLO ACTIVO — toca otra pestaña para cambiar"
+                },
               color = MoonGold,
-              fontSize = 11.sp,
+              fontSize = 10.5.sp,
               fontWeight = FontWeight.Black,
-              letterSpacing = 0.6.sp,
+              letterSpacing = 0.5.sp,
               maxLines = 1,
               softWrap = false,
+              overflow = TextOverflow.Ellipsis,
             )
             Row(
               modifier = Modifier.fillMaxWidth(),
@@ -354,9 +362,9 @@ fun PatientPlanGeneratorScreen(
             Text(
               text =
                 if (selectedSource == null) {
-                  "Toca una de las 4 pestañas de arriba para elegir el protocolo. Solo entonces aparecerá el formulario para generar el QR."
+                  "Toca una de las 4 pestañas de arriba (Elegir protocolo base, armonización vital, chakras y Solfeggio o sueño y calma). Solo entonces aparecerá el formulario."
                 } else {
-                  "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Se generará un QR para su celular donde podrá grabar el mantra con su propia voz."
+                  "Configura la pauta holística y cuántas sesiones adquirió tu consultante. Al generar el QR se limpiará la selección automáticamente."
                 },
               color = CreamText,
               fontSize = 11.5.sp,
@@ -1299,6 +1307,13 @@ private fun PlanSourceTabCard(
   testTag: String,
   onClick: () -> Unit,
 ) {
+  val bgColor =
+    if (highlighted) lerp(accent.copy(alpha = 0.16f), accent.copy(alpha = 0.72f), flashAlpha)
+    else NightIndigoBg
+  val borderColor =
+    if (highlighted) lerp(accent.copy(alpha = 0.35f), Color.White, flashAlpha)
+    else accent.copy(alpha = 0.45f)
+
   Surface(
     modifier =
       modifier
@@ -1307,23 +1322,32 @@ private fun PlanSourceTabCard(
         .clickable(onClick = onClick)
         .testTag(testTag),
     shape = RoundedCornerShape(12.dp),
-    color =
-      if (highlighted) accent.copy(alpha = 0.20f + 0.22f * flashAlpha)
-      else NightIndigoBg,
-    border =
-      BorderStroke(
-        if (highlighted) 2.2.dp else 1.dp,
-        if (highlighted) accent.copy(alpha = flashAlpha)
-        else accent.copy(alpha = 0.4f),
-      ),
+    color = bgColor,
+    border = BorderStroke(if (highlighted) 2.5.dp else 1.dp, borderColor),
   ) {
-    Row(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 11.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.Center,
+    Column(
+      modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 9.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
+      verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-      Text(text = emoji, fontSize = 14.sp)
-      Spacer(modifier = Modifier.width(6.dp))
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+      ) {
+        Text(text = emoji, fontSize = 13.sp)
+        Text(
+          text = if (highlighted) "ACTIVO" else "Elegir",
+          color = if (highlighted) Color.White else MutedLavender,
+          fontSize = 9.5.sp,
+          fontWeight = FontWeight.Black,
+          letterSpacing = 0.6.sp,
+          maxLines = 1,
+          softWrap = false,
+        )
+        if (highlighted) {
+          FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 7.dp)
+        }
+      }
       Text(
         text = label,
         color = if (highlighted) Color.White else accent,
@@ -1332,6 +1356,7 @@ private fun PlanSourceTabCard(
         maxLines = 1,
         softWrap = false,
         overflow = TextOverflow.Ellipsis,
+        textAlign = TextAlign.Center,
       )
     }
   }

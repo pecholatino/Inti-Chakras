@@ -159,6 +159,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
+  var lastVisitedPortadaTag by remember { mutableStateOf<String?>(null) }
 
   val allMantras = remember(customMantras) {
     ChakraCatalog.chakraMantras + ChakraCatalog.sacredMantras + customMantras
@@ -196,7 +197,9 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           patientPlanDosesRemaining = patientActivePlan?.dosesRemaining,
           hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
           hasClosingAudio = treatmentAudioState.hasClosingAudio,
+          lastVisitedTag = lastVisitedPortadaTag,
           onOpenVitalHarmony = {
+            lastVisitedPortadaTag = "card_armonizacion_vital"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
@@ -207,6 +210,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenQuickTreatments = {
+            lastVisitedPortadaTag = "card_tratamientos_rapidos"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
@@ -218,6 +222,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenTherapistAssistant = {
+            lastVisitedPortadaTag = "card_asistente_ia"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseAiAssistant) {
               navController.navigate(TutaKillaRoutes.THERAPIST_ASSISTANT)
@@ -228,6 +233,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenPatientPlanGenerator = {
+            lastVisitedPortadaTag = "card_enviar_paciente"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseAiAssistant) {
               viewModel.clearPatientPlanDraftSelection()
@@ -239,10 +245,12 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenPatientMode = {
+            lastVisitedPortadaTag = "card_modo_paciente"
             viewModel.enterPatientMode()
             navController.navigate(TutaKillaRoutes.PATIENT_MODE)
           },
           onOpenChakras = {
+            lastVisitedPortadaTag = "card_chakras_solfeggio"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
@@ -253,6 +261,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenMantras = {
+            lastVisitedPortadaTag = "card_mantras_estudio"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshMantraAudioStatus()
@@ -263,6 +272,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenWelcomeClosingAudio = {
+            lastVisitedPortadaTag = "btn_portada_bienvenida_cierre"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               viewModel.refreshTreatmentAudioStatus()
@@ -273,6 +283,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             }
           },
           onOpenTutaKillaHub = {
+            lastVisitedPortadaTag = "card_tuta_killa_hub"
             viewModel.refreshLicenseStatus()
             if (viewModel.licenseStatus.value.canUseSessions) {
               navController.navigate(TutaKillaRoutes.TUTA_KILLA_HUB)
@@ -281,9 +292,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
               navController.navigate(TutaKillaRoutes.LICENSE)
             }
           },
-          onOpenInfo = { navController.navigate(TutaKillaRoutes.INFO) },
-          onOpenQuickTests = { navController.navigate(TutaKillaRoutes.QUICK_TESTS) },
-          onOpenQrTest = { navController.navigate(TutaKillaRoutes.QR_TEST) },
+          onOpenInfo = {
+            lastVisitedPortadaTag = "card_por_que_funciona"
+            navController.navigate(TutaKillaRoutes.INFO)
+          },
+          onOpenQuickTests = {
+            lastVisitedPortadaTag = "btn_portada_pruebas"
+            navController.navigate(TutaKillaRoutes.QUICK_TESTS)
+          },
+          onOpenQrTest = {
+            lastVisitedPortadaTag = "btn_portada_qr_test"
+            navController.navigate(TutaKillaRoutes.QR_TEST)
+          },
           onOpenLicense = {
             viewModel.refreshLicenseStatus()
             initialLicensePlan = LicensePlan.PRO

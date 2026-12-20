@@ -44,6 +44,8 @@ import androidx.compose.ui.unit.sp
 import com.example.model.TreatmentAudioSlot
 import com.example.model.TreatmentAudioStudioState
 import com.example.ui.components.IntiChakrasCompactHeader
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.TreatmentAudioStudioPanel
 import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
@@ -177,6 +179,12 @@ fun WelcomeClosingAudioScreen(
 
           tabs.forEach { (slot, label, accent) ->
             val selected = activeSlot == slot
+            val bgColor =
+              if (selected) lerp(accent.copy(alpha = 0.22f), accent, flashAlpha)
+              else DeepNightCard
+            val borderColor =
+              if (selected) lerp(accent.copy(alpha = 0.4f), Color.White, flashAlpha)
+              else accent.copy(alpha = 0.45f)
             Surface(
               modifier =
                 Modifier
@@ -186,24 +194,27 @@ fun WelcomeClosingAudioScreen(
                   .clickable { activeSlot = slot }
                   .testTag("tab_wc_${slot.name.lowercase()}"),
               shape = RoundedCornerShape(14.dp),
-              color =
-                if (selected) accent.copy(alpha = 0.65f + 0.35f * flashAlpha)
-                else DeepNightCard,
-              border =
-                BorderStroke(
-                  if (selected) 2.dp else 1.dp,
-                  if (selected) Color.White.copy(alpha = flashAlpha)
-                  else accent.copy(alpha = 0.45f),
-                ),
+              color = bgColor,
+              border = BorderStroke(if (selected) 2.5.dp else 1.dp, borderColor),
             ) {
-              Box(
+              Row(
                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
-                contentAlignment = Alignment.Center,
+                horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
+                if (selected) {
+                  FlashingActiveDot(
+                    color = if (flashAlpha > 0.5f) DeepNightCard else Color.White,
+                    flash = flashAlpha,
+                    size = 7.dp,
+                  )
+                }
                 Text(
                   text = label,
-                  color = if (selected) DeepNightCard else accent,
-                  fontSize = 12.sp,
+                  color =
+                    if (selected) (if (flashAlpha > 0.5f) DeepNightCard else Color.White)
+                    else accent,
+                  fontSize = 11.5.sp,
                   fontWeight = FontWeight.Black,
                   maxLines = 1,
                   softWrap = false,

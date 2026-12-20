@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -51,6 +52,8 @@ import com.example.R
 import com.example.licensing.EffectiveTier
 import com.example.licensing.LicenseStatus
 import com.example.model.ChakraCatalog
+import com.example.ui.components.FlashingActiveDot
+import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.MoonAmber
 import com.example.ui.theme.MoonGold
@@ -68,6 +71,7 @@ fun PortadaScreen(
   patientPlanDosesRemaining: Int?,
   hasWelcomeAudio: Boolean = false,
   hasClosingAudio: Boolean = false,
+  lastVisitedTag: String? = null,
   onOpenVitalHarmony: () -> Unit,
   onOpenQuickTreatments: () -> Unit,
   onOpenTherapistAssistant: () -> Unit,
@@ -82,6 +86,7 @@ fun PortadaScreen(
   onOpenQrTest: () -> Unit,
   onOpenLicense: () -> Unit,
 ) {
+  val flashAlpha = rememberActiveTabFlash("portada_active_flash")
   Box(
     modifier =
       Modifier
@@ -215,6 +220,8 @@ fun PortadaScreen(
             accentStart = SuccessEmerald,
             accentEnd = MoonGold,
             testTag = "card_tratamientos_rapidos",
+            isLastVisited = lastVisitedTag == "card_tratamientos_rapidos",
+            flashAlpha = flashAlpha,
             onClick = onOpenQuickTreatments,
           )
 
@@ -234,6 +241,8 @@ fun PortadaScreen(
             accentStart = if (canUseAi) Color(0xFF40E0D0) else MoonGoldWarm,
             accentEnd = MoonGold,
             testTag = "card_asistente_ia",
+            isLastVisited = lastVisitedTag == "card_asistente_ia",
+            flashAlpha = flashAlpha,
             onClick = onOpenTherapistAssistant,
           )
 
@@ -253,6 +262,8 @@ fun PortadaScreen(
               subtitle = "Crear guía diaria QR",
               accentColor = Color(0xFF38BDF8),
               testTag = "card_enviar_paciente",
+              isLastVisited = lastVisitedTag == "card_enviar_paciente",
+              flashAlpha = flashAlpha,
               onClick = onOpenPatientPlanGenerator,
             )
 
@@ -268,6 +279,8 @@ fun PortadaScreen(
               subtitle = if (hasPatientDoses) "Iniciar mi sesión hoy" else "Recibir guía y voz",
               accentColor = SuccessEmerald,
               testTag = "card_modo_paciente",
+              isLastVisited = lastVisitedTag == "card_modo_paciente",
+              flashAlpha = flashAlpha,
               onClick = onOpenPatientMode,
             )
           }
@@ -279,6 +292,8 @@ fun PortadaScreen(
             subtitle = "Todos los Chakras • Sanación y energización total",
             accentColor = MoonGold,
             testTag = "card_armonizacion_vital",
+            isLastVisited = lastVisitedTag == "card_armonizacion_vital",
+            flashAlpha = flashAlpha,
             onClick = onOpenVitalHarmony,
           )
 
@@ -289,6 +304,8 @@ fun PortadaScreen(
             subtitle = "174 a 963 Hz • Puro, binaural o 8D 360° individual",
             accentColor = Color(0xFFFDD835),
             testTag = "card_chakras_solfeggio",
+            isLastVisited = lastVisitedTag == "card_chakras_solfeggio",
+            flashAlpha = flashAlpha,
             onClick = onOpenChakras,
           )
 
@@ -299,6 +316,8 @@ fun PortadaScreen(
             subtitle = "Mantras guía • Graba tu voz o carga audios/música",
             accentColor = Color(0xFF40E0D0),
             testTag = "card_mantras_estudio",
+            isLastVisited = lastVisitedTag == "card_mantras_estudio",
+            flashAlpha = flashAlpha,
             onClick = onOpenMantras,
           )
 
@@ -309,11 +328,15 @@ fun PortadaScreen(
             subtitle = "Acceso secundario: Sueño 30m • Antiestrés • Bienestar",
             accentColor = Color(0xFF7FA8C2),
             testTag = "card_tuta_killa_hub",
+            isLastVisited = lastVisitedTag == "card_tuta_killa_hub",
+            flashAlpha = flashAlpha,
             onClick = onOpenTutaKillaHub,
           )
 
           // 7th Card: Guía de uso
           PortadaInfoCard(
+            isLastVisited = lastVisitedTag == "card_por_que_funciona",
+            flashAlpha = flashAlpha,
             onClick = onOpenInfo,
           )
         }
@@ -389,6 +412,7 @@ fun PortadaScreen(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           val wcReady = hasWelcomeAudio && hasClosingAudio
+          val wcActive = lastVisitedTag == "btn_portada_bienvenida_cierre"
           Surface(
             modifier =
               Modifier
@@ -397,20 +421,34 @@ fun PortadaScreen(
                 .clickable(onClick = onOpenWelcomeClosingAudio)
                 .testTag("btn_portada_bienvenida_cierre"),
             shape = CircleShape,
-            color = Color(0xFFF5D36F).copy(alpha = 0.12f),
-            border = BorderStroke(1.dp, Color(0xFFF5D36F).copy(alpha = 0.48f)),
+            color =
+              if (wcActive) lerp(Color(0xFFF5D36F).copy(alpha = 0.14f), Color(0xFFF5D36F).copy(alpha = 0.55f), flashAlpha)
+              else Color(0xFFF5D36F).copy(alpha = 0.12f),
+            border =
+              BorderStroke(
+                if (wcActive) 2.2.dp else 1.dp,
+                if (wcActive) lerp(Color(0xFFF5D36F).copy(alpha = 0.4f), Color.White, flashAlpha)
+                else Color(0xFFF5D36F).copy(alpha = 0.48f),
+              ),
           ) {
-            Text(
-              text = if (wcReady) "🌅 Inicio/Fin ✓" else "🌅 Inicio/Fin",
-              fontSize = 10.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = Color(0xFFF5D36F),
-              maxLines = 1,
-              softWrap = false,
+            Row(
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              if (wcActive) FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+              Text(
+                text = if (wcReady) "🌅 Inicio/Fin ✓" else "🌅 Inicio/Fin",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (wcActive) Color.White else Color(0xFFF5D36F),
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
           }
 
+          val testsActive = lastVisitedTag == "btn_portada_pruebas"
           Surface(
             modifier =
               Modifier
@@ -419,20 +457,34 @@ fun PortadaScreen(
                 .clickable(onClick = onOpenQuickTests)
                 .testTag("btn_portada_pruebas"),
             shape = CircleShape,
-            color = Color(0xFF38BDF8).copy(alpha = 0.14f),
-            border = BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.52f)),
+            color =
+              if (testsActive) lerp(Color(0xFF38BDF8).copy(alpha = 0.16f), Color(0xFF38BDF8).copy(alpha = 0.55f), flashAlpha)
+              else Color(0xFF38BDF8).copy(alpha = 0.14f),
+            border =
+              BorderStroke(
+                if (testsActive) 2.2.dp else 1.dp,
+                if (testsActive) lerp(Color(0xFF38BDF8).copy(alpha = 0.4f), Color.White, flashAlpha)
+                else Color(0xFF38BDF8).copy(alpha = 0.52f),
+              ),
           ) {
-            Text(
-              text = "🧪 Pruebas",
-              fontSize = 10.5.sp,
-              fontWeight = FontWeight.Bold,
-              color = Color(0xFFBAE6FD),
-              maxLines = 1,
-              softWrap = false,
+            Row(
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              if (testsActive) FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+              Text(
+                text = "🧪 Pruebas",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (testsActive) Color.White else Color(0xFFBAE6FD),
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
           }
 
+          val qrActive = lastVisitedTag == "btn_portada_qr_test"
           Surface(
             modifier =
               Modifier
@@ -441,18 +493,31 @@ fun PortadaScreen(
                 .clickable(onClick = onOpenQrTest)
                 .testTag("btn_portada_qr_test"),
             shape = CircleShape,
-            color = Color.White.copy(alpha = 0.08f),
-            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.35f)),
+            color =
+              if (qrActive) lerp(MoonGold.copy(alpha = 0.16f), MoonGold.copy(alpha = 0.55f), flashAlpha)
+              else Color.White.copy(alpha = 0.08f),
+            border =
+              BorderStroke(
+                if (qrActive) 2.2.dp else 1.dp,
+                if (qrActive) lerp(MoonGold.copy(alpha = 0.4f), Color.White, flashAlpha)
+                else MoonGold.copy(alpha = 0.35f),
+              ),
           ) {
-            Text(
-              text = "📲 Compartir QR",
-              fontSize = 10.5.sp,
-              fontWeight = FontWeight.SemiBold,
-              color = MoonGold,
-              maxLines = 1,
-              softWrap = false,
+            Row(
               modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-            )
+              verticalAlignment = Alignment.CenterVertically,
+              horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              if (qrActive) FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+              Text(
+                text = "📲 Compartir QR",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (qrActive) Color.White else MoonGold,
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
           }
         }
 
@@ -494,6 +559,8 @@ private fun PortadaHeroFeatureCard(
   accentStart: Color,
   accentEnd: Color,
   testTag: String,
+  isLastVisited: Boolean = false,
+  flashAlpha: Float = 1f,
   onClick: () -> Unit,
 ) {
   val accentBrush = Brush.verticalGradient(colors = listOf(accentStart, accentEnd))
@@ -507,9 +574,16 @@ private fun PortadaHeroFeatureCard(
         .clickable(onClick = onClick)
         .testTag(testTag),
     shape = RoundedCornerShape(15.dp),
-    color = containerColor,
+    color =
+      if (isLastVisited) lerp(containerColor, accentStart.copy(alpha = 0.32f), flashAlpha)
+      else containerColor,
     shadowElevation = 6.dp,
-    border = BorderStroke(1.2.dp, accentStart.copy(alpha = 0.58f)),
+    border =
+      BorderStroke(
+        if (isLastVisited) 2.5.dp else 1.2.dp,
+        if (isLastVisited) lerp(accentStart.copy(alpha = 0.4f), Color.White, flashAlpha)
+        else accentStart.copy(alpha = 0.58f),
+      ),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
@@ -600,6 +674,8 @@ internal fun PortadaCategoryCard(
   subtitle: String,
   accentColor: Color,
   testTag: String,
+  isLastVisited: Boolean = false,
+  flashAlpha: Float = 1f,
   onClick: () -> Unit,
 ) {
   Surface(
@@ -611,9 +687,16 @@ internal fun PortadaCategoryCard(
         .clickable(onClick = onClick)
         .testTag(testTag),
     shape = RoundedCornerShape(14.dp),
-    color = SlateCardSurface,
+    color =
+      if (isLastVisited) lerp(SlateCardSurface, accentColor.copy(alpha = 0.30f), flashAlpha)
+      else SlateCardSurface,
     shadowElevation = 4.dp,
-    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.1f)),
+    border =
+      BorderStroke(
+        if (isLastVisited) 2.4.dp else 0.5.dp,
+        if (isLastVisited) lerp(accentColor.copy(alpha = 0.35f), Color.White, flashAlpha)
+        else Color.White.copy(alpha = 0.1f),
+      ),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -627,12 +710,12 @@ internal fun PortadaCategoryCard(
             .background(accentColor)
       )
       Row(
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(text = emoji, fontSize = 22.sp)
         Spacer(modifier = Modifier.width(12.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
           Text(
             text = title,
             fontSize = 15.sp,
@@ -646,13 +729,20 @@ internal fun PortadaCategoryCard(
             color = Color(0xFFE0D8C8),
           )
         }
+        if (isLastVisited) {
+          FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 8.dp)
+        }
       }
     }
   }
 }
 
 @Composable
-private fun PortadaInfoCard(onClick: () -> Unit) {
+private fun PortadaInfoCard(
+  isLastVisited: Boolean = false,
+  flashAlpha: Float = 1f,
+  onClick: () -> Unit,
+) {
   Surface(
     modifier =
       Modifier
@@ -662,9 +752,16 @@ private fun PortadaInfoCard(onClick: () -> Unit) {
         .clickable(onClick = onClick)
         .testTag("card_por_que_funciona"),
     shape = RoundedCornerShape(14.dp),
-    color = SlateCardSurface,
+    color =
+      if (isLastVisited) lerp(SlateCardSurface, MoonGold.copy(alpha = 0.30f), flashAlpha)
+      else SlateCardSurface,
     shadowElevation = 4.dp,
-    border = BorderStroke(0.5.dp, Color.White.copy(alpha = 0.1f)),
+    border =
+      BorderStroke(
+        if (isLastVisited) 2.4.dp else 0.5.dp,
+        if (isLastVisited) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+        else Color.White.copy(alpha = 0.1f),
+      ),
   ) {
     Row(
       modifier = Modifier.fillMaxWidth(),
@@ -678,12 +775,12 @@ private fun PortadaInfoCard(onClick: () -> Unit) {
             .background(MoonGold)
       )
       Row(
-        modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 9.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(text = "💡", fontSize = 22.sp)
         Spacer(modifier = Modifier.width(12.dp))
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
           Text(
             text = "GUÍA DE USO • ¿POR QUÉ FUNCIONA?",
             fontSize = 13.5.sp,
@@ -696,6 +793,9 @@ private fun PortadaInfoCard(onClick: () -> Unit) {
             fontSize = 11.5.sp,
             color = CreamText,
           )
+        }
+        if (isLastVisited) {
+          FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 8.dp)
         }
       }
     }
@@ -712,6 +812,8 @@ private fun PortadaCompactDualCard(
   subtitle: String,
   accentColor: Color,
   testTag: String,
+  isLastVisited: Boolean = false,
+  flashAlpha: Float = 1f,
   onClick: () -> Unit,
 ) {
   Surface(
@@ -722,9 +824,16 @@ private fun PortadaCompactDualCard(
         .clickable(onClick = onClick)
         .testTag(testTag),
     shape = RoundedCornerShape(14.dp),
-    color = SlateCardSurface,
+    color =
+      if (isLastVisited) lerp(SlateCardSurface, accentColor.copy(alpha = 0.30f), flashAlpha)
+      else SlateCardSurface,
     shadowElevation = 4.dp,
-    border = BorderStroke(1.dp, accentColor.copy(alpha = 0.42f)),
+    border =
+      BorderStroke(
+        if (isLastVisited) 2.5.dp else 1.dp,
+        if (isLastVisited) lerp(accentColor.copy(alpha = 0.35f), Color.White, flashAlpha)
+        else accentColor.copy(alpha = 0.42f),
+      ),
   ) {
     Column(
       modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp, vertical = 10.dp),
@@ -735,7 +844,15 @@ private fun PortadaCompactDualCard(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text(text = emoji, fontSize = 18.sp)
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+          Text(text = emoji, fontSize = 18.sp)
+          if (isLastVisited) {
+            FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 7.dp)
+          }
+        }
         Surface(
           shape = CircleShape,
           color = badgeColor.copy(alpha = 0.16f),

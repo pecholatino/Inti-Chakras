@@ -59,6 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.model.MantraCategory
 import com.example.model.MantraItem
+import androidx.compose.ui.graphics.lerp
+import com.example.ui.components.FlashingActiveDot
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.components.rememberActiveTabFlash
 import com.example.ui.theme.CreamText
@@ -198,6 +200,12 @@ fun MantraHubScreen(
             )
           tabs.forEach { (cat, label) ->
             val selected = activeTab == cat
+            val bgColor =
+              if (selected) lerp(MoonGold.copy(alpha = 0.22f), MoonGold, flashAlpha)
+              else DeepNightCard
+            val borderColor =
+              if (selected) lerp(MoonGold.copy(alpha = 0.4f), Color.White, flashAlpha)
+              else Color.White.copy(alpha = 0.18f)
             Surface(
               modifier =
                 Modifier
@@ -207,24 +215,27 @@ fun MantraHubScreen(
                   .clickable { activeTab = cat }
                   .testTag("tab_mantra_${cat.name.lowercase()}"),
               shape = CircleShape,
-              color =
-                if (selected) MoonGold.copy(alpha = 0.65f + 0.35f * flashAlpha)
-                else DeepNightCard,
-              border =
-                BorderStroke(
-                  if (selected) 2.dp else 1.dp,
-                  if (selected) Color.White.copy(alpha = flashAlpha)
-                  else Color.White.copy(alpha = 0.18f),
-                ),
+              color = bgColor,
+              border = BorderStroke(if (selected) 2.5.dp else 1.dp, borderColor),
             ) {
-              Box(
+              Row(
                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center,
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
+                if (selected) {
+                  FlashingActiveDot(
+                    color = if (flashAlpha > 0.5f) DeepNightCard else Color.White,
+                    flash = flashAlpha,
+                    size = 6.dp,
+                  )
+                }
                 Text(
                   text = label,
-                  color = if (selected) DeepNightCard else CreamText,
-                  fontSize = 11.sp,
+                  color =
+                    if (selected) (if (flashAlpha > 0.5f) DeepNightCard else Color.White)
+                    else CreamText,
+                  fontSize = 10.5.sp,
                   fontWeight = FontWeight.Bold,
                   maxLines = 1,
                 )
