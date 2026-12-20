@@ -279,7 +279,7 @@ fun SessionSelectScreen(
           ) {
             SessionActionButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = if (canUseVoice) "🔊 ejecutar con mi voz" else "🔒 ejecutar con mi voz (PRO)",
+              title = if (canUseVoice) "🔊 Ejecutar con mi voz" else "🔒 Ejecutar con mi voz (PRO)",
               subtitle =
                 when {
                   !canUseVoice -> "Exclusivo Plan PRO • Toca"
@@ -334,7 +334,7 @@ fun SessionSelectScreen(
           ) {
             SessionActionButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = "🎵 ejecutar con audio/música",
+              title = "🎵 Ejecutar con audio/música",
               subtitle =
                 if (hasAvailableMusic) "con tu música subida"
                 else "Falta subir • Toca",
@@ -381,7 +381,7 @@ fun SessionSelectScreen(
         // Row 3: solo pantalla
         SessionActionButton(
           modifier = Modifier.fillMaxWidth(),
-          title = "✨ solo pantalla",
+          title = "✨ Ejecutar solo pantalla",
           subtitle = null,
           gradient = Brush.linearGradient(listOf(HealingMintStart, HealingMintEnd)),
           textColor = HealingMintText,

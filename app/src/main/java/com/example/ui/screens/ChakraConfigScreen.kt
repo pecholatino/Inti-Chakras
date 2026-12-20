@@ -343,7 +343,7 @@ fun ChakraConfigScreen(
                     .testTag("opt_audio_${style.name.lowercase()}"),
                 shape = RoundedCornerShape(12.dp),
                 color =
-                  if (selected) lerp(freq.color.copy(alpha = 0.14f), freq.color.copy(alpha = 0.72f), flashAlpha)
+                  if (selected) lerp(MoonGold.copy(alpha = 0.14f), MoonGold.copy(alpha = 0.72f), flashAlpha)
                   else NightIndigoBg,
                 border =
                   BorderStroke(
@@ -367,7 +367,7 @@ fun ChakraConfigScreen(
                       text = styleTitle,
                       fontSize = 11.sp,
                       fontWeight = FontWeight.Black,
-                      color = if (selected) Color.White else Color.White.copy(alpha = 0.9f),
+                      color = Color.White,
                       textAlign = TextAlign.Center,
                       maxLines = 1,
                     )
@@ -376,7 +376,7 @@ fun ChakraConfigScreen(
                   Text(
                     text = styleSub,
                     fontSize = 9.5.sp,
-                    color = MutedLavender,
+                    color = if (selected) CreamText else MutedLavender,
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                   )
@@ -404,20 +404,31 @@ fun ChakraConfigScreen(
                       .clickable { onSelectBinauralPreset(preset) }
                       .testTag("opt_binaural_${preset.name.lowercase()}"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, flashAlpha)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
-                  Text(
-                    text = preset.label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                  Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (active) {
+                      FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+                    }
+                    Text(
+                      text = preset.label,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (active) lerp(Color.White, DeepNightCard, flashAlpha) else Color.White,
+                    )
+                  }
                 }
               }
             }
@@ -440,20 +451,31 @@ fun ChakraConfigScreen(
                       .clickable { onSelect8DSpeed(speed) }
                       .testTag("opt_8d_${speed.name.lowercase()}"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, flashAlpha)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
-                  Text(
-                    text = speed.label,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                  Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                  )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (active) {
+                      FlashingActiveDot(color = Color.White, flash = flashAlpha, size = 6.dp)
+                    }
+                    Text(
+                      text = speed.label,
+                      fontSize = 11.sp,
+                      fontWeight = FontWeight.Bold,
+                      color = if (active) lerp(Color.White, DeepNightCard, flashAlpha) else Color.White,
+                    )
+                  }
                 }
               }
             }
@@ -482,18 +504,21 @@ fun ChakraConfigScreen(
                       .clickable { onSelectDuration(mins) }
                       .testTag("opt_dur_$mins"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
+                  color =
+                    if (active) lerp(MoonGold.copy(alpha = 0.25f), MoonGold, flashAlpha)
+                    else NightIndigoBg,
                   border =
                     BorderStroke(
-                      1.dp,
-                      if (active) MoonGold else Color.White.copy(alpha = 0.2f),
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.35f), Color.White, flashAlpha)
+                      else Color.White.copy(alpha = 0.2f),
                     ),
                 ) {
                   Text(
                     text = "${mins}m",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (active) DeepNightCard else Color.White,
+                    color = if (active) lerp(Color.White, DeepNightCard, flashAlpha) else Color.White,
                     modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                   )
                 }
@@ -521,8 +546,15 @@ fun ChakraConfigScreen(
                         .clip(CircleShape)
                         .clickable { onSelectVoiceRepeat(sec) },
                     shape = CircleShape,
-                    color = if (active) SuccessEmerald else NightIndigoBg,
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.2f)),
+                    color =
+                      if (active) lerp(SuccessEmerald.copy(alpha = 0.28f), SuccessEmerald, flashAlpha)
+                      else NightIndigoBg,
+                    border =
+                      BorderStroke(
+                        if (active) 2.2.dp else 1.dp,
+                        if (active) lerp(SuccessEmerald.copy(alpha = 0.4f), Color.White, flashAlpha)
+                        else Color.White.copy(alpha = 0.2f),
+                      ),
                   ) {
                     Text(
                       text = "${sec}s",
@@ -616,7 +648,7 @@ fun ChakraConfigScreen(
           ) {
             ChakraLaunchButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = if (canUseVoice) "🔊 ejecutar con mi voz" else "🔒 ejecutar con mi voz (PRO)",
+              title = if (canUseVoice) "🔊 Ejecutar con mi voz" else "🔒 Ejecutar con mi voz (PRO)",
               subtitle =
                 when {
                   !canUseVoice -> "Exclusivo Plan PRO • Toca"
@@ -674,7 +706,7 @@ fun ChakraConfigScreen(
           ) {
             ChakraLaunchButton(
               modifier = Modifier.weight(1f).fillMaxHeight(),
-              title = "🎵 ejecutar con audio/música",
+              title = "🎵 Ejecutar con audio/música",
               subtitle =
                 if (hasAnyMusic) "Audio de mantra + ${freq.hz} Hz"
                 else "Sube un audio • Toca aquí",
@@ -718,7 +750,7 @@ fun ChakraConfigScreen(
         // 3) Solo luz + frecuencia
         ChakraLaunchButton(
           modifier = Modifier.fillMaxWidth(),
-          title = "✨ solo luz + ${freq.hz} Hz",
+          title = "✨ Ejecutar solo luz + ${freq.hz} Hz",
           subtitle = "Color sincronizado + mantra guía en pantalla",
           gradient = Brush.linearGradient(listOf(HealingMintStart, HealingMintEnd)),
           textColor = HealingMintText,
