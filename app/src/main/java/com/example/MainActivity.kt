@@ -153,6 +153,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val selectedPrescriptionSource by viewModel.selectedPrescriptionSource.collectAsStateWithLifecycle()
   val latestIssuedCode by viewModel.latestIssuedCode.collectAsStateWithLifecycle()
   val latestIssuedRecord by viewModel.latestIssuedRecord.collectAsStateWithLifecycle()
+  val latestIssuedClientPhone by viewModel.latestIssuedClientPhone.collectAsStateWithLifecycle()
   val clients by viewModel.clients.collectAsStateWithLifecycle()
   val selectedClientForPlan by viewModel.selectedClientForPlan.collectAsStateWithLifecycle()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
@@ -842,6 +843,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           packFeedback = packRechargeFeedback,
           latestIssuedCode = latestIssuedCode,
           latestIssuedRecord = latestIssuedRecord,
+          latestIssuedClientPhone = latestIssuedClientPhone,
           clients = clients,
           selectedClient = selectedClientForPlan,
           onSelectClient = { client -> viewModel.selectClientForPlan(client) },

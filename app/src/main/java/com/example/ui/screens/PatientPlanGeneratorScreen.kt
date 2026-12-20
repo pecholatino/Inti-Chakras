@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import android.content.Intent
 import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -123,6 +124,7 @@ fun PatientPlanGeneratorScreen(
   packFeedback: Pair<Boolean, String>?,
   latestIssuedCode: String?,
   latestIssuedRecord: GeneratedPrescriptionRecord?,
+  latestIssuedClientPhone: String = "",
   clients: List<ClientRecord> = emptyList(),
   selectedClient: ClientRecord? = null,
   onSelectClient: (ClientRecord?) -> Unit = {},
@@ -162,6 +164,10 @@ fun PatientPlanGeneratorScreen(
   var showQuickPicker by remember { mutableStateOf(false) }
   var showClientPicker by remember { mutableStateOf(false) }
   var showLightAlertConfirm by remember { mutableStateOf(false) }
+  var showWhatsAppConfirm by remember { mutableStateOf(false) }
+  var whatsAppPhoneDraft by remember(latestIssuedCode, latestIssuedClientPhone) {
+    mutableStateOf(latestIssuedClientPhone)
+  }
   var showRechargeDialog by remember { mutableStateOf(false) }
   var showFullscreenQr by remember { mutableStateOf(false) }
 
@@ -1146,7 +1152,7 @@ fun PatientPlanGeneratorScreen(
           }
 
           Text(
-            text = "1. Pide al consultante abrir «Modo Consultante» → «Escanear QR».\n2. Ahí mismo graban su mantra con su propia voz.",
+            text = "1. Pide al consultante escanear este QR desde su app.\n2. También puedes enviarle el mensaje con el código directo a su WhatsApp.",
             color = Color(0xFF4B5563),
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
@@ -1184,24 +1190,10 @@ fun PatientPlanGeneratorScreen(
 
             Button(
               onClick = {
-                val pTitle = rec?.title ?: title
-                val pDoses = rec?.totalDoses ?: totalDoses
-                val shareMsg =
-                  "☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*\n" +
-                    "Acompañamiento de: *${therapistName.ifBlank { "Tu Naturópata" }}*\n" +
-                    "• Pauta: *$pTitle*\n" +
-                    "• Sesiones activadas: *$pDoses sesiones*\n" +
-                    (if (guidanceNote.isNotBlank()) "• Indicaciones: ${guidanceNote.trim()}\n" else "") +
-                    "\n📲 Copia todo este mensaje o solo el código de abajo, abre *INTI CHAKRAS → Modo Consultante → Pegar código*:\n\n" +
-                    latestIssuedCode
-                val intent =
-                  Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, shareMsg)
-                  }
-                context.startActivity(Intent.createChooser(intent, "Enviar Guía al Consultante"))
+                whatsAppPhoneDraft = latestIssuedClientPhone
+                showWhatsAppConfirm = true
               },
-              modifier = Modifier.weight(1.3f).heightIn(min = 48.dp),
+              modifier = Modifier.weight(1.3f).heightIn(min = 48.dp).testTag("btn_rx_enviar_whatsapp"),
               shape = RoundedCornerShape(12.dp),
               colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
             ) {
@@ -1243,6 +1235,131 @@ fun PatientPlanGeneratorScreen(
           }
         }
       }
+    }
+
+    if (showWhatsAppConfirm) {
+      val recipientName = rec?.patientName?.takeIf { it.isNotBlank() } ?: patientName.ifBlank { "Consultante" }
+      val pTitle = rec?.title ?: title
+      val pDoses = rec?.totalDoses ?: totalDoses
+      val shareMsg =
+        "☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*\n" +
+          "Acompañamiento de: *${therapistName.ifBlank { "Tu Naturópata" }}*\n" +
+          "• Pauta: *$pTitle*\n" +
+          "• Sesiones activadas: *$pDoses sesiones*\n" +
+          (if (guidanceNote.isNotBlank()) "• Indicaciones: ${guidanceNote.trim()}\n" else "") +
+          "\n📲 Guarda este mensaje o copia el código de abajo para activar tu guía diaria en *INTI CHAKRAS*:\n\n" +
+          latestIssuedCode
+      val normalizedWaPhone = normalizeWhatsAppPhone(whatsAppPhoneDraft)
+      val hasValidPhone = normalizedWaPhone.length >= 8
+
+      AlertDialog(
+        onDismissRequest = { showWhatsAppConfirm = false },
+        containerColor = DeepNightCard,
+        titleContentColor = MoonGoldWarm,
+        textContentColor = CreamText,
+        title = { Text("Confirmar envío por WhatsApp", fontWeight = FontWeight.Black) },
+        text = {
+          Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+              text =
+                if (hasValidPhone) {
+                  "¿Abrir el chat de WhatsApp de «$recipientName» con la guía lista para enviar?"
+                } else {
+                  "Confirma el número de WhatsApp de «$recipientName» con código de país (ej. 593991234567) o usa «Otras apps»."
+                },
+              fontSize = 13.sp,
+              lineHeight = 18.sp,
+            )
+            OutlinedTextField(
+              value = whatsAppPhoneDraft,
+              onValueChange = { whatsAppPhoneDraft = it },
+              label = { Text("Teléfono / WhatsApp del consultante") },
+              placeholder = { Text("Ej. 0991234567 o 593991234567") },
+              singleLine = true,
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+              modifier = Modifier.fillMaxWidth().testTag("input_rx_whatsapp_phone"),
+              colors =
+                OutlinedTextFieldDefaults.colors(
+                  focusedBorderColor = SuccessEmerald,
+                  unfocusedBorderColor = MutedLavender.copy(alpha = 0.45f),
+                  focusedTextColor = CreamText,
+                  unfocusedTextColor = CreamText,
+                  focusedLabelColor = SuccessEmerald,
+                  unfocusedLabelColor = MutedLavender,
+                  cursorColor = SuccessEmerald,
+                ),
+            )
+            if (hasValidPhone) {
+              Text(
+                text = "Se abrirá +$normalizedWaPhone. Solo pulsa Enviar dentro de WhatsApp.",
+                color = SuccessEmerald,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.SemiBold,
+              )
+            }
+            TextButton(
+              onClick = {
+                showWhatsAppConfirm = false
+                val intent =
+                  Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, shareMsg)
+                  }
+                context.startActivity(Intent.createChooser(intent, "Enviar Guía al Consultante"))
+              },
+              modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("btn_rx_share_other_apps"),
+            ) {
+              Text("Compartir por otras apps o sin número", color = MoonGoldWarm, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+          }
+        },
+        confirmButton = {
+          Button(
+            onClick = {
+              if (!hasValidPhone) {
+                Toast.makeText(
+                  context,
+                  "Ingresa un número válido o usa «Compartir por otras apps».",
+                  Toast.LENGTH_SHORT,
+                ).show()
+                return@Button
+              }
+              showWhatsAppConfirm = false
+              val uri = Uri.parse("https://wa.me/$normalizedWaPhone?text=${Uri.encode(shareMsg)}")
+              val waIntent = Intent(Intent.ACTION_VIEW, uri)
+              runCatching { context.startActivity(waIntent) }
+                .onFailure {
+                  Toast.makeText(
+                    context,
+                    "No se pudo abrir WhatsApp directo. Abriendo opciones de compartir…",
+                    Toast.LENGTH_SHORT,
+                  ).show()
+                  val fallbackIntent =
+                    Intent(Intent.ACTION_SEND).apply {
+                      type = "text/plain"
+                      putExtra(Intent.EXTRA_TEXT, shareMsg)
+                    }
+                  context.startActivity(
+                    Intent.createChooser(fallbackIntent, "Enviar Guía al Consultante")
+                  )
+                }
+            },
+            enabled = hasValidPhone,
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("btn_rx_confirm_whatsapp_direct"),
+          ) {
+            Text("Abrir WhatsApp", color = Color.White, fontWeight = FontWeight.Bold)
+          }
+        },
+        dismissButton = {
+          TextButton(
+            onClick = { showWhatsAppConfirm = false },
+            modifier = Modifier.heightIn(min = 48.dp),
+          ) {
+            Text("Cancelar", color = MutedLavender)
+          }
+        },
+      )
     }
   }
 
@@ -1622,3 +1739,16 @@ private fun PlanSourceTabCard(
     }
   }
 }
+
+private fun normalizeWhatsAppPhone(raw: String): String {
+  var digits = raw.filter { it.isDigit() }
+  if (digits.startsWith("00")) {
+    digits = digits.drop(2)
+  }
+  return when {
+    digits.length == 10 && digits.startsWith("09") -> "593${digits.drop(1)}"
+    digits.length == 9 && digits.startsWith("9") -> "593$digits"
+    else -> digits
+  }
+}
+

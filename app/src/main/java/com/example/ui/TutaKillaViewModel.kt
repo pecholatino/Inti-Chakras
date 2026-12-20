@@ -307,6 +307,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   private val _latestIssuedRecord = MutableStateFlow<GeneratedPrescriptionRecord?>(null)
   val latestIssuedRecord: StateFlow<GeneratedPrescriptionRecord?> = _latestIssuedRecord.asStateFlow()
 
+  private val _latestIssuedClientPhone = MutableStateFlow("")
+  val latestIssuedClientPhone: StateFlow<String> = _latestIssuedClientPhone.asStateFlow()
+
   private val _clients = MutableStateFlow(clientRecordStore.loadAll())
   val clients: StateFlow<List<ClientRecord>> = _clients.asStateFlow()
 
@@ -2944,6 +2947,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             validDays = res.prescription.validDays,
             createdAtMs = res.prescription.issuedAtMs,
           )
+        _latestIssuedClientPhone.value = _selectedClientForPlan.value?.phone.orEmpty().trim()
         _selectedClientForPlan.value?.let { linkedClient ->
           val updated =
             clientRecordStore.appendHistoryEntry(
@@ -2993,11 +2997,22 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   fun selectIssuedHistoryRecord(record: GeneratedPrescriptionRecord) {
     _latestIssuedCode.value = record.encodedCode
     _latestIssuedRecord.value = record
+    val matchedPhone =
+      _clients.value.firstOrNull { client ->
+        client.history.any { it.rxId == record.rxId }
+      }?.phone
+        ?: _clients.value.firstOrNull { client ->
+          record.patientName.isNotBlank() &&
+            !record.patientName.equals("Consultante", ignoreCase = true) &&
+            client.fullName.equals(record.patientName.trim(), ignoreCase = true)
+        }?.phone
+    _latestIssuedClientPhone.value = matchedPhone.orEmpty().trim()
   }
 
   fun clearIssuedPrescriptionModal() {
     _latestIssuedCode.value = null
     _latestIssuedRecord.value = null
+    _latestIssuedClientPhone.value = ""
   }
 
   // --- Patient Mode State, Voice Mantra Recording & Session Launcher ---
