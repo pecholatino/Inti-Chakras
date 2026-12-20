@@ -908,18 +908,17 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
       }
     }
 
-    // Discreet floating Back ("Retornar atrás") button on configuration screens
-    // (automatically hidden during active light+sound therapy, recording studios, and assistant screen)
+    // Discreet floating Back ("Retornar atrás") button across all sub-screens
+    // (hidden only on the root Portada screen and during full-screen active light+sound therapy)
     val showFloatingBackButton =
-      currentRoute in
-        setOf(
-          TutaKillaRoutes.CHAKRA_EXPLORER,
-          TutaKillaRoutes.CHAKRA_CONFIG,
-          TutaKillaRoutes.VITAL_HARMONY,
-          TutaKillaRoutes.TUTA_KILLA_HUB,
-          TutaKillaRoutes.SESSION_SELECT,
-          TutaKillaRoutes.QUICK_TREATMENTS,
-        )
+      currentRoute != null &&
+        currentRoute !in
+          setOf(
+            TutaKillaRoutes.PORTADA,
+            TutaKillaRoutes.ACTIVE_SESSION,
+          )
+    val floatingBackBottomPadding =
+      if (currentRoute == TutaKillaRoutes.THERAPIST_ASSISTANT) 86.dp else 16.dp
 
     AnimatedVisibility(
       visible = showFloatingBackButton,
@@ -929,7 +928,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         Modifier
           .align(Alignment.BottomEnd)
           .windowInsetsPadding(WindowInsets.safeDrawing)
-          .padding(end = 16.dp, bottom = 16.dp),
+          .padding(end = 16.dp, bottom = floatingBackBottomPadding),
     ) {
       Surface(
         modifier =
@@ -939,7 +938,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
             .clickable {
               viewModel.stopPreviewPlayback()
               viewModel.stopIntroVoice()
-              navController.popBackStack()
+              when (currentRoute) {
+                TutaKillaRoutes.PATIENT_MODE -> {
+                  viewModel.exitPatientModeToTherapist()
+                  navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+                }
+                TutaKillaRoutes.PATIENT_PLAN_GENERATOR -> {
+                  viewModel.clearPackRechargeFeedback()
+                  viewModel.clearIssuedPrescriptionModal()
+                  navController.popBackStack()
+                }
+                else -> navController.popBackStack()
+              }
             }
             .testTag("fab_retornar_atras"),
         shape = CircleShape,

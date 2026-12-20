@@ -544,10 +544,9 @@ private fun ProtocolSuggestionCard(
             modifier = Modifier.padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
-            Row(
+            Column(
               modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
+              verticalArrangement = Arrangement.spacedBy(5.dp),
             ) {
               Text(
                 text = "🕉️ MANTRA SUGERIDO PARA LEER O GRABAR",
@@ -556,17 +555,21 @@ private fun ProtocolSuggestionCard(
                 letterSpacing = 0.5.sp,
                 color = MoonGold,
               )
-              Surface(
-                shape = CircleShape,
-                color = MoonGold.copy(alpha = 0.16f),
-              ) {
-                Text(
-                  text = suggestedMantra.tag,
-                  fontSize = 9.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  color = MoonGold,
-                  modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+              if (suggestedMantra.tag.isNotBlank()) {
+                Surface(
+                  shape = CircleShape,
+                  color = MoonGold.copy(alpha = 0.16f),
+                  border = BorderStroke(0.8.dp, MoonGold.copy(alpha = 0.45f)),
+                ) {
+                  Text(
+                    text = suggestedMantra.tag,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MoonGold,
+                    maxLines = 2,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+                  )
+                }
               }
             }
 
