@@ -14,6 +14,13 @@ data class ClientHistoryEntry(
   val isQrPrescription: Boolean = false,
 )
 
+data class PendingClinicSession(
+  val title: String,
+  val summary: String,
+  val durationMinutes: Int,
+  val createdAtMs: Long = System.currentTimeMillis(),
+)
+
 data class ClientRecord(
   val id: String = UUID.randomUUID().toString(),
   val fullName: String,

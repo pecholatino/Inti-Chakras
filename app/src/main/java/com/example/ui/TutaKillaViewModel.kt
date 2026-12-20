@@ -35,6 +35,7 @@ import com.example.model.ChakraCatalog
 import com.example.model.ChakraFrequency
 import com.example.model.ClientHistoryEntry
 import com.example.model.ClientRecord
+import com.example.model.PendingClinicSession
 import com.example.model.DailyAffirmation
 import com.example.model.GeneratedPrescriptionRecord
 import com.example.model.IntroVoiceKey
@@ -318,6 +319,9 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val _selectedClientForPlan = MutableStateFlow<ClientRecord?>(null)
   val selectedClientForPlan: StateFlow<ClientRecord?> = _selectedClientForPlan.asStateFlow()
+
+  private val _pendingClinicSession = MutableStateFlow<PendingClinicSession?>(null)
+  val pendingClinicSession: StateFlow<PendingClinicSession?> = _pendingClinicSession.asStateFlow()
 
   private val _patientActivePlan = MutableStateFlow(patientPrescriptionManager.currentPatientPlan())
   val patientActivePlan: StateFlow<PatientActivePlan?> = _patientActivePlan.asStateFlow()
@@ -2442,7 +2446,67 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
       } else {
         _userBanner.value = "Sesión detenida antes de completarse: no se descontó tu sesión."
       }
+    } else if (stateSnapshot.isActive && !wasPatientPlan && !stateSnapshot.isTestMode) {
+      val total = stateSnapshot.totalSeconds.coerceAtLeast(1)
+      val doneSecs = (total - stateSnapshot.remainingSeconds).coerceAtLeast(0)
+      if (completedNormally || doneSecs >= 30) {
+        val doneMinutes = (doneSecs / 60).coerceAtLeast(1)
+        val modeLabel =
+          when (stateSnapshot.mode) {
+            PlaybackMode.VOICE -> "Con voz"
+            PlaybackMode.MUSIC -> "Con música"
+            PlaybackMode.SCREEN_ONLY -> "Solo luz + Hz"
+          }
+        val title =
+          when {
+            stateSnapshot.isVitalHarmonySession ->
+              "Armonización Vital (${stateSnapshot.vitalJourneyMode.shortLabel})"
+            stateSnapshot.isChakraSession -> {
+              val freq = stateSnapshot.chakraFrequency
+              if (freq != null) "${freq.orderLabel} (${freq.hz} Hz)"
+              else "Sesión Chakras / Solfeggio"
+            }
+            else -> stateSnapshot.sessionType.title
+          }
+        val summary =
+          buildString {
+            append("Centro de sanación • $doneMinutes min • $modeLabel")
+            if (stateSnapshot.isChakraSession) {
+              append(" • ${stateSnapshot.chakraAudioStyle.title}")
+            }
+          }
+        _pendingClinicSession.value =
+          PendingClinicSession(
+            title = title,
+            summary = summary,
+            durationMinutes = doneMinutes,
+            createdAtMs = System.currentTimeMillis(),
+          )
+      }
     }
+  }
+
+  fun savePendingClinicSession(clientId: String, note: String) {
+    val pending = _pendingClinicSession.value ?: return
+    val client = _clients.value.firstOrNull { it.id == clientId } ?: return
+    val updated =
+      clientRecordStore.appendHistoryEntry(
+        clientId,
+        ClientHistoryEntry(
+          title = pending.title,
+          summary = pending.summary,
+          note = note.trim(),
+          createdAtMs = pending.createdAtMs,
+          isQrPrescription = false,
+        ),
+      )
+    _clients.value = updated
+    _pendingClinicSession.value = null
+    _userBanner.value = "✅ Sesión registrada en el historial de ${client.fullName}"
+  }
+
+  fun dismissPendingClinicSession() {
+    _pendingClinicSession.value = null
   }
 
   private fun calculateHz(type: SessionType, prog: Double): Double =

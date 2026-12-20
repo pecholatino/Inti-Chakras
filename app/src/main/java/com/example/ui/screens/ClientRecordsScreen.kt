@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ClientHistoryEntry
 import com.example.model.ClientRecord
+import com.example.model.PendingClinicSession
 import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.theme.CreamText
 import com.example.ui.theme.DeepNightCard
@@ -1189,6 +1190,7 @@ private fun ClientEditorView(
 
 @Composable
 private fun HistoryEntryCard(entry: ClientHistoryEntry) {
+  val isClinicSession = !entry.isQrPrescription && entry.summary.startsWith("Centro de sanación")
   Surface(
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(12.dp),
@@ -1196,8 +1198,11 @@ private fun HistoryEntryCard(entry: ClientHistoryEntry) {
     border =
       BorderStroke(
         0.9.dp,
-        if (entry.isQrPrescription) SuccessEmerald.copy(alpha = 0.55f)
-        else Color.White.copy(alpha = 0.14f),
+        when {
+          entry.isQrPrescription -> SuccessEmerald.copy(alpha = 0.55f)
+          isClinicSession -> MoonGold.copy(alpha = 0.55f)
+          else -> Color.White.copy(alpha = 0.14f)
+        },
       ),
   ) {
     Column(
@@ -1210,7 +1215,12 @@ private fun HistoryEntryCard(entry: ClientHistoryEntry) {
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = if (entry.isQrPrescription) "📲 ${entry.title}" else "📝 ${entry.title}",
+          text =
+            when {
+              entry.isQrPrescription -> "📲 ${entry.title}"
+              isClinicSession -> "🧘 ${entry.title}"
+              else -> "📝 ${entry.title}"
+            },
           color = Color.White,
           fontSize = 12.5.sp,
           fontWeight = FontWeight.Bold,
@@ -1436,3 +1446,221 @@ private fun formatShortDate(ms: Long): String {
   if (ms <= 0L) return ""
   return SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date(ms))
 }
+
+@Composable
+fun RegisterClinicSessionDialog(
+  session: PendingClinicSession,
+  clients: List<ClientRecord>,
+  onSave: (clientId: String, note: String) -> Unit,
+  onOpenClientRecords: () -> Unit,
+  onDismiss: () -> Unit,
+) {
+  var searchQuery by remember { mutableStateOf("") }
+  var selectedClientId by remember { mutableStateOf<String?>(null) }
+  var note by remember { mutableStateOf("") }
+  val filtered =
+    remember(clients, searchQuery) {
+      clients.filter { it.matchesQuery(searchQuery) }
+    }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    containerColor = DeepNightCard,
+    titleContentColor = MoonGold,
+    textContentColor = CreamText,
+    title = {
+      Text(
+        text = "Registrar sesión en consulta",
+        fontWeight = FontWeight.Black,
+        fontSize = 17.sp,
+      )
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(12.dp),
+          color = NightIndigoBg,
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.45f)),
+        ) {
+          Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+          ) {
+            Text(
+              text = "🧘 ${session.title}",
+              color = Color.White,
+              fontSize = 13.sp,
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              text = "${session.summary} • ${formatShortDate(session.createdAtMs)}",
+              color = MutedLavender,
+              fontSize = 11.sp,
+              lineHeight = 15.sp,
+            )
+          }
+        }
+
+        if (clients.isEmpty()) {
+          Text(
+            text =
+              "Aún no tienes fichas guardadas. Crea una ficha en «Ficha Consultantes» para registrar sus sesiones.",
+            color = CreamText,
+            fontSize = 12.5.sp,
+            lineHeight = 18.sp,
+          )
+        } else {
+          OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            leadingIcon = {
+              Icon(
+                imageVector = Icons.Rounded.Search,
+                contentDescription = "Buscar consultante",
+                tint = MoonGold,
+                modifier = Modifier.size(18.dp),
+              )
+            },
+            placeholder = {
+              Text(
+                text = "Buscar nombre, cédula o tlf...",
+                color = MutedLavender.copy(alpha = 0.8f),
+                fontSize = 12.sp,
+              )
+            },
+            modifier = Modifier.fillMaxWidth().testTag("input_clinic_buscar_cliente"),
+            colors =
+              OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = MoonGold,
+                unfocusedBorderColor = Color.White.copy(alpha = 0.22f),
+                focusedContainerColor = NightIndigoBg,
+                unfocusedContainerColor = NightIndigoBg,
+                cursorColor = MoonGold,
+              ),
+          )
+
+          LazyColumn(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 180.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+          ) {
+            items(filtered, key = { it.id }) { client ->
+              val isSelected = client.id == selectedClientId
+              Surface(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .minimumInteractiveComponentSize()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { selectedClientId = client.id }
+                    .testTag("pick_clinic_cliente_${client.id}"),
+                shape = RoundedCornerShape(10.dp),
+                color = if (isSelected) HealingGreenDarkStart.copy(alpha = 0.35f) else NightIndigoBg,
+                border =
+                  BorderStroke(
+                    if (isSelected) 1.6.dp else 1.dp,
+                    if (isSelected) SuccessEmerald else Color.White.copy(alpha = 0.14f),
+                  ),
+              ) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 9.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = client.fullName,
+                      color = Color.White,
+                      fontSize = 12.5.sp,
+                      fontWeight = FontWeight.Bold,
+                      maxLines = 1,
+                      overflow = TextOverflow.Ellipsis,
+                    )
+                    val meta =
+                      listOfNotNull(
+                        client.cedula.takeIf { it.isNotBlank() }?.let { "C.I. $it" },
+                        client.phone.takeIf { it.isNotBlank() },
+                      ).joinToString(" • ")
+                    if (meta.isNotBlank()) {
+                      Text(
+                        text = meta,
+                        color = MutedLavender,
+                        fontSize = 10.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    }
+                  }
+                  if (isSelected) {
+                    Icon(
+                      imageVector = Icons.Rounded.CheckCircle,
+                      contentDescription = "Seleccionado",
+                      tint = SuccessEmerald,
+                      modifier = Modifier.size(18.dp),
+                    )
+                  }
+                }
+              }
+            }
+          }
+
+          ClientTextField(
+            value = note,
+            onValueChange = { note = it },
+            label = "Observación breve (opcional)",
+            placeholder = "Cómo se sintió el consultante...",
+            singleLine = false,
+            minLines = 2,
+            testTag = "input_clinic_nota",
+          )
+        }
+      }
+    },
+    confirmButton = {
+      if (clients.isEmpty()) {
+        Button(
+          onClick = {
+            onDismiss()
+            onOpenClientRecords()
+          },
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = MoonGold,
+              contentColor = DeepNightCard,
+            ),
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text("Ir a fichas", fontWeight = FontWeight.Black)
+        }
+      } else {
+        Button(
+          onClick = {
+            selectedClientId?.let { id -> onSave(id, note) }
+          },
+          enabled = selectedClientId != null,
+          colors =
+            ButtonDefaults.buttonColors(
+              containerColor = HealingGreenDarkStart,
+              contentColor = HealingGreenText,
+            ),
+          modifier = Modifier.heightIn(min = 48.dp).testTag("btn_clinic_guardar"),
+        ) {
+          Text("Guardar en historial", fontWeight = FontWeight.Black)
+        }
+      }
+    },
+    dismissButton = {
+      TextButton(
+        onClick = onDismiss,
+        modifier = Modifier.heightIn(min = 48.dp),
+      ) {
+        Text("Omitir", color = MutedLavender)
+      }
+    },
+  )
+}
+

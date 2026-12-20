@@ -62,6 +62,7 @@ import com.example.ui.screens.ActiveSessionScreen
 import com.example.ui.screens.ChakraConfigScreen
 import com.example.ui.screens.ChakraExplorerScreen
 import com.example.ui.screens.ClientRecordsScreen
+import com.example.ui.screens.RegisterClinicSessionDialog
 import com.example.ui.screens.DayDetailRecordingScreen
 import com.example.ui.screens.InfoScreen
 import com.example.ui.screens.LicenseScreen
@@ -159,6 +160,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
   val latestIssuedClientSafetyNote by viewModel.latestIssuedClientSafetyNote.collectAsStateWithLifecycle()
   val clients by viewModel.clients.collectAsStateWithLifecycle()
   val selectedClientForPlan by viewModel.selectedClientForPlan.collectAsStateWithLifecycle()
+  val pendingClinicSession by viewModel.pendingClinicSession.collectAsStateWithLifecycle()
   val navBackStackEntry by navController.currentBackStackEntryAsState()
   val currentRoute = navBackStackEntry?.destination?.route
   var initialLicensePlan by remember { mutableStateOf(LicensePlan.PRO) }
@@ -971,6 +973,16 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           )
         }
       }
+    }
+
+    pendingClinicSession?.let { session ->
+      RegisterClinicSessionDialog(
+        session = session,
+        clients = clients,
+        onSave = { clientId, note -> viewModel.savePendingClinicSession(clientId, note) },
+        onOpenClientRecords = { navController.navigate(TutaKillaRoutes.CLIENT_RECORDS) },
+        onDismiss = { viewModel.dismissPendingClinicSession() },
+      )
     }
   }
 }
