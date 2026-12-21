@@ -303,29 +303,6 @@ fun MantraDetailStudioScreen(
                     )
                   }
                 }
-
-                // Always-visible practical CTA to use this mantra in a Chakra session
-                Button(
-                  onClick = onUseMantraInSession,
-                  modifier =
-                    Modifier
-                      .weight(1.45f)
-                      .height(48.dp)
-                      .testTag("btn_mantra_usar_sesion"),
-                  shape = RoundedCornerShape(14.dp),
-                  colors =
-                    ButtonDefaults.buttonColors(
-                      containerColor = MoonGold,
-                      contentColor = DeepNightCard,
-                    ),
-                ) {
-                  Text(
-                    text = "✨ Usar este mantra →",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                  )
-                }
               }
             }
           }
@@ -628,25 +605,7 @@ fun MantraDetailStudioScreen(
               }
             }
 
-            if (studioState.hasExistingVoice && studioState.phase != StudioPhase.RECORDING) {
-              Surface(
-                modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                shape = RoundedCornerShape(12.dp),
-                color = SuccessEmerald.copy(alpha = 0.18f),
-                border = BorderStroke(1.dp, SuccessEmerald.copy(alpha = 0.65f)),
-              ) {
-                Text(
-                  text =
-                    studioState.statusMessage
-                      ?: "✅ Tu voz ya está guardada en tu teléfono y lista para tus sesiones.",
-                  color = Color(0xFFA7F3D0),
-                  fontSize = 12.5.sp,
-                  fontWeight = FontWeight.Bold,
-                  textAlign = TextAlign.Center,
-                  modifier = Modifier.padding(9.dp),
-                )
-              }
-            }
+
 
             if (studioState.phase == StudioPhase.RECORDING) {
               Button(
