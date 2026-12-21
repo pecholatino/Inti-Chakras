@@ -13,6 +13,7 @@ import com.example.ai.RecommendedProgramType
 import com.example.ai.RecommendedProtocol
 import com.example.ai.TherapistAssistantEngine
 import com.example.ai.TherapistAssistantUiState
+import com.example.audio.AudioDspProcessor
 import com.example.audio.AudioPlayerManager
 import com.example.audio.BinauralEngine
 import com.example.audio.IntroVoiceUiState
@@ -484,10 +485,10 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             it.copy(
               isProcessingSlot = null,
               errorMessage = null,
-              statusMessage = "✅ Audio de $label recortado (> -40 dB) con fade-in/out • $secsText s",
+              statusMessage = "✅ Audio de $label recortado, nivelado y con fade-in/out • $secsText s",
             )
           }
-          _userBanner.value = "✅ Audio de $label guardado ($secsText s)"
+          _userBanner.value = "✅ Audio de $label guardado y nivelado ($secsText s)"
         }
         .onFailure { err ->
           repository.discardTempRecording()
@@ -557,23 +558,25 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _treatmentAudioState.update {
       it.copy(previewSlot = slot, previewProgress = 0f, errorMessage = null)
     }
-    previewPlayer.playFile(
-      file = file,
-      volume = 1.0f,
-      looping = false,
-      onCompletion = {
-        previewTickerJob?.cancel()
-        _treatmentAudioState.update { it.copy(previewSlot = null, previewProgress = 0f) }
-      },
-      onError = { err ->
-        previewTickerJob?.cancel()
-        _treatmentAudioState.update {
-          it.copy(previewSlot = null, previewProgress = 0f, errorMessage = err)
-        }
-      },
-    )
     previewTickerJob =
       viewModelScope.launch {
+        withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(file) }
+        if (!isActive || _treatmentAudioState.value.previewSlot != slot) return@launch
+        previewPlayer.playFile(
+          file = file,
+          volume = 1.0f,
+          looping = false,
+          onCompletion = {
+            previewTickerJob?.cancel()
+            _treatmentAudioState.update { it.copy(previewSlot = null, previewProgress = 0f) }
+          },
+          onError = { err ->
+            previewTickerJob?.cancel()
+            _treatmentAudioState.update {
+              it.copy(previewSlot = null, previewProgress = 0f, errorMessage = err)
+            }
+          },
+        )
         while (isActive && _treatmentAudioState.value.previewSlot == slot) {
           _treatmentAudioState.update { it.copy(previewProgress = previewPlayer.progressFraction()) }
           delay(100L)
@@ -1002,7 +1005,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             phase = StudioPhase.SAVED,
             hasExistingVoice = true,
             errorMessage = null,
-            statusMessage = "✅ ¡Listo! Voz recortada (> -40 dB) con fade-in/out$trimSecs",
+            statusMessage = "✅ ¡Listo! Voz guardada, nivelada y con fade-in/out$trimSecs",
           )
         }
       }
@@ -1050,24 +1053,30 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     if (_mantraStudioState.value.mantraId == mantraId && kind == AudioKind.VOICE) {
       _mantraStudioState.update { it.copy(isPlayingPreview = true, previewProgress = 0f) }
     }
-    previewPlayer.playFile(
-      file = file,
-      volume = if (kind == AudioKind.VOICE) 1.0f else 0.72f,
-      looping = false,
-      onCompletion = {
-        previewTickerJob?.cancel()
-        _previewState.value = PreviewPlaybackState()
-        _mantraStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
-      },
-      onError = { err ->
-        previewTickerJob?.cancel()
-        _previewState.value = PreviewPlaybackState()
-        _mantraStudioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
-        _userBanner.value = err
-      },
-    )
     previewTickerJob =
       viewModelScope.launch {
+        if (kind == AudioKind.VOICE) {
+          withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(file) }
+          if (!isActive || _previewState.value.playingMantraId != mantraId || _previewState.value.playingKind != kind) {
+            return@launch
+          }
+        }
+        previewPlayer.playFile(
+          file = file,
+          volume = if (kind == AudioKind.VOICE) 1.0f else 0.72f,
+          looping = false,
+          onCompletion = {
+            previewTickerJob?.cancel()
+            _previewState.value = PreviewPlaybackState()
+            _mantraStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+          },
+          onError = { err ->
+            previewTickerJob?.cancel()
+            _previewState.value = PreviewPlaybackState()
+            _mantraStudioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
+            _userBanner.value = err
+          },
+        )
         while (isActive && _previewState.value.playingMantraId == mantraId) {
           val prog = previewPlayer.progressFraction()
           _previewState.update { it.copy(progress = prog) }
@@ -1443,6 +1452,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
         val customWelcome = repository.welcomeAudioFile()
         if (repository.hasWelcomeAudio()) {
+          withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(customWelcome) }
           sessionExtraPlayer.playFileAndAwaitCompletion(customWelcome, volume = 1.0f)
         } else if (_introVoiceEnabled.value) {
           _introVoiceState.value = IntroVoiceUiState.Preparing
@@ -1502,6 +1512,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
         // --- 2B) MAIN TREATMENT LOOP ---
         if (voiceFile != null && voiceFile.exists() && voiceFile.length() > 44L) {
+          withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(voiceFile) }
           val repeatMs = (voiceRepeatSeconds.coerceIn(15, 90)) * 1000L
           while (isActive && _therapyState.value.isActive && _therapyState.value.remainingSeconds > 3) {
             // Run selected program (sound + light) for the user-selected repeat interval
@@ -1568,6 +1579,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         val closingFile = repository.closingAudioFile()
         if (repository.hasClosingAudio()) {
           closingVoiceDeferred?.cancel()
+          withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(closingFile) }
           sessionExtraPlayer.playFileAndAwaitCompletion(closingFile, volume = 1.0f)
           delayWhileActiveAndNotPaused(220L)
         } else if (closingVoiceDeferred != null && _introVoiceEnabled.value) {
@@ -1960,7 +1972,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             phase = StudioPhase.SAVED,
             hasExistingRecording = true,
             errorMessage = null,
-            statusMessage = "✅ ¡Listo! Voz de $dayName recortada (> -40 dB)$trimSecs",
+            statusMessage = "✅ ¡Listo! Voz de $dayName guardada y nivelada$trimSecs",
           )
         }
       }
@@ -1996,20 +2008,29 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     val file = repository.voiceFile(_activeSession.value, state.dayIndex)
     stopPreviewPlayback()
     _studioState.update { it.copy(isPlayingPreview = true, previewProgress = 0f, errorMessage = null) }
-    previewPlayer.playFile(
-      file = file,
-      volume = 1.0f,
-      looping = false,
-      onCompletion = {
-        previewTickerJob?.cancel()
-        _studioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
-      },
-      onError = { err ->
-        previewTickerJob?.cancel()
-        _studioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
-      },
-    )
-    startStudioPreviewTicker()
+    previewTickerJob?.cancel()
+    previewTickerJob =
+      viewModelScope.launch {
+        withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(file) }
+        if (!isActive || !_studioState.value.isPlayingPreview) return@launch
+        previewPlayer.playFile(
+          file = file,
+          volume = 1.0f,
+          looping = false,
+          onCompletion = {
+            previewTickerJob?.cancel()
+            _studioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+          },
+          onError = { err ->
+            previewTickerJob?.cancel()
+            _studioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
+          },
+        )
+        while (isActive && _studioState.value.isPlayingPreview) {
+          _studioState.update { it.copy(previewProgress = previewPlayer.progressFraction()) }
+          delay(100L)
+        }
+      }
   }
 
   private fun startStudioPreviewTicker() {
@@ -2037,22 +2058,28 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         AudioKind.MUSIC -> repository.musicFile(session, dayIndex)
       }
     _previewState.value = PreviewPlaybackState(playingDayIndex = dayIndex, playingKind = kind, progress = 0f)
-    previewPlayer.playFile(
-      file = file,
-      volume = if (kind == AudioKind.VOICE) 1.0f else 0.7f,
-      looping = false,
-      onCompletion = {
-        previewTickerJob?.cancel()
-        _previewState.value = PreviewPlaybackState()
-      },
-      onError = { err ->
-        previewTickerJob?.cancel()
-        _previewState.value = PreviewPlaybackState()
-        _userBanner.value = err
-      },
-    )
     previewTickerJob =
       viewModelScope.launch {
+        if (kind == AudioKind.VOICE) {
+          withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(file) }
+          if (!isActive || _previewState.value.playingDayIndex != dayIndex || _previewState.value.playingKind != kind) {
+            return@launch
+          }
+        }
+        previewPlayer.playFile(
+          file = file,
+          volume = if (kind == AudioKind.VOICE) 1.0f else 0.7f,
+          looping = false,
+          onCompletion = {
+            previewTickerJob?.cancel()
+            _previewState.value = PreviewPlaybackState()
+          },
+          onError = { err ->
+            previewTickerJob?.cancel()
+            _previewState.value = PreviewPlaybackState()
+            _userBanner.value = err
+          },
+        )
         while (isActive && _previewState.value.playingDayIndex == dayIndex) {
           _previewState.update { it.copy(progress = previewPlayer.progressFraction()) }
           delay(100L)
@@ -3222,10 +3249,10 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             phase = StudioPhase.SAVED,
             hasExistingVoice = true,
             errorMessage = null,
-            statusMessage = "✅ ¡Voz guardada en tu teléfono!",
+            statusMessage = "✅ ¡Voz guardada y nivelada en tu teléfono!",
           )
         }
-        _userBanner.value = "✅ Tu mantra quedó grabado en tu celular."
+        _userBanner.value = "✅ Tu mantra quedó grabado y nivelado en tu celular."
       }
       .onFailure { err ->
         repository.discardTempRecording()
@@ -3262,21 +3289,23 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     if (!file.exists() || file.length() <= 44L) return
     stopPreviewPlayback()
     _patientVoiceStudioState.update { it.copy(isPlayingPreview = true, previewProgress = 0f, errorMessage = null) }
-    previewPlayer.playFile(
-      file = file,
-      volume = 1.0f,
-      looping = false,
-      onCompletion = {
-        previewTickerJob?.cancel()
-        _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
-      },
-      onError = { err ->
-        previewTickerJob?.cancel()
-        _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
-      },
-    )
     previewTickerJob =
       viewModelScope.launch {
+        withContext(Dispatchers.IO) { AudioDspProcessor.boostExistingVoiceIfQuiet(file) }
+        if (!isActive || !_patientVoiceStudioState.value.isPlayingPreview) return@launch
+        previewPlayer.playFile(
+          file = file,
+          volume = 1.0f,
+          looping = false,
+          onCompletion = {
+            previewTickerJob?.cancel()
+            _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, previewProgress = 0f) }
+          },
+          onError = { err ->
+            previewTickerJob?.cancel()
+            _patientVoiceStudioState.update { it.copy(isPlayingPreview = false, errorMessage = err) }
+          },
+        )
         while (isActive && _patientVoiceStudioState.value.isPlayingPreview) {
           _patientVoiceStudioState.update { it.copy(previewProgress = previewPlayer.progressFraction()) }
           delay(100L)

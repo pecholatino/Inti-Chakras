@@ -13,13 +13,15 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.log10
 import kotlin.math.sqrt
 
 /**
  * Records clean 44.1 kHz 16-bit mono PCM audio via [AudioRecord] and automatically processes
  * the recording on stop using [AudioDspProcessor]:
- * - Detects real voice start and end above -40 dB
+ * - Detects real voice start and end above -40 dB (after DC removal + 75 Hz high-pass)
  * - Trims leading/trailing silences with natural breathing margins
+ * - Upward-normalizes quiet voice recordings toward ~-14 dBFS with soft limiting
  * - Applies smooth cosine fade-in at the start and fade-out ONLY at the detected real end
  * - Saves a clean standard WAV file ready for zero-gap solo playback
  */
@@ -33,6 +35,7 @@ class VoiceRecorderManager(private val context: Context) {
 
   @Volatile private var isRecordingFlag: Boolean = false
   @Volatile private var latestAmplitude: Float = 0f
+  @Volatile private var heldPeakAmplitude: Float = 0f
 
   private var audioRecord: AudioRecord? = null
   private var captureThread: Thread? = null
@@ -79,7 +82,8 @@ class VoiceRecorderManager(private val context: Context) {
       pcmBufferStream = stream
       targetOutputFile = outputFile
       lastTrimResult = null
-      latestAmplitude = 0.04f
+      latestAmplitude = MIN_METER_LEVEL
+      heldPeakAmplitude = MIN_METER_LEVEL
       isRecordingFlag = true
 
       ar.startRecording()
@@ -92,13 +96,30 @@ class VoiceRecorderManager(private val context: Context) {
             while (isRecordingFlag) {
               val read = ar.read(chunk, 0, chunk.size)
               if (read > 0) {
+                var sum = 0.0
+                for (i in 0 until read) {
+                  sum += chunk[i].toDouble()
+                }
+                val mean = sum / read.toDouble()
+
                 var sumSq = 0.0
                 for (i in 0 until read) {
-                  val v = chunk[i].toDouble()
-                  sumSq += v * v
+                  val centered = chunk[i].toDouble() - mean
+                  sumSq += centered * centered
                 }
-                val rms = sqrt(sumSq / read.toDouble()).toFloat()
-                latestAmplitude = (rms / 9000f).coerceIn(0.04f, 1f)
+                val rms = sqrt(sumSq / read.toDouble())
+                val rawMeter = computeNormalizedVoiceMeter(rms)
+                val current = latestAmplitude
+                val smoothed =
+                  if (rawMeter >= current) {
+                    current + (rawMeter - current) * ATTACK_SMOOTHING
+                  } else {
+                    current + (rawMeter - current) * DECAY_SMOOTHING
+                  }.coerceIn(MIN_METER_LEVEL, 1.0f)
+                latestAmplitude = smoothed
+                if (smoothed > heldPeakAmplitude) {
+                  heldPeakAmplitude = smoothed
+                }
 
                 ByteBuffer.wrap(byteChunk, 0, read * 2)
                   .order(ByteOrder.LITTLE_ENDIAN)
@@ -117,11 +138,17 @@ class VoiceRecorderManager(private val context: Context) {
     }
   }
 
-  fun getNormalizedAmplitude(): Float = if (isRecordingFlag) latestAmplitude else 0f
+  fun getNormalizedAmplitude(): Float {
+    if (!isRecordingFlag) return 0f
+    val current = latestAmplitude
+    val peak = maxOf(current, heldPeakAmplitude)
+    heldPeakAmplitude = current
+    return peak
+  }
 
   /**
-   * Stops capture, detects real start/end above -40 dB, trims silences, applies fade-in and
-   * fade-out at the real end, and writes the final WAV file.
+   * Stops capture, detects real start/end above -40 dB, trims silences, normalizes quiet voice
+   * levels, applies fade-in and fade-out at the real end, and writes the final WAV file.
    */
   fun stopRecording(): Result<Unit> {
     val ar = audioRecord
@@ -135,6 +162,7 @@ class VoiceRecorderManager(private val context: Context) {
     pcmBufferStream = null
     targetOutputFile = null
     latestAmplitude = 0f
+    heldPeakAmplitude = 0f
 
     return try {
       if (ar != null) {
@@ -162,6 +190,7 @@ class VoiceRecorderManager(private val context: Context) {
               sampleRate = sampleRate,
               channels = 1,
               thresholdDb = AudioDspProcessor.DEFAULT_THRESHOLD_DB,
+              normalizeVoice = true,
             )
           lastTrimResult = trimmed
           AudioDspProcessor.writeWavFile(
@@ -189,6 +218,7 @@ class VoiceRecorderManager(private val context: Context) {
     pcmBufferStream = null
     targetOutputFile = null
     latestAmplitude = 0f
+    heldPeakAmplitude = 0f
     if (ar != null) {
       runCatching { ar.stop() }
       runCatching { thread?.join(600L) }
@@ -204,7 +234,7 @@ class VoiceRecorderManager(private val context: Context) {
           AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(
               AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build()
             )
@@ -231,6 +261,27 @@ class VoiceRecorderManager(private val context: Context) {
         @Suppress("DEPRECATION")
         audioManager.abandonAudioFocus(null)
       }
+    }
+  }
+
+  companion object {
+    private const val MIN_METER_LEVEL: Float = 0.04f
+    private const val METER_FLOOR_DB: Double = -58.0
+    private const val METER_CEIL_DB: Double = -14.0
+    private const val ATTACK_SMOOTHING: Float = 0.78f
+    private const val DECAY_SMOOTHING: Float = 0.24f
+
+    /**
+     * Maps raw 16-bit PCM RMS onto a logarithmic dBFS meter scale:
+     * - `<= -58 dBFS` -> `0.04f`
+     * - `-35 dBFS` -> `~0.52f`
+     * - `>= -14 dBFS` -> `1.00f`
+     */
+    fun computeNormalizedVoiceMeter(rms: Double): Float {
+      if (rms <= 1e-6) return MIN_METER_LEVEL
+      val db = 20.0 * log10(rms / 32768.0)
+      val norm = (db - METER_FLOOR_DB) / (METER_CEIL_DB - METER_FLOOR_DB)
+      return norm.coerceIn(MIN_METER_LEVEL.toDouble(), 1.0).toFloat()
     }
   }
 }

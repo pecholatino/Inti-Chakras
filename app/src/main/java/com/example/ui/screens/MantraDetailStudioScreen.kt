@@ -69,6 +69,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -97,6 +98,8 @@ import com.example.ui.theme.HealingGreenText
 import com.example.ui.theme.HealingMintEnd
 import com.example.ui.theme.HealingMintStart
 import com.example.ui.theme.HealingMintText
+import kotlin.math.PI
+import kotlin.math.sin
 import com.example.ui.theme.HealingSageEnd
 import com.example.ui.theme.HealingSageStart
 import com.example.ui.theme.HealingSageText
@@ -585,6 +588,8 @@ fun MantraDetailStudioScreen(
               amplitudes = studioState.amplitudes,
               isRecording = studioState.phase == StudioPhase.RECORDING,
               isSaved = studioState.hasExistingVoice,
+              isPlayingPreview = studioState.isPlayingPreview,
+              previewProgress = studioState.previewProgress,
             )
 
             if (studioState.phase == StudioPhase.RECORDING || studioState.elapsedMs > 0L) {
@@ -919,31 +924,82 @@ private fun MantraWaveformView(
   amplitudes: List<Float>,
   isRecording: Boolean,
   isSaved: Boolean,
+  isPlayingPreview: Boolean = false,
+  previewProgress: Float = 0f,
 ) {
-  val barColor =
+  val currentLevel =
+    if (isRecording) (amplitudes.lastOrNull() ?: 0f).coerceIn(0f, 1f) else 0f
+  val borderColor =
     when {
-      isRecording -> RecordCoral
-      isSaved -> SuccessEmerald
-      else -> MoonGold.copy(alpha = 0.45f)
+      isRecording -> lerp(RecordCoral.copy(alpha = 0.25f), MoonGoldWarm.copy(alpha = 0.9f), currentLevel)
+      isPlayingPreview -> SuccessEmerald.copy(alpha = 0.72f)
+      else -> Color.White.copy(alpha = 0.12f)
     }
+  val borderWidth = if (isRecording) (1f + 1.2f * currentLevel).dp else 1.dp
+
   Surface(
-    modifier = Modifier.fillMaxWidth().height(48.dp),
+    modifier = Modifier.fillMaxWidth().height(54.dp),
     shape = RoundedCornerShape(14.dp),
     color = NightIndigoBg,
-    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.1f)),
+    border = BorderStroke(borderWidth, borderColor),
   ) {
     Canvas(
-      modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 14.dp, vertical = 8.dp)
+      modifier = Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 14.dp, vertical = 6.dp)
     ) {
       val count = amplitudes.size.coerceAtLeast(1)
       val slotWidth = size.width / count
-      val barWidth = (slotWidth * 0.55f).coerceAtLeast(3.dp.toPx())
+      val barWidth = (slotWidth * 0.56f).coerceAtLeast(3.dp.toPx())
+      val minHeightPx = 4.5.dp.toPx()
       val centerY = size.height / 2f
+      val clampedProgress = previewProgress.coerceIn(0f, 1f)
+
       amplitudes.forEachIndexed { index, rawAmp ->
-        val amp = if (isRecording) rawAmp else if (isSaved) 0.25f else 0.12f
-        val barHeight = (size.height * amp).coerceAtLeast(6.dp.toPx())
+        val barFraction = if (count > 1) index.toFloat() / (count - 1).toFloat() else 0f
+        val amp =
+          when {
+            isRecording -> rawAmp.coerceIn(0f, 1f)
+            isPlayingPreview -> {
+              val wave = 0.45f + 0.48f * kotlin.math.abs(sin((barFraction * 3.5 + clampedProgress * 6.0) * PI)).toFloat()
+              if (barFraction <= clampedProgress) wave.coerceIn(0.28f, 0.95f) else (0.18f + 0.12f * wave)
+            }
+            isSaved -> 0.24f
+            else -> 0.12f
+          }
+        val barHeight = (minHeightPx + (size.height - minHeightPx) * amp).coerceIn(minHeightPx, size.height)
         val x = index * slotWidth + (slotWidth - barWidth) / 2f
         val y = centerY - barHeight / 2f
+
+        val barColor =
+          when {
+            isRecording -> {
+              if (amp > 0.35f) {
+                val t = ((amp - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                lerp(RecordCoral, MoonGoldWarm, t)
+              } else {
+                RecordCoral
+              }
+            }
+            isPlayingPreview -> {
+              if (barFraction <= clampedProgress) SuccessEmerald
+              else SuccessEmerald.copy(alpha = 0.32f)
+            }
+            isSaved -> SuccessEmerald
+            else -> MoonGold.copy(alpha = 0.45f)
+          }
+
+        if (isRecording && amp > 0.32f) {
+          val haloPadX = 2.dp.toPx()
+          val haloPadY = 2.5.dp.toPx()
+          val haloWidth = barWidth + haloPadX * 2f
+          val haloHeight = (barHeight + haloPadY * 2f).coerceAtMost(size.height)
+          drawRoundRect(
+            color = barColor.copy(alpha = 0.24f),
+            topLeft = Offset(x - haloPadX, centerY - haloHeight / 2f),
+            size = Size(haloWidth, haloHeight),
+            cornerRadius = CornerRadius(haloWidth / 2f, haloWidth / 2f),
+          )
+        }
+
         drawRoundRect(
           color = barColor,
           topLeft = Offset(x, y),
