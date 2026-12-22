@@ -88,7 +88,15 @@ class LicenseManager(private val context: Context) {
       if (!androidId.isNullOrBlank() && androidId != "9774d56d682e549c") {
         androidId
       } else {
-        UUID.randomUUID().toString()
+        val savedSeedKey = "persistent_fallback_seed"
+        val savedSeed = prefs.getString(savedSeedKey, null)
+        if (!savedSeed.isNullOrBlank()) {
+          savedSeed
+        } else {
+          val newSeed = UUID.randomUUID().toString()
+          prefs.edit().putString(savedSeedKey, newSeed).apply()
+          newSeed
+        }
       }
 
     val derived = LicenseCrypto.deriveDeviceCode(seed)
