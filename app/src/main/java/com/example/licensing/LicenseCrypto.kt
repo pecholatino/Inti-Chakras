@@ -58,7 +58,7 @@ object LicenseCrypto {
   private const val VERSION_1 = 1
   private const val PLAN_CODE_PACK = 3
   // Independent secret key for Inti Chakras (matches IntiChakras_Generador_Codigos.html)
-  private const val SECRET_KEY = "OmarIntiChakras#2026!SolSolfeggio\$EC593"
+  private val SECRET_KEY = "OmarTutaKilla#2026!NocheDeLuna\$EC593"
 
   fun normalizeDeviceCode(raw: String): String {
     val clean = raw.uppercase().filter { it in ALPHABET }
@@ -242,7 +242,7 @@ object LicenseCrypto {
   private fun computeTagBytes(cleanDevice: String, byte0: Int, byte1: Int, salt: Int): ByteArray {
     val mac = Mac.getInstance("HmacSHA256")
     mac.init(SecretKeySpec(SECRET_KEY.toByteArray(Charsets.UTF_8), "HmacSHA256"))
-    val input = "IC1|$cleanDevice|$byte0|$byte1|$salt"
+    val input = "TK1|$cleanDevice|$byte0|$byte1|$salt"
     val full = mac.doFinal(input.toByteArray(Charsets.UTF_8))
     return full.copyOfRange(0, 6)
   }
