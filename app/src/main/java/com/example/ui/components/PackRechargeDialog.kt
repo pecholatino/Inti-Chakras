@@ -8,9 +8,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -20,11 +25,11 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -169,19 +174,13 @@ fun PackRechargeDialog(
           modifier = Modifier.fillMaxWidth().testTag("input_codigo_pack"),
           placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
           singleLine = true,
-          trailingIcon = {
-            IconButton(
-              onClick = {
-                val clip = clipboardManager.getText()?.text?.trim().orEmpty()
-                if (clip.isNotEmpty()) {
-                  packCodeInput = clip.uppercase()
-                  onClearFeedback()
-                }
-              }
-            ) {
-              Icon(Icons.Rounded.ContentPaste, contentDescription = "Pegar código", tint = HealingGreenDarkStart)
-            }
-          },
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color(0xFF111111),
+              unfocusedTextColor = Color(0xFF111111),
+              focusedBorderColor = HealingGreenDarkStart,
+              unfocusedBorderColor = Color(0xFFCCCCCC),
+            ),
         )
 
         feedback?.let { (ok, msg) ->
@@ -198,21 +197,58 @@ fun PackRechargeDialog(
             )
           }
         }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        // 3 elegant action buttons: Pegar, Activar, Cerrar
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          OutlinedButton(
+            onClick = {
+              val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+              if (clip.isNotEmpty()) {
+                packCodeInput = clip.uppercase()
+                onClearFeedback()
+              }
+            },
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, HealingGreenDarkStart),
+          ) {
+            Icon(
+              imageVector = Icons.Rounded.ContentPaste,
+              contentDescription = null,
+              tint = HealingGreenDarkStart,
+              modifier = Modifier.size(16.dp),
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text("Pegar", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          }
+
+          Button(
+            onClick = { onRedeemCode(packCodeInput) },
+            enabled = packCodeInput.trim().length >= 16,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+          ) {
+            Text("Activar", color = MoonGold, fontWeight = FontWeight.Black, fontSize = 12.sp)
+          }
+
+          OutlinedButton(
+            onClick = onDismiss,
+            modifier = Modifier.weight(1f).height(48.dp),
+            shape = RoundedCornerShape(10.dp),
+            border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+          ) {
+            Text("Cerrar", color = Color(0xFF4B5563), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          }
+        }
       }
     },
-    confirmButton = {
-      Button(
-        onClick = { onRedeemCode(packCodeInput) },
-        enabled = packCodeInput.trim().length >= 16,
-        colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
-      ) {
-        Text("ACTIVAR PACK", color = MoonGold, fontWeight = FontWeight.Black)
-      }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text("Cerrar", color = Color(0xFF4B5563), fontWeight = FontWeight.Bold)
-      }
-    },
+    confirmButton = {},
+    dismissButton = {},
   )
 }

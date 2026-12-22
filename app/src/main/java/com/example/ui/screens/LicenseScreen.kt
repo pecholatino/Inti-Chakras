@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -48,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -69,9 +72,9 @@ import com.example.licensing.LicenseDuration
 import com.example.licensing.LicenseManager
 import com.example.licensing.LicensePlan
 import com.example.licensing.LicenseStatus
+import com.example.licensing.PackOption
 import com.example.licensing.UpdateCheckResult
 import com.example.ui.components.IntiChakrasCompactHeader
-import com.example.ui.components.PackRechargeDialog
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
@@ -105,15 +108,21 @@ fun LicenseScreen(
   val context = LocalContext.current
   val clipboardManager = LocalClipboardManager.current
 
+  var activePlanTab by remember { mutableIntStateOf(1) } // 0: Packs de Guías, 1: Activación PRO
   var selectedPlan by remember(initialSelectedPlan) { mutableStateOf(initialSelectedPlan) }
   var selectedDuration by remember { mutableStateOf(LicenseDuration.DAYS_90) }
   var codeInput by remember { mutableStateOf("") }
+  var packCodeInput by remember { mutableStateOf("") }
+  var selectedPack by remember { mutableStateOf(PackOption.PACK_25) }
   var copiedDeviceId by remember { mutableStateOf(false) }
   var showSurveyDialog by remember { mutableStateOf(false) }
-  var showRechargeDialog by remember { mutableStateOf(false) }
   var surveyStars by remember { mutableStateOf(5) }
   var surveySession by remember { mutableStateOf("🌈 7 Chakras / Solfeggio") }
   var surveyComment by remember { mutableStateOf("") }
+
+  val packChoices = remember {
+    listOf(PackOption.PACK_15, PackOption.PACK_25, PackOption.PACK_50, PackOption.PACK_150)
+  }
 
   val durationOptions = remember {
     listOf(
@@ -184,7 +193,7 @@ fun LicenseScreen(
             .minimumInteractiveComponentSize()
             .clip(CircleShape)
             .clickable(onClick = onBack)
-            .testTag("btn_licencia_retornar"),
+            .testTag("btn_licencia_retornار"),
         shape = CircleShape,
         color = Color.Transparent,
         border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.55f)),
@@ -314,45 +323,52 @@ fun LicenseScreen(
         }
       }
 
-      if (onOpenPackRecharge != null) {
+      // Two Clean Navigation Tabs for Recargas / Planes
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        val tab0Selected = activePlanTab == 0
         Surface(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .minimumInteractiveComponentSize()
-              .clip(RoundedCornerShape(16.dp))
-              .clickable {
-                showRechargeDialog = true
-                onOpenPackRecharge?.invoke()
-              }
-              .testTag("card_licencia_recargar_pack"),
-          shape = RoundedCornerShape(16.dp),
-          color = Color(0xFF102A26),
-          border = BorderStroke(1.2.dp, SuccessEmerald.copy(alpha = 0.65f)),
+          modifier = Modifier
+            .weight(1f)
+            .height(46.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { activePlanTab = 0 }
+            .testTag("tab_recargar_packs"),
+          shape = RoundedCornerShape(12.dp),
+          color = if (tab0Selected) Color(0xFF102A26) else Color.White.copy(alpha = 0.12f),
+          border = BorderStroke(1.5.dp, if (tab0Selected) SuccessEmerald else Color.White.copy(alpha = 0.3f)),
         ) {
-          Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-          ) {
-            Column(modifier = Modifier.weight(1f)) {
-              Text(
-                text = "🌿 Packs de guías para consultantes",
-                color = Color(0xFFA7F3D0),
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Black,
-              )
-              Text(
-                text = "Saldo actual: $therapistCreditsRemaining envíos QR • Toca para recargar",
-                color = Color(0xFFD1FAE5),
-                fontSize = 11.sp,
-              )
-            }
-            Spacer(modifier = Modifier.width(8.dp))
+          Box(modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
             Text(
-              text = "Recargar →",
-              color = MoonGold,
-              fontSize = 12.sp,
+              text = "🌿 Packs de Guías",
+              color = if (tab0Selected) Color(0xFFA7F3D0) else Color(0xFFD1D5DB),
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Black,
+              maxLines = 1,
+              softWrap = false,
+            )
+          }
+        }
+
+        val tab1Selected = activePlanTab == 1
+        Surface(
+          modifier = Modifier
+            .weight(1f)
+            .height(46.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { activePlanTab = 1 }
+            .testTag("tab_activar_licencia"),
+          shape = RoundedCornerShape(12.dp),
+          color = if (tab1Selected) DeepNightCard else Color.White.copy(alpha = 0.12f),
+          border = BorderStroke(1.5.dp, if (tab1Selected) MoonGold else Color.White.copy(alpha = 0.3f)),
+        ) {
+          Box(modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+            Text(
+              text = "⚙️ Activación PRO",
+              color = if (tab1Selected) MoonGold else Color(0xFFD1D5DB),
+              fontSize = 12.5.sp,
               fontWeight = FontWeight.Black,
               maxLines = 1,
               softWrap = false,
@@ -361,212 +377,412 @@ fun LicenseScreen(
         }
       }
 
-      // Plan Picker + WhatsApp Card
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-      ) {
-        Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
+      if (activePlanTab == 0) {
+        // --- TAB 0: Recargar Packs de Guías para Consultantes ---
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = Color.White,
         ) {
-          Text(
-            text = "1. Elige tu plan y pide tu código",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
-            color = Color(0xFF111111),
-          )
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            PlanOptionBox(
-              modifier = Modifier.weight(1f),
-              title = "Plan Básico",
-              desc = "10 tratamientos rápidos + Chakras + luz + binaural/8D + música + Tuta Killa (sin IA ni grabar voz)",
-              selected = selectedPlan == LicensePlan.BASIC,
-              accentColor = HealingGreenDarkEnd,
-              testTag = "plan_opt_basico",
-              onClick = { selectedPlan = LicensePlan.BASIC },
+            Text(
+              text = "🌿 Recargar Pack de Guías",
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Black,
+              color = Color(0xFF111111),
             )
-            PlanOptionBox(
-              modifier = Modifier.weight(1f),
-              title = "👑 Plan PRO",
-              desc = "Todo incluido + Asistente Terapéutico IA + grabar tu propia voz en mantras y mejoras",
-              selected = selectedPlan == LicensePlan.PRO,
-              accentColor = SuccessEmerald,
-              testTag = "plan_opt_pro",
-              onClick = { selectedPlan = LicensePlan.PRO },
+            Text(
+              text = "Saldo actual: $therapistCreditsRemaining guías • ID: ${licenseStatus.deviceCode}",
+              fontSize = 12.sp,
+              fontWeight = FontWeight.SemiBold,
+              color = Color(0xFF4B5563),
             )
-          }
 
-          FlowRow(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            durationOptions.forEach { dur ->
-              val isSelected = selectedDuration == dur
+            Text(
+              text = "1. Elige un pack y solicítalo por WhatsApp:",
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFF111111),
+            )
+
+            FlowRow(
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              packChoices.forEach { opt ->
+                val selected = selectedPack == opt
+                Surface(
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(CircleShape)
+                      .clickable { selectedPack = opt },
+                  shape = CircleShape,
+                  color = if (selected) DeepNightCard else Color(0xFFF3F4F6),
+                  border =
+                    BorderStroke(
+                      1.2.dp,
+                      if (selected) MoonGold else Color(0xFFD1D5DB),
+                    ),
+                ) {
+                  Text(
+                    text = "+${opt.treatmentsCount}",
+                    color = if (selected) MoonGold else Color(0xFF111111),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                  )
+                }
+              }
+            }
+
+            Text(
+              text = selectedPack.label,
+              color = HealingGreenDarkStart,
+              fontSize = 12.sp,
+              fontWeight = FontWeight.Bold,
+            )
+
+            Button(
+              onClick = {
+                val msg =
+                  "Hola, quiero recargar un *Pack de Guías para Consultantes* en INTI CHAKRAS.\n" +
+                    "• Mi código de teléfono: ${licenseStatus.deviceCode}\n" +
+                    "• Pack elegido: ${selectedPack.label}\n" +
+                    "Por favor envíame los datos para activar la recarga."
+                val uri =
+                  Uri.parse(
+                    "https://wa.me/${LicenseManager.WHATSAPP_NUMBER_INTL}?text=${Uri.encode(msg)}"
+                  )
+                context.startActivity(Intent(Intent.ACTION_VIEW, uri))
+              },
+              modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+              shape = RoundedCornerShape(10.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+            ) {
+              Text(
+                text = "📲 Pedir Pack por WhatsApp",
+                color = Color.White,
+                fontWeight = FontWeight.Black,
+                maxLines = 1,
+                softWrap = false,
+              )
+            }
+
+            HorizontalDivider(color = Color(0xFFE5E7EB))
+
+            Text(
+              text = "2. Pega tu código de recarga:",
+              fontSize = 12.5.sp,
+              fontWeight = FontWeight.Bold,
+              color = Color(0xFF111111),
+            )
+
+            OutlinedTextField(
+              value = packCodeInput,
+              onValueChange = {
+                packCodeInput = it.uppercase()
+                onClearPackFeedback()
+              },
+              modifier = Modifier.fillMaxWidth().testTag("input_codigo_pack"),
+              placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+              singleLine = true,
+              colors =
+                OutlinedTextFieldDefaults.colors(
+                  focusedTextColor = Color(0xFF111111),
+                  unfocusedTextColor = Color(0xFF111111),
+                  focusedBorderColor = HealingGreenDarkStart,
+                  unfocusedBorderColor = Color(0xFFCCCCCC),
+                ),
+            )
+
+            packFeedback?.let { (ok, msg) ->
               Surface(
-                modifier =
-                  Modifier
-                    .clip(CircleShape)
-                    .clickable { selectedDuration = dur },
-                shape = CircleShape,
-                color = if (isSelected) DeepNightCard else Color(0xFFF3F4F6),
-                border =
-                  if (isSelected) BorderStroke(1.5.dp, MoonGoldWarm)
-                  else BorderStroke(1.dp, Color(0xFFD1D5DB)),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = if (ok) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
               ) {
                 Text(
-                  text = dur.label,
+                  text = msg,
+                  color = if (ok) Color(0xFF14532D) else Color(0xFF7F1D1D),
                   fontSize = 11.5.sp,
                   fontWeight = FontWeight.Bold,
-                  color = if (isSelected) MoonGold else Color(0xFF374151),
-                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                  modifier = Modifier.padding(9.dp),
                 )
               }
             }
-          }
 
-          Button(
-            onClick = {
-              val msg =
-                "Hola, quiero activar INTI CHAKRAS.\n" +
-                  "• Código de teléfono: ${licenseStatus.deviceCode}\n" +
-                  "• Plan elegido: ${selectedPlan.displayName}\n" +
-                  "• Tiempo: ${selectedDuration.label}\n" +
-                  "Por favor envíame los datos para transferencia."
-              val waUri =
-                Uri.parse(
-                  "https://wa.me/${LicenseManager.WHATSAPP_NUMBER_INTL}?text=${Uri.encode(msg)}"
+            Spacer(modifier = Modifier.height(2.dp))
+
+            // 3 clean action buttons: Pegar, Activar, Cerrar
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              OutlinedButton(
+                onClick = {
+                  val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                  if (clip.isNotEmpty()) {
+                    packCodeInput = clip.uppercase()
+                    onClearPackFeedback()
+                  }
+                },
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, HealingGreenDarkStart),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.ContentPaste,
+                  contentDescription = null,
+                  tint = HealingGreenDarkStart,
+                  modifier = Modifier.size(16.dp),
                 )
-              context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
-            },
-            modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_pedir_whatsapp"),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
-          ) {
-            Text(
-              text = "📲 Pedir código por WhatsApp",
-              color = Color.White,
-              fontSize = 14.5.sp,
-              fontWeight = FontWeight.Black,
-            )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text("Pegar", color = HealingGreenDarkStart, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+              }
+
+              Button(
+                onClick = { onRedeemCode(packCodeInput) },
+                enabled = packCodeInput.trim().length >= 16,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+              ) {
+                Text("Activar", color = MoonGold, fontWeight = FontWeight.Black, fontSize = 12.sp)
+              }
+
+              OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+              ) {
+                Text("Cerrar", color = Color(0xFF4B5563), fontWeight = FontWeight.Bold, fontSize = 12.sp)
+              }
+            }
           }
         }
-      }
-
-      // Activation Code Input Card
-      Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        color = Color.White,
-      ) {
-        Column(
-          modifier = Modifier.padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+      } else {
+        // --- TAB 1: Activación de Funcionamiento / Licencia PRO ---
+        // Plan Picker + WhatsApp Card
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = Color.White,
         ) {
-          Text(
-            text = "2. Ingresa tu código de activación",
-            fontSize = 15.sp,
-            fontWeight = FontWeight.Black,
-            color = Color(0xFF111111),
-          )
-
-          OutlinedTextField(
-            value = codeInput,
-            onValueChange = {
-              codeInput = it.uppercase()
-              onClearFeedback()
-            },
-            modifier = Modifier.fillMaxWidth().testTag("input_codigo_activacion"),
-            label = { Text("Código recibido por WhatsApp") },
-            placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
-            singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color(0xFF111111),
-                unfocusedTextColor = Color(0xFF111111),
-                focusedBorderColor = HealingGreenDarkStart,
-                unfocusedBorderColor = Color(0xFFCCCCCC),
-              ),
-          )
-
-          Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
-            OutlinedButton(
-              onClick = {
-                val clip = clipboardManager.getText()?.text?.trim().orEmpty()
-                if (clip.isNotEmpty()) {
-                  codeInput = clip.uppercase()
-                  onClearFeedback()
-                }
-              },
-              modifier = Modifier.weight(0.7f).height(48.dp).testTag("btn_pegar_codigo"),
-              shape = RoundedCornerShape(12.dp),
-              border = BorderStroke(1.dp, HealingGreenDarkStart),
+            Text(
+              text = "1. Elige tu plan y pide tu código",
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Black,
+              color = Color(0xFF111111),
+            )
+
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.ContentPaste,
-                contentDescription = null,
-                tint = HealingGreenDarkStart,
-                modifier = Modifier.size(18.dp),
+              PlanOptionBox(
+                modifier = Modifier.weight(1f),
+                title = "Plan Básico",
+                desc = "10 tratamientos rápidos + Chakras + luz + binaural/8D + música + Tuta Killa (sin IA ni grabar voz)",
+                selected = selectedPlan == LicensePlan.BASIC,
+                accentColor = HealingGreenDarkEnd,
+                testTag = "plan_opt_basico",
+                onClick = { selectedPlan = LicensePlan.BASIC },
               )
-              Spacer(modifier = Modifier.width(5.dp))
-              Text(
-                text = "Pegar",
-                color = HealingGreenDarkStart,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
+              PlanOptionBox(
+                modifier = Modifier.weight(1f),
+                title = "👑 Plan PRO",
+                desc = "Todo incluido + Asistente Terapéutico IA + grabar tu propia voz en mantras y mejoras",
+                selected = selectedPlan == LicensePlan.PRO,
+                accentColor = SuccessEmerald,
+                testTag = "plan_opt_pro",
+                onClick = { selectedPlan = LicensePlan.PRO },
               )
             }
 
-            Button(
-              onClick = { onActivateCode(codeInput) },
-              enabled = codeInput.trim().length >= 16,
-              modifier = Modifier.weight(1.3f).height(48.dp).testTag("btn_activar_codigo"),
-              shape = RoundedCornerShape(12.dp),
-              colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+            FlowRow(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(6.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-              Icon(
-                imageVector = Icons.Rounded.LockOpen,
-                contentDescription = null,
-                tint = MoonGold,
-                modifier = Modifier.size(18.dp),
-              )
-              Spacer(modifier = Modifier.width(6.dp))
+              durationOptions.forEach { dur ->
+                val isSelected = selectedDuration == dur
+                Surface(
+                  modifier =
+                    Modifier
+                      .clip(CircleShape)
+                      .clickable { selectedDuration = dur },
+                  shape = CircleShape,
+                  color = if (isSelected) DeepNightCard else Color(0xFFF3F4F6),
+                  border =
+                    if (isSelected) BorderStroke(1.5.dp, MoonGoldWarm)
+                    else BorderStroke(1.dp, Color(0xFFD1D5DB)),
+                ) {
+                  Text(
+                    text = dur.label,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (isSelected) MoonGold else Color(0xFF374151),
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                  )
+                }
+              }
+            }
+
+            Button(
+              onClick = {
+                val msg =
+                  "Hola, quiero activar INTI CHAKRAS.\n" +
+                    "• Código de teléfono: ${licenseStatus.deviceCode}\n" +
+                    "• Plan elegido: ${selectedPlan.displayName}\n" +
+                    "• Tiempo: ${selectedDuration.label}\n" +
+                    "Por favor envíame los datos para transferencia."
+                val waUri =
+                  Uri.parse(
+                    "https://wa.me/${LicenseManager.WHATSAPP_NUMBER_INTL}?text=${Uri.encode(msg)}"
+                  )
+                context.startActivity(Intent(Intent.ACTION_VIEW, waUri))
+              },
+              modifier = Modifier.fillMaxWidth().height(50.dp).testTag("btn_pedir_whatsapp"),
+              shape = RoundedCornerShape(12.dp),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF16A34A)),
+            ) {
               Text(
-                text = "ACTIVAR",
+                text = "📲 Pedir código por WhatsApp",
                 color = Color.White,
-                fontSize = 14.sp,
+                fontSize = 14.5.sp,
                 fontWeight = FontWeight.Black,
               )
             }
           }
+        }
 
-          activationFeedback?.let { (success, msg) ->
-            Surface(
-              modifier = Modifier.fillMaxWidth(),
-              shape = RoundedCornerShape(10.dp),
-              color = if (success) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-              border =
-                BorderStroke(
-                  1.dp,
-                  if (success) SuccessEmerald else RecordCoral,
+        // Activation Code Input Card
+        Surface(
+          modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(18.dp),
+          color = Color.White,
+        ) {
+          Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              text = "2. Ingresa tu código de activación",
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Black,
+              color = Color(0xFF111111),
+            )
+
+            OutlinedTextField(
+              value = codeInput,
+              onValueChange = {
+                codeInput = it.uppercase()
+                onClearFeedback()
+              },
+              modifier = Modifier.fillMaxWidth().testTag("input_codigo_activacion"),
+              placeholder = { Text("XXXX-XXXX-XXXX-XXXX") },
+              singleLine = true,
+              colors =
+                OutlinedTextFieldDefaults.colors(
+                  focusedTextColor = Color(0xFF111111),
+                  unfocusedTextColor = Color(0xFF111111),
+                  focusedBorderColor = HealingGreenDarkStart,
+                  unfocusedBorderColor = Color(0xFFCCCCCC),
                 ),
+            )
+
+            // 3 clean action buttons: Pegar, Activar, Cerrar
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-              Text(
-                text = msg,
-                color = if (success) Color(0xFF14532D) else Color(0xFF7F1D1D),
-                fontSize = 12.5.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(10.dp),
-              )
+              OutlinedButton(
+                onClick = {
+                  val clip = clipboardManager.getText()?.text?.trim().orEmpty()
+                  if (clip.isNotEmpty()) {
+                    codeInput = clip.uppercase()
+                    onClearFeedback()
+                  }
+                },
+                modifier = Modifier.weight(1f).height(48.dp).testTag("btn_pegar_codigo"),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, HealingGreenDarkStart),
+              ) {
+                Icon(
+                  imageVector = Icons.Rounded.ContentPaste,
+                  contentDescription = null,
+                  tint = HealingGreenDarkStart,
+                  modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                  text = "Pegar",
+                  color = HealingGreenDarkStart,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+
+              Button(
+                onClick = { onActivateCode(codeInput) },
+                enabled = codeInput.trim().length >= 16,
+                modifier = Modifier.weight(1f).height(48.dp).testTag("btn_activar_codigo"),
+                shape = RoundedCornerShape(10.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+              ) {
+                Text(
+                  text = "Activar",
+                  color = MoonGold,
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Black,
+                )
+              }
+
+              OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.weight(1f).height(48.dp),
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+              ) {
+                Text(
+                  text = "Cerrar",
+                  color = Color(0xFF4B5563),
+                  fontSize = 12.sp,
+                  fontWeight = FontWeight.Bold,
+                )
+              }
+            }
+
+            activationFeedback?.let { (success, msg) ->
+              Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(10.dp),
+                color = if (success) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                border =
+                  BorderStroke(
+                    1.dp,
+                    if (success) SuccessEmerald else RecordCoral,
+                  ),
+              ) {
+                Text(
+                  text = msg,
+                  color = if (success) Color(0xFF14532D) else Color(0xFF7F1D1D),
+                  fontSize = 12.5.sp,
+                  fontWeight = FontWeight.Bold,
+                  modifier = Modifier.padding(10.dp),
+                )
+              }
             }
           }
         }
@@ -821,20 +1037,6 @@ fun LicenseScreen(
         TextButton(onClick = { showSurveyDialog = false }) {
           Text("Cancelar", color = MoonGoldWarm)
         }
-      },
-    )
-  }
-
-  if (showRechargeDialog) {
-    PackRechargeDialog(
-      deviceCode = deviceCode,
-      currentCredits = therapistCreditsRemaining,
-      feedback = packFeedback,
-      onRedeemCode = onRedeemCode,
-      onClearFeedback = onClearPackFeedback,
-      onDismiss = {
-        onClearPackFeedback()
-        showRechargeDialog = false
       },
     )
   }
