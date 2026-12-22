@@ -194,6 +194,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         PortadaScreen(
           licenseStatus = licenseStatus,
           therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
+          totalAcquiredTreatments = therapistPackSummary.totalAcquiredTreatments,
           savedClientsCount = clients.size,
           hasWelcomeAudio = treatmentAudioState.hasWelcomeAudio,
           hasClosingAudio = treatmentAudioState.hasClosingAudio,
@@ -745,20 +746,18 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
         LicenseScreen(
           licenseStatus = licenseStatus,
           therapistCreditsRemaining = therapistPackSummary.creditsRemaining,
+          deviceCode = licenseStatus.deviceCode,
+          packFeedback = packRechargeFeedback,
           activationFeedback = activationFeedback,
           updateResult = updateResult,
           initialSelectedPlan = initialLicensePlan,
           onActivateCode = { viewModel.activateLicenseCode(it) },
           onCheckUpdates = { viewModel.checkForUpdates() },
           onClearFeedback = { viewModel.clearActivationFeedback() },
+          onRedeemCode = { viewModel.redeemPackCode(it) },
+          onClearPackFeedback = { viewModel.clearPackRechargeFeedback() },
           onOpenPackRecharge = {
             viewModel.refreshLicenseStatus()
-            if (viewModel.licenseStatus.value.canUseAiAssistant) {
-              viewModel.clearPatientPlanDraftSelection()
-              navController.navigate(TutaKillaRoutes.PATIENT_PLAN_GENERATOR)
-            } else {
-              viewModel.notifyPatientPlanProRequired()
-            }
           },
           onBack = {
             viewModel.clearActivationFeedback()

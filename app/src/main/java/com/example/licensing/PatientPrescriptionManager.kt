@@ -48,6 +48,7 @@ class PatientPrescriptionManager(private val context: Context) {
     private const val KEY_THERAPIST_NAME = "therapist_name"
     private const val KEY_THERAPIST_WA = "therapist_whatsapp"
     private const val KEY_CREDITS_REMAINING = "credits_remaining"
+    private const val KEY_TOTAL_ACQUIRED_TREATMENTS = "total_acquired_treatments"
     private const val KEY_TOTAL_SENT = "total_sent"
     private const val KEY_COURTESY_GRANTED = "courtesy_granted"
     private const val KEY_REDEEMED_PACK_CODES = "redeemed_pack_codes"
@@ -70,10 +71,12 @@ class PatientPrescriptionManager(private val context: Context) {
     restoreTherapistBackupIfMissing()
     if (canUseProFeatures && !prefs.getBoolean(KEY_COURTESY_GRANTED, false)) {
       val current = prefs.getInt(KEY_CREDITS_REMAINING, 0)
+      val totalAcquired = prefs.getInt(KEY_TOTAL_ACQUIRED_TREATMENTS, current)
       prefs
         .edit()
         .putBoolean(KEY_COURTESY_GRANTED, true)
         .putInt(KEY_CREDITS_REMAINING, current + INITIAL_COURTESY_SENDS)
+        .putInt(KEY_TOTAL_ACQUIRED_TREATMENTS, totalAcquired + INITIAL_COURTESY_SENDS)
         .apply()
       persistTherapistBackup()
     }
@@ -81,13 +84,16 @@ class PatientPrescriptionManager(private val context: Context) {
 
   fun currentTherapistSummary(canUseProFeatures: Boolean): TherapistPackSummary {
     ensureCourtesyGrantIfEligible(canUseProFeatures)
+    val creditsRem = prefs.getInt(KEY_CREDITS_REMAINING, 0).coerceAtLeast(0)
+    val totalAcq = prefs.getInt(KEY_TOTAL_ACQUIRED_TREATMENTS, creditsRem).coerceAtLeast(creditsRem)
     return TherapistPackSummary(
       therapistName =
         prefs.getString(KEY_THERAPIST_NAME, null)?.takeIf { it.isNotBlank() }
           ?: "Centro Naturopático",
       therapistWhatsapp =
         prefs.getString(KEY_THERAPIST_WA, null)?.takeIf { it.isNotBlank() } ?: "",
-      creditsRemaining = prefs.getInt(KEY_CREDITS_REMAINING, 0).coerceAtLeast(0),
+      creditsRemaining = creditsRem,
+      totalAcquiredTreatments = totalAcq,
       totalSentCount = prefs.getInt(KEY_TOTAL_SENT, 0).coerceAtLeast(0),
       courtesyGranted = prefs.getBoolean(KEY_COURTESY_GRANTED, false),
       history = loadHistory(),
@@ -134,10 +140,13 @@ class PatientPrescriptionManager(private val context: Context) {
         }
         val oldBal = prefs.getInt(KEY_CREDITS_REMAINING, 0).coerceAtLeast(0)
         val newBal = oldBal + payload.pack.treatmentsCount
+        val oldTotal = prefs.getInt(KEY_TOTAL_ACQUIRED_TREATMENTS, oldBal).coerceAtLeast(oldBal)
+        val newTotal = oldTotal + payload.pack.treatmentsCount
         redeemed.add(token)
         prefs
           .edit()
           .putInt(KEY_CREDITS_REMAINING, newBal)
+          .putInt(KEY_TOTAL_ACQUIRED_TREATMENTS, newTotal)
           .putStringSet(KEY_REDEEMED_PACK_CODES, redeemed)
           .apply()
         persistTherapistBackup()

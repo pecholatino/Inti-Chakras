@@ -71,6 +71,7 @@ import com.example.licensing.LicensePlan
 import com.example.licensing.LicenseStatus
 import com.example.licensing.UpdateCheckResult
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.components.PackRechargeDialog
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
@@ -86,12 +87,16 @@ import com.example.ui.theme.SuccessEmerald
 fun LicenseScreen(
   licenseStatus: LicenseStatus,
   therapistCreditsRemaining: Int = 0,
+  deviceCode: String = "",
+  packFeedback: Pair<Boolean, String>? = null,
   activationFeedback: Pair<Boolean, String>?,
   updateResult: UpdateCheckResult,
   initialSelectedPlan: LicensePlan = LicensePlan.PRO,
   onActivateCode: (String) -> Unit,
   onCheckUpdates: () -> Unit,
   onClearFeedback: () -> Unit,
+  onRedeemCode: (String) -> Unit = {},
+  onClearPackFeedback: () -> Unit = {},
   onOpenPackRecharge: (() -> Unit)? = null,
   onBack: () -> Unit,
 ) {
@@ -105,6 +110,7 @@ fun LicenseScreen(
   var codeInput by remember { mutableStateOf("") }
   var copiedDeviceId by remember { mutableStateOf(false) }
   var showSurveyDialog by remember { mutableStateOf(false) }
+  var showRechargeDialog by remember { mutableStateOf(false) }
   var surveyStars by remember { mutableStateOf(5) }
   var surveySession by remember { mutableStateOf("🌈 7 Chakras / Solfeggio") }
   var surveyComment by remember { mutableStateOf("") }
@@ -315,7 +321,10 @@ fun LicenseScreen(
               .fillMaxWidth()
               .minimumInteractiveComponentSize()
               .clip(RoundedCornerShape(16.dp))
-              .clickable(onClick = onOpenPackRecharge)
+              .clickable {
+                showRechargeDialog = true
+                onOpenPackRecharge?.invoke()
+              }
               .testTag("card_licencia_recargar_pack"),
           shape = RoundedCornerShape(16.dp),
           color = Color(0xFF102A26),
@@ -812,6 +821,20 @@ fun LicenseScreen(
         TextButton(onClick = { showSurveyDialog = false }) {
           Text("Cancelar", color = MoonGoldWarm)
         }
+      },
+    )
+  }
+
+  if (showRechargeDialog) {
+    PackRechargeDialog(
+      deviceCode = deviceCode,
+      currentCredits = therapistCreditsRemaining,
+      feedback = packFeedback,
+      onRedeemCode = onRedeemCode,
+      onClearFeedback = onClearPackFeedback,
+      onDismiss = {
+        onClearPackFeedback()
+        showRechargeDialog = false
       },
     )
   }

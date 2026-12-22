@@ -142,6 +142,7 @@ data class TherapistPackSummary(
   val therapistName: String,
   val therapistWhatsapp: String,
   val creditsRemaining: Int,
+  val totalAcquiredTreatments: Int,
   val totalSentCount: Int,
   val courtesyGranted: Boolean,
   val history: List<GeneratedPrescriptionRecord>,

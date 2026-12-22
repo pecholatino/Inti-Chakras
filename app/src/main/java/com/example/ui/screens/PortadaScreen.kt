@@ -68,6 +68,7 @@ import com.example.ui.theme.SuccessEmerald
 fun PortadaScreen(
   licenseStatus: LicenseStatus,
   therapistCreditsRemaining: Int,
+  totalAcquiredTreatments: Int = 0,
   savedClientsCount: Int = 0,
   hasWelcomeAudio: Boolean = false,
   hasClosingAudio: Boolean = false,
@@ -386,6 +387,16 @@ fun PortadaScreen(
               color =
                 if (licenseStatus.tier == EffectiveTier.EXPIRED) Color(0xFFFFD5DC)
                 else licenseAccent,
+              textAlign = TextAlign.Center,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+              text = "Quedan $therapistCreditsRemaining tratamientos de $totalAcquiredTreatments adquiridos",
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              color = CreamText.copy(alpha = 0.95f),
               textAlign = TextAlign.Center,
               maxLines = 1,
               softWrap = false,
