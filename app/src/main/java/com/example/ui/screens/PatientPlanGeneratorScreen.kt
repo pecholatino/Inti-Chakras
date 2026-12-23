@@ -270,7 +270,7 @@ fun PatientPlanGeneratorScreen(
               horizontalArrangement = Arrangement.Center,
             ) {
               Text(
-                text = "🌿 Saldo: ${packSummary.creditsRemaining} guías · + Recargar",
+                text = "🌿 Saldo: ${packSummary.creditsRemaining} usuarios · + Recargar",
                 color =
                   if (packSummary.creditsRemaining > 0) Color(0xFFA7F3D0)
                   else Color(0xFFFFD5DC),
@@ -395,7 +395,7 @@ fun PatientPlanGeneratorScreen(
             verticalArrangement = Arrangement.spacedBy(6.dp),
           ) {
             Text(
-              text = "🌿 CREAR GUÍA DIARIA PARA CONSULTANTE",
+              text = "🌿 CREAR PLAN DIARIO PARA USUARIO",
               color = HealingGreenText,
               fontSize = 14.sp,
               fontWeight = FontWeight.Black,
@@ -601,7 +601,7 @@ fun PatientPlanGeneratorScreen(
             DarkField(
               value = title,
               onValueChange = { title = it },
-              label = "Nombre de la guía diaria para el consultante",
+              label = "Nombre del plan diario para el usuario",
               placeholder = "Ej. Alivio de Estrés y Calma 528 Hz",
               testTag = "input_rx_titulo",
             )
@@ -685,7 +685,7 @@ fun PatientPlanGeneratorScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
             Text(
-              text = "2. CANTIDAD DE SESIONES DE LA GUÍA DIARIA",
+              text = "2. CANTIDAD DE SESIONES DEL PLAN DIARIO",
               color = MoonGold,
               fontSize = 12.sp,
               fontWeight = FontWeight.Black,
@@ -902,7 +902,7 @@ fun PatientPlanGeneratorScreen(
           Text(
             text =
               if (packSummary.creditsRemaining > 0) {
-                "GENERAR GUÍA QR (-1 envío)"
+                "GENERAR QR DE USUARIO (-1 envío)"
               } else {
                 "RECARGAR PACK PARA ENVIAR"
               },
@@ -932,7 +932,7 @@ fun PatientPlanGeneratorScreen(
               verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(
-                text = "📋 GUÍAS DIARIAS RECIENTES (Reabrir gratis)",
+                text = "📋 PLANES DE USUARIOS RECIENTES (Reabrir gratis)",
                 color = MoonGoldWarm,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Black,
@@ -1084,7 +1084,7 @@ fun PatientPlanGeneratorScreen(
       title = { Text("⚠️ Alerta de luz / epilepsia", fontWeight = FontWeight.Black) },
       text = {
         Text(
-          "La ficha de «${selectedClient.fullName}» indica sensibilidad a luces parpadeantes o epilepsia.\n\nAsegúrate de indicar que realice la sesión con los ojos cerrados o únicamente escuchando el audio suave. ¿Deseas generar la guía QR de todos modos?"
+          "La ficha de «${selectedClient.fullName}» indica sensibilidad a luces parpadeantes o epilepsia.\n\nAsegúrate de indicar que realice la sesión con los ojos cerrados o únicamente escuchando el audio suave. ¿Deseas generar el QR de usuario de todos modos?"
         )
       },
       confirmButton = {
@@ -1134,7 +1134,7 @@ fun PatientPlanGeneratorScreen(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Text(
-            text = "✅ GUÍA DIARIA LISTA PARA EL CONSULTANTE",
+            text = "✅ PLAN DIARIO LISTO PARA EL USUARIO",
             color = Color(0xFF111111),
             fontSize = 15.5.sp,
             fontWeight = FontWeight.Black,
@@ -1275,7 +1275,7 @@ fun PatientPlanGeneratorScreen(
         }
       val shareMsg =
         buildString {
-          appendLine("☀️ *INTI CHAKRAS — Tu Guía Diaria Personalizada*")
+          appendLine("☀️ *INTI CHAKRAS — Tu Plan Diario Personalizado*")
           appendLine()
           appendLine("• *Terapeuta:* $pTherapist")
           appendLine("• *Consultante:* $recipientName")
@@ -1296,7 +1296,7 @@ fun PatientPlanGeneratorScreen(
             appendLine("• *Contacto terapeuta:* ${therapistWhatsapp.trim()}")
           }
           appendLine()
-          appendLine("📲 Guarda este mensaje o copia el código de abajo para activar tu guía diaria en *INTI CHAKRAS*:")
+          appendLine("📲 Guarda este mensaje o copia el código de abajo para activar tu plan diario en *INTI CHAKRAS*:")
           appendLine()
           append(latestIssuedCode)
         }
@@ -1314,7 +1314,7 @@ fun PatientPlanGeneratorScreen(
             Text(
               text =
                 if (hasValidPhone) {
-                  "¿Abrir el chat de WhatsApp de «$recipientName» con la guía lista para enviar?"
+                  "¿Abrir el chat de WhatsApp de «$recipientName» con el plan listo para enviar?"
                 } else {
                   "Confirma el número de WhatsApp de «$recipientName» con código de país (ej. 593991234567) o usa «Otras apps»."
                 },
@@ -1356,7 +1356,7 @@ fun PatientPlanGeneratorScreen(
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, shareMsg)
                   }
-                context.startActivity(Intent.createChooser(intent, "Enviar Guía al Consultante"))
+                context.startActivity(Intent.createChooser(intent, "Enviar Plan al Usuario"))
               },
               modifier = Modifier.align(Alignment.Start).heightIn(min = 48.dp).testTag("btn_rx_share_other_apps"),
             ) {
@@ -1391,7 +1391,7 @@ fun PatientPlanGeneratorScreen(
                       putExtra(Intent.EXTRA_TEXT, shareMsg)
                     }
                   context.startActivity(
-                    Intent.createChooser(fallbackIntent, "Enviar Guía al Consultante")
+                    Intent.createChooser(fallbackIntent, "Enviar Plan al Usuario")
                   )
                 }
             },

@@ -15,7 +15,7 @@ enum class PackOption(val code: Int, val treatmentsCount: Int, val label: String
   PACK_25(3, 25, "25 tratamientos (Pack Consulta)"),
   PACK_50(4, 50, "50 tratamientos (Pack Centro)"),
   PACK_100(5, 100, "100 tratamientos (Pack Avanzado)"),
-  PACK_150(6, 150, "150 guías (Pack Centro Holístico)");
+  PACK_150(6, 150, "150 usuarios (Pack Centro Holístico)");
 
   companion object {
     fun fromCode(code: Int): PackOption? = entries.firstOrNull { it.code == code }

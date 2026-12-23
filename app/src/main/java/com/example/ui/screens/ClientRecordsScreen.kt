@@ -223,7 +223,7 @@ fun ClientRecordsScreen(
                 )
                 Text(
                   text =
-                    "Guarda datos básicos, cédula o teléfono, alertas de luz/sonido e historial de guías QR enviadas. Todo queda guardado solo en este teléfono.",
+                    "Guarda datos básicos, cédula o teléfono, alertas de luz/sonido e historial de QR de usuarios enviados. Todo queda guardado solo en este teléfono.",
                   color = HealingGreenText.copy(alpha = 0.92f),
                   fontSize = 11.5.sp,
                   lineHeight = 16.sp,
@@ -696,7 +696,7 @@ private fun ClientDetailView(
           }
           if (client.lightSensitivityEpilepsy) {
             Text(
-              text = "Se mostrará alerta automática antes de generar guías QR con luz.",
+              text = "Se mostrará alerta automática antes de generar QR de usuario con luz.",
               color = Color(0xFFFFB4AB),
               fontSize = 11.sp,
               fontWeight = FontWeight.SemiBold,
@@ -739,8 +739,8 @@ private fun ClientDetailView(
           Spacer(modifier = Modifier.width(8.dp))
           Text(
             text =
-              if (canSendToPatient) "Enviar guía QR a este consultante"
-              else "Enviar guía QR (requiere Plan PRO)",
+              if (canSendToPatient) "Enviar plan QR a este usuario"
+              else "Enviar plan QR (requiere Plan PRO)",
             color = HealingGreenText,
             fontSize = 14.sp,
             fontWeight = FontWeight.Black,
@@ -810,7 +810,7 @@ private fun ClientDetailView(
           if (client.history.isEmpty()) {
             Text(
               text =
-                "Aún no hay guías QR ni notas en el historial. Cada guía QR que envíes se registrará aquí automáticamente.",
+                "Aún no hay QR de usuarios ni notas en el historial. Cada QR que envíes se registrará aquí automáticamente.",
               color = MutedLavender,
               fontSize = 11.5.sp,
               lineHeight = 16.sp,
@@ -956,7 +956,7 @@ private fun ClientEditorView(
             )
             Text(
               text =
-                "ALERTA DE SEGURIDAD: Sensibilidad a luces parpadeantes o epilepsia marcada. Se mostrará un aviso automático al enviar guías QR.",
+                "ALERTA DE SEGURIDAD: Sensibilidad a luces parpadeantes o epilepsia marcada. Se mostrará un aviso automático al enviar QR de usuario.",
               color = Color.White,
               fontSize = 11.5.sp,
               fontWeight = FontWeight.Bold,

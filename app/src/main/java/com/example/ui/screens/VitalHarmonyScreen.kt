@@ -805,7 +805,7 @@ fun VitalHarmonyScreen(
             textAlign = TextAlign.Center,
           )
           Text(
-            text = "Prepara la guía diaria digital con el número de sesiones para casa",
+            text = "Prepara el plan diario de usuario con el número de sesiones para casa",
             color = HealingGreenText.copy(alpha = 0.90f),
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,

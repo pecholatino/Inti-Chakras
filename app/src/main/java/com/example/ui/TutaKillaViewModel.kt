@@ -2467,7 +2467,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             if (updated.dosesRemaining > 0) {
               "✅ ¡Sesión completada! Quedan ${updated.dosesRemaining} de ${updated.prescription.totalDoses}."
             } else {
-              "🎉 ¡Completaste todas las sesiones de tu guía diaria!"
+              "🎉 ¡Completaste todas las sesiones de tu plan diario!"
             }
         }
       } else {
@@ -2828,7 +2828,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun notifyPatientPlanProRequired() {
-    _userBanner.value = "👑 Enviar guías diarias por QR a consultantes es exclusivo del Plan PRO."
+    _userBanner.value = "👑 Enviar planes diarios por QR a usuarios es exclusivo del Plan PRO."
   }
 
   fun refreshClients() {
@@ -3063,7 +3063,7 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
         _selectedClientForPlan.value = null
         _selectedPrescriptionSource.value = null
         _userBanner.value =
-          "✅ Guía QR generada (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"
+          "✅ QR de usuario generado (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"
       }
       is IssuePrescriptionResult.InsufficientCredits -> {
         _packRechargeFeedback.value = false to res.message

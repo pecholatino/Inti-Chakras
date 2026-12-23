@@ -75,9 +75,9 @@ fun PackRechargeDialog(
     titleContentColor = Color(0xFF111111),
     title = {
       Column {
-        Text("🌿 Recargar Pack de Guías", fontWeight = FontWeight.Black, fontSize = 17.sp)
+        Text("Adquirir packs para usuarios", fontWeight = FontWeight.Black, fontSize = 17.sp)
         Text(
-          text = "Saldo actual: $currentCredits guías • ID: $deviceCode",
+          text = "Saldo actual: $currentCredits usuarios • ID: $deviceCode",
           color = Color(0xFF4B5563),
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
@@ -134,7 +134,7 @@ fun PackRechargeDialog(
         Button(
           onClick = {
             val msg =
-              "Hola, quiero recargar un *Pack de Guías para Consultantes* en INTI CHAKRAS.\n" +
+              "Hola, quiero adquirir un *Pack para usuarios* en INTI CHAKRAS.\n" +
                 "• Mi código de teléfono: $deviceCode\n" +
                 "• Pack elegido: ${selectedPack.label}\n" +
                 "Por favor envíame los datos para activar la recarga."

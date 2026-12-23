@@ -179,7 +179,7 @@ class LicenseManager(private val context: Context) {
       }
       LicenseCrypto.VerifyOutcome.IsPackCodeInstead -> {
         return ActivationResult.Rejected(
-          "Este código corresponde a un Pack de Guías para Consultantes. Ingrésalo en «Enviar a Consultante → Recargar Pack»."
+          "Este código corresponde a un Pack para usuarios. Ingrésalo en «Adquirir planes → Adquirir packs para usuarios»."
         )
       }
       LicenseCrypto.VerifyOutcome.WrongDeviceOrTampered -> {

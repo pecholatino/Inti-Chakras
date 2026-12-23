@@ -260,7 +260,7 @@ fun PortadaScreen(
                 else "SOLO PRO",
               badgeColor = if (canUseAi) MoonGold else RecordCoral,
               title = "ENVIAR A CONSULTANTE",
-              subtitle = "Crear guía diaria QR",
+              subtitle = "Crear plan diario usuario QR",
               accentColor = Color(0xFF38BDF8),
               testTag = "card_enviar_paciente",
               isLastVisited = lastVisitedTag == "card_enviar_paciente",

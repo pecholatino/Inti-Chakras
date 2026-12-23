@@ -416,7 +416,7 @@ fun SessionSelectScreen(
           ) {
             Text(
               text =
-                if (canSendToPatient) "📲 Enviar Guía Diaria a Consultante (QR)"
+                if (canSendToPatient) "📲 Enviar Plan Diario a Usuario (QR)"
                 else "🔒 Enviar a Consultante por QR (Plan PRO)",
               color = HealingGreenText,
               fontSize = 13.5.sp,
