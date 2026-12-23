@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -646,8 +647,9 @@ private fun ProtocolSuggestionCard(
 
       Button(
         onClick = onApplyProtocol,
-        modifier = Modifier.fillMaxWidth().height(48.dp).testTag("btn_ai_apply_protocol"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_ai_apply_protocol"),
         shape = RoundedCornerShape(12.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         colors =
           ButtonDefaults.buttonColors(
             containerColor = MoonGold,
@@ -659,12 +661,14 @@ private fun ProtocolSuggestionCard(
           contentDescription = null,
           modifier = Modifier.size(18.dp),
         )
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(8.dp))
         Text(
-          text = "✨ Cargar parámetros para revisar →",
-          fontSize = 13.sp,
+          text = "Cargar parámetros para revisar →",
+          fontSize = 12.5.sp,
+          lineHeight = 16.sp,
           fontWeight = FontWeight.Black,
           textAlign = TextAlign.Center,
+          maxLines = 2,
         )
       }
     }

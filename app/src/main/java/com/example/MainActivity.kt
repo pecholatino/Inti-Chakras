@@ -357,7 +357,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           },
           onBackToPortada = {
             viewModel.stopIntroVoice()
-            navController.popBackStack(TutaKillaRoutes.PORTADA, inclusive = false)
+            navController.popBackStack()
           },
         )
       }
@@ -797,7 +797,6 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
                   RecommendedProgramType.TUTA_KILLA -> TutaKillaRoutes.SESSION_SELECT
                 }
               navController.navigate(destRoute) {
-                popUpTo(TutaKillaRoutes.THERAPIST_ASSISTANT) { inclusive = true }
                 launchSingleTop = true
               }
             }
@@ -888,7 +887,7 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onClearPackFeedback = { viewModel.clearPackRechargeFeedback() },
           onSelectHistoryRecord = { record -> viewModel.selectIssuedHistoryRecord(record) },
           onClearIssuedModal = {
-            viewModel.clearIssuedPrescriptionModal()
+            viewModel.clearIssuedPrescriptionModal(clearSelection = false)
             navController.popBackStack()
           },
           onBack = {

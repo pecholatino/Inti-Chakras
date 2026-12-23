@@ -3104,13 +3104,13 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
     _latestIssuedClientSafetyNote.value = buildClientSafetyNote(matchedClient)
   }
 
-  fun clearIssuedPrescriptionModal() {
+  fun clearIssuedPrescriptionModal(clearSelection: Boolean = true) {
     val hadIssuedCode = _latestIssuedCode.value != null
     _latestIssuedCode.value = null
     _latestIssuedRecord.value = null
     _latestIssuedClientPhone.value = ""
     _latestIssuedClientSafetyNote.value = ""
-    if (hadIssuedCode) {
+    if (clearSelection && hadIssuedCode) {
       _selectedClientForPlan.value = null
       _selectedPrescriptionSource.value = null
     }

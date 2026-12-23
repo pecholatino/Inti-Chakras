@@ -697,28 +697,18 @@ fun PatientPlanGeneratorScreen(
               Surface(
                 modifier = Modifier.weight(1f, fill = false),
                 shape = RoundedCornerShape(12.dp),
-                color = lerp(NightIndigoBg, MoonGold.copy(alpha = 0.24f), sessionsFlash),
-                border =
-                  BorderStroke(
-                    if (totalDoses > 0) 1.6.dp else 1.dp,
-                    lerp(MoonGold.copy(alpha = 0.4f), MoonGold, sessionsFlash),
-                  ),
+                color = NightIndigoBg,
+                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
               ) {
-                Row(
+                Text(
+                  text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
+                  color = MoonGold,
+                  fontSize = 16.sp,
+                  fontWeight = FontWeight.Black,
+                  maxLines = 1,
+                  softWrap = false,
                   modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                  verticalAlignment = Alignment.CenterVertically,
-                  horizontalArrangement = Arrangement.spacedBy(6.dp),
-                ) {
-                  FlashingActiveDot(color = MoonGold, flash = sessionsFlash, size = 7.dp)
-                  Text(
-                    text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
-                    color = MoonGold,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false,
-                  )
-                }
+                )
               }
 
               Spacer(modifier = Modifier.width(8.dp))

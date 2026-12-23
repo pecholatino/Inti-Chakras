@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -602,7 +603,7 @@ fun LicenseScreen(
 
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 OutlinedButton(
                   onClick = {
@@ -612,17 +613,18 @@ fun LicenseScreen(
                       onClearPackFeedback()
                     }
                   },
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_pegar_codigo_pack"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_pegar_codigo_pack"),
                   shape = RoundedCornerShape(10.dp),
-                  border = BorderStroke(1.dp, HealingGreenDarkStart),
+                  border = BorderStroke(1.2.dp, HealingGreenDarkStart),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.ContentPaste,
                     contentDescription = null,
                     tint = HealingGreenDarkStart,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(14.dp),
                   )
-                  Spacer(modifier = Modifier.width(4.dp))
+                  Spacer(modifier = Modifier.width(3.dp))
                   Text(
                     text = "Pegar",
                     color = HealingGreenDarkStart,
@@ -636,13 +638,19 @@ fun LicenseScreen(
                 Button(
                   onClick = { onRedeemCode(packCodeInput) },
                   enabled = packCodeInput.trim().length >= 16,
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_activar_codigo_pack"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_activar_codigo_pack"),
                   shape = RoundedCornerShape(10.dp),
-                  colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                  colors =
+                    ButtonDefaults.buttonColors(
+                      containerColor = HealingGreenDarkStart,
+                      contentColor = Color.White,
+                      disabledContainerColor = Color(0xFFE5E7EB),
+                      disabledContentColor = Color(0xFF4B5563),
+                    ),
                 ) {
                   Text(
                     text = "Activar",
-                    color = MoonGold,
                     fontWeight = FontWeight.Black,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -652,13 +660,14 @@ fun LicenseScreen(
 
                 OutlinedButton(
                   onClick = handleBack,
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_cerrar_codigo_pack"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_cerrar_codigo_pack"),
                   shape = RoundedCornerShape(10.dp),
-                  border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                  border = BorderStroke(1.2.dp, Color(0xFF9CA3AF)),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 ) {
                   Text(
                     text = "Cerrar",
-                    color = Color(0xFF4B5563),
+                    color = Color(0xFF374151),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp,
                     maxLines = 1,
@@ -815,7 +824,7 @@ fun LicenseScreen(
 
               Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 OutlinedButton(
                   onClick = {
@@ -825,17 +834,18 @@ fun LicenseScreen(
                       onClearFeedback()
                     }
                   },
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_pegar_codigo"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_pegar_codigo"),
                   shape = RoundedCornerShape(10.dp),
-                  border = BorderStroke(1.dp, HealingGreenDarkStart),
+                  border = BorderStroke(1.2.dp, HealingGreenDarkStart),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 ) {
                   Icon(
                     imageVector = Icons.Rounded.ContentPaste,
                     contentDescription = null,
                     tint = HealingGreenDarkStart,
-                    modifier = Modifier.size(16.dp),
+                    modifier = Modifier.size(14.dp),
                   )
-                  Spacer(modifier = Modifier.width(4.dp))
+                  Spacer(modifier = Modifier.width(3.dp))
                   Text(
                     text = "Pegar",
                     color = HealingGreenDarkStart,
@@ -849,13 +859,19 @@ fun LicenseScreen(
                 Button(
                   onClick = { onActivateCode(codeInput) },
                   enabled = codeInput.trim().length >= 16,
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_activar_codigo"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_activar_codigo"),
                   shape = RoundedCornerShape(10.dp),
-                  colors = ButtonDefaults.buttonColors(containerColor = DeepNightCard),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
+                  colors =
+                    ButtonDefaults.buttonColors(
+                      containerColor = HealingGreenDarkStart,
+                      contentColor = Color.White,
+                      disabledContainerColor = Color(0xFFE5E7EB),
+                      disabledContentColor = Color(0xFF4B5563),
+                    ),
                 ) {
                   Text(
                     text = "Activar",
-                    color = MoonGold,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Black,
                     maxLines = 1,
@@ -865,13 +881,14 @@ fun LicenseScreen(
 
                 OutlinedButton(
                   onClick = handleBack,
-                  modifier = Modifier.weight(1f).height(48.dp).testTag("btn_cerrar_codigo_licencia"),
+                  modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("btn_cerrar_codigo_licencia"),
                   shape = RoundedCornerShape(10.dp),
-                  border = BorderStroke(1.dp, Color(0xFFCCCCCC)),
+                  border = BorderStroke(1.2.dp, Color(0xFF9CA3AF)),
+                  contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp),
                 ) {
                   Text(
                     text = "Cerrar",
-                    color = Color(0xFF4B5563),
+                    color = Color(0xFF374151),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
