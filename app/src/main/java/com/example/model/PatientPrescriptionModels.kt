@@ -192,7 +192,10 @@ object PatientPrescriptionCodec {
     if (startIdx < 0) return null
     val sub = raw.substring(startIdx).trim()
     val endIdx = sub.indexOfFirst { it.isWhitespace() }
-    return if (endIdx > 0) sub.substring(0, endIdx) else sub
+    val candidate = if (endIdx > 0) sub.substring(0, endIdx) else sub
+    return candidate.trimEnd { ch ->
+      !(ch.isLetterOrDigit() || ch == '.' || ch == '_' || ch == '-' || ch == ':')
+    }
   }
 
   fun toJson(p: PatientPrescription): JSONObject =

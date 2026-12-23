@@ -1169,7 +1169,7 @@ fun PatientPlanGeneratorScreen(
           }
 
           Text(
-            text = "1. Pide al consultante escanear este QR desde su app.\n2. También puedes enviarle el mensaje con el código directo a su WhatsApp.",
+            text = "1. Pide al usuario escanear este QR desde su app.\n2. O envíalo por WhatsApp: puede copiar TODO el mensaje y pegarlo en su app sin recortarlo.",
             color = Color(0xFF4B5563),
             fontSize = 11.5.sp,
             lineHeight = 16.sp,
@@ -1183,6 +1183,7 @@ fun PatientPlanGeneratorScreen(
             OutlinedButton(
               onClick = {
                 clipboardManager.setText(AnnotatedString(latestIssuedCode))
+                Toast.makeText(context, "Código copiado", Toast.LENGTH_SHORT).show()
               },
               modifier = Modifier.weight(1f).heightIn(min = 48.dp),
               shape = RoundedCornerShape(12.dp),
@@ -1296,7 +1297,7 @@ fun PatientPlanGeneratorScreen(
             appendLine("• *Contacto terapeuta:* ${therapistWhatsapp.trim()}")
           }
           appendLine()
-          appendLine("📲 Guarda este mensaje o copia el código de abajo para activar tu plan diario en *INTI CHAKRAS*:")
+          appendLine("📲 *Cómo activarlo:* mantén presionado TODO este mensaje → toca *Copiar* → abre tu app y toca *Pegar* (no hace falta recortar el código):")
           appendLine()
           append(latestIssuedCode)
         }
@@ -1347,6 +1348,50 @@ fun PatientPlanGeneratorScreen(
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.SemiBold,
               )
+            }
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              OutlinedButton(
+                onClick = {
+                  if (!hasValidPhone) {
+                    Toast.makeText(
+                      context,
+                      "Ingresa un número válido o usa «Otras apps».",
+                      Toast.LENGTH_SHORT,
+                    ).show()
+                    return@OutlinedButton
+                  }
+                  showWhatsAppConfirm = false
+                  val codeOnlyUri =
+                    Uri.parse("https://wa.me/$normalizedWaPhone?text=${Uri.encode(latestIssuedCode)}")
+                  runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, codeOnlyUri)) }
+                    .onFailure {
+                      val fallbackIntent =
+                        Intent(Intent.ACTION_SEND).apply {
+                          type = "text/plain"
+                          putExtra(Intent.EXTRA_TEXT, latestIssuedCode)
+                        }
+                      context.startActivity(
+                        Intent.createChooser(fallbackIntent, "Enviar solo el código")
+                      )
+                    }
+                },
+                enabled = hasValidPhone,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, MoonGoldWarm.copy(alpha = 0.7f)),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("btn_rx_whatsapp_code_only"),
+              ) {
+                Text(
+                  text = "Enviar solo el código limpio",
+                  color = MoonGoldWarm,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 12.sp,
+                  maxLines = 1,
+                  softWrap = false,
+                )
+              }
             }
             TextButton(
               onClick = {
