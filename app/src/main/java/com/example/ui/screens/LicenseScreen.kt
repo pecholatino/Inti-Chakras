@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentPaste
@@ -56,6 +57,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -63,6 +65,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
@@ -77,6 +80,10 @@ import com.example.ui.components.IntiChakrasCompactHeader
 import com.example.ui.theme.DeepNightCard
 import com.example.ui.theme.HealingGreenDarkEnd
 import com.example.ui.theme.HealingGreenDarkStart
+import com.example.ui.theme.HealingMintEnd
+import com.example.ui.theme.HealingMintStart
+import com.example.ui.theme.HealingSageStart
+import com.example.ui.theme.HealingSageText
 import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.MutedLavender
@@ -300,11 +307,21 @@ fun LicenseScreen(
             }
           }
 
-          // Two stacked tabs with identical styling (yellow border & text)
+          // Two stacked tabs with identical luminous light-green styling so they stand out as choices
           Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp),
           ) {
+            Text(
+              text = "ELIGE UNA OPCIÓN PARA CONTINUAR",
+              color = MoonGoldWarm.copy(alpha = 0.85f),
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold,
+              letterSpacing = 0.8.sp,
+              textAlign = TextAlign.Center,
+              modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+            )
+
             PlanNavTabButton(
               text = "Adquirir packs para usuarios",
               testTag = "tab_recargar_packs",
@@ -1128,30 +1145,48 @@ private fun PlanNavTabButton(
   testTag: String,
   onClick: () -> Unit,
 ) {
+  val mintBrush =
+    Brush.horizontalGradient(
+      colors = listOf(HealingMintStart, HealingMintEnd),
+    )
   Surface(
     modifier =
       Modifier
         .fillMaxWidth()
-        .heightIn(min = 52.dp)
-        .clip(RoundedCornerShape(14.dp))
+        .heightIn(min = 56.dp)
+        .clip(RoundedCornerShape(15.dp))
         .clickable(onClick = onClick)
         .testTag(testTag),
-    shape = RoundedCornerShape(14.dp),
-    color = DeepNightCard,
-    border = BorderStroke(1.5.dp, MoonGold),
+    shape = RoundedCornerShape(15.dp),
+    color = Color.Transparent,
+    shadowElevation = 5.dp,
+    border = BorderStroke(1.8.dp, HealingSageStart),
   ) {
-    Box(
-      modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-      contentAlignment = Alignment.Center,
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .background(mintBrush)
+          .padding(horizontal = 14.dp, vertical = 15.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.SpaceBetween,
     ) {
+      Spacer(modifier = Modifier.size(18.dp))
       Text(
         text = text,
-        color = MoonGold,
+        color = HealingSageText,
         fontSize = 14.sp,
         fontWeight = FontWeight.Black,
         textAlign = TextAlign.Center,
         maxLines = 1,
-        softWrap = false,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f).padding(horizontal = 4.dp),
+      )
+      Icon(
+        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+        contentDescription = null,
+        tint = HealingGreenDarkStart,
+        modifier = Modifier.size(18.dp),
       )
     }
   }

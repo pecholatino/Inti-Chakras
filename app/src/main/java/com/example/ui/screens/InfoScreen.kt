@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -38,6 +39,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.model.ChakraCatalog
 import com.example.ui.components.IntiChakrasCompactHeader
+import com.example.ui.theme.DeepNightCard
+import com.example.ui.theme.MoonGold
 import com.example.ui.theme.MoonGoldWarm
 import com.example.ui.theme.NightIndigoBg
 import com.example.ui.theme.WarningYellowBg
@@ -109,6 +112,8 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
           "Si prefieres las sesiones nocturnas progresivas de sueño o antiestrés, también las tienes en la tarjeta 🌙 Tuta Killa desde la portada."
         )
       }
+
+      AiAssistantGuideCard()
 
       InfoCard(title = "🌈 Los 7 Chakras + Escala Solfeggio") {
         InfoParagraph(
@@ -206,6 +211,149 @@ fun InfoScreen(onBackToPortada: () -> Unit) {
         textAlign = TextAlign.Center,
         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
       )
+    }
+  }
+}
+
+@Composable
+private fun AiAssistantGuideCard() {
+  val accentTeal = Color(0xFF5EEAD4)
+  val cardBrush =
+    Brush.verticalGradient(
+      colors = listOf(Color(0xFF0E3F46), Color(0xFF134E4A)),
+    )
+  Surface(
+    modifier = Modifier.fillMaxWidth().testTag("card_info_asistente_ia"),
+    shape = RoundedCornerShape(20.dp),
+    color = Color.Transparent,
+    border = BorderStroke(1.6.dp, accentTeal.copy(alpha = 0.78f)),
+    shadowElevation = 6.dp,
+  ) {
+    Column(
+      modifier = Modifier.background(cardBrush).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Surface(
+          shape = CircleShape,
+          color = MoonGold.copy(alpha = 0.18f),
+          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.75f)),
+        ) {
+          Text(
+            text = "✨ PLAN PRO • GUÍA PRÁCTICA",
+            color = MoonGold,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = 0.4.sp,
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
+          )
+        }
+      }
+
+      Text(
+        text = "🤖 Asistente Terapéutico IA",
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Black,
+        color = Color.White,
+      )
+
+      Text(
+        text =
+          "Genera una propuesta personalizada eligiendo lo mejor de los procedimientos de la app (Chakras / Solfeggio, Armonización Vital y Tuta Killa) según cómo llega tu consultante.",
+        fontSize = 13.5.sp,
+        lineHeight = 19.5.sp,
+        color = Color(0xFFE6FFFA),
+      )
+
+      AiStepRow(
+        number = "1",
+        accent = accentTeal,
+        title = "Describe el caso o toca una consulta rápida",
+        body = "Escribe molestias, emoción o meta (ej. estrés, descanso, tensión física) o usa los botones rápidos.",
+      )
+      AiStepRow(
+        number = "2",
+        accent = accentTeal,
+        title = "Recibe la mejor combinación sugerida",
+        body = "La IA propone programa, frecuencia, audio (Puro, Binaural o 8D), duración y mantra o voz guía.",
+      )
+      AiStepRow(
+        number = "3",
+        accent = accentTeal,
+        title = "Carga con 1 toque, ajusta y decide",
+        body = "Toca «Cargar parámetros para revisar →» para modificar cualquier ajuste, iniciar la sesión o enviarla como plan diario al usuario.",
+      )
+
+      Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = DeepNightCard.copy(alpha = 0.48f),
+        border = BorderStroke(1.dp, accentTeal.copy(alpha = 0.35f)),
+      ) {
+        Text(
+          text =
+            "💡 Tip: indica el estado emocional, la molestia principal y el tiempo disponible para obtener una pauta más precisa. Tú siempre revisas y decides antes de iniciar; es apoyo holístico, no diagnóstico médico.",
+          fontSize = 12.sp,
+          lineHeight = 17.5.sp,
+          color = Color(0xFFCCFBF1),
+          modifier = Modifier.padding(10.dp),
+        )
+      }
+    }
+  }
+}
+
+@Composable
+private fun AiStepRow(
+  number: String,
+  accent: Color,
+  title: String,
+  body: String,
+) {
+  Surface(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(14.dp),
+    color = Color.White.copy(alpha = 0.10f),
+    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
+  ) {
+    Row(
+      modifier = Modifier.padding(horizontal = 11.dp, vertical = 10.dp),
+      verticalAlignment = Alignment.Top,
+    ) {
+      Surface(
+        modifier = Modifier.size(26.dp),
+        shape = CircleShape,
+        color = accent,
+      ) {
+        Box(contentAlignment = Alignment.Center) {
+          Text(
+            text = number,
+            color = DeepNightCard,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Black,
+          )
+        }
+      }
+      Spacer(modifier = Modifier.width(10.dp))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          text = title,
+          fontSize = 13.5.sp,
+          fontWeight = FontWeight.Bold,
+          color = Color.White,
+        )
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+          text = body,
+          fontSize = 12.5.sp,
+          lineHeight = 17.5.sp,
+          color = Color(0xFFE6FFFA).copy(alpha = 0.9f),
+        )
+      }
     }
   }
 }
