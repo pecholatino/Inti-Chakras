@@ -205,7 +205,8 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
 
   private val _qrTestUrl =
     MutableStateFlow(
-      prefs.getString("qr_test_url", null)?.takeIf { it.isNotBlank() }
+      prefs.getString("qr_test_url", null)
+        ?.takeIf { it.isNotBlank() && !it.contains("TutaKilla.apk", ignoreCase = true) }
         ?: UpdateChecker.FALLBACK_APK_URL
     )
   val qrTestUrl: StateFlow<String> = _qrTestUrl.asStateFlow()
@@ -3060,8 +3061,6 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
             )
           _clients.value = updated
         }
-        _selectedClientForPlan.value = null
-        _selectedPrescriptionSource.value = null
         _userBanner.value =
           "✅ QR de usuario generado (${res.prescription.totalDoses} sesiones). Saldo: ${res.creditsRemaining}"
       }
@@ -3106,10 +3105,15 @@ class TutaKillaViewModel(application: Application) : AndroidViewModel(applicatio
   }
 
   fun clearIssuedPrescriptionModal() {
+    val hadIssuedCode = _latestIssuedCode.value != null
     _latestIssuedCode.value = null
     _latestIssuedRecord.value = null
     _latestIssuedClientPhone.value = ""
     _latestIssuedClientSafetyNote.value = ""
+    if (hadIssuedCode) {
+      _selectedClientForPlan.value = null
+      _selectedPrescriptionSource.value = null
+    }
   }
 
   private fun buildClientSafetyNote(client: ClientRecord?): String {

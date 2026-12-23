@@ -329,7 +329,7 @@ fun QrTestScreen(
               }
             }
 
-            if (trimmedUrl != UpdateChecker.FALLBACK_APK_URL) {
+            if (UpdateChecker.FALLBACK_APK_URL.isNotBlank() && trimmedUrl != UpdateChecker.FALLBACK_APK_URL) {
               Spacer(modifier = Modifier.height(8.dp))
               OutlinedButton(
                 onClick = { onUrlChange(UpdateChecker.FALLBACK_APK_URL) },

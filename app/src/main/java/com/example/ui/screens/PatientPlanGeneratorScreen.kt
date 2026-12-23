@@ -285,34 +285,30 @@ fun PatientPlanGeneratorScreen(
         }
       }
 
-      // 4 Source Tabs to jump directly to Protocolo Base, Armonización Vital, Chakras y Solfeggio, or Sueño y Calma
-      item {
-        val flashAlpha = rememberActiveTabFlash("rx_source_tab_flash")
-        Surface(
-          modifier = Modifier.fillMaxWidth(),
-          shape = RoundedCornerShape(16.dp),
-          color = DeepNightCard,
-          border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.35f)),
-        ) {
-          Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+      // 4 Source Tabs shown only when no protocol is active yet
+      if (selectedSource == null) {
+        item {
+          val flashAlpha = rememberActiveTabFlash("rx_source_tab_flash")
+          Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = DeepNightCard,
+            border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.35f)),
           ) {
-            Text(
-              text =
-                if (selectedSource == null) {
-                  "ELIGE UNA OPCIÓN (sin protocolo activo aún)"
-                } else {
-                  "PROTOCOLO ACTIVO — toca otra pestaña para cambiar"
-                },
-              color = MoonGold,
-              fontSize = 10.5.sp,
-              fontWeight = FontWeight.Black,
-              letterSpacing = 0.5.sp,
-              maxLines = 1,
-              softWrap = false,
-              overflow = TextOverflow.Ellipsis,
-            )
+            Column(
+              modifier = Modifier.padding(12.dp),
+              verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+              Text(
+                text = "ELIGE EL TRATAMIENTO A ENVIAR",
+                color = MoonGold,
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+              )
             Row(
               modifier = Modifier.fillMaxWidth(),
               horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -375,6 +371,7 @@ fun PatientPlanGeneratorScreen(
             )
           }
         }
+      }
       }
 
       // Summary Header Card
@@ -691,6 +688,7 @@ fun PatientPlanGeneratorScreen(
               fontWeight = FontWeight.Black,
             )
 
+            val sessionsFlash = rememberActiveTabFlash("rx_sessions_flash")
             Row(
               modifier = Modifier.fillMaxWidth(),
               verticalAlignment = Alignment.CenterVertically,
@@ -699,18 +697,28 @@ fun PatientPlanGeneratorScreen(
               Surface(
                 modifier = Modifier.weight(1f, fill = false),
                 shape = RoundedCornerShape(12.dp),
-                color = NightIndigoBg,
-                border = BorderStroke(1.dp, MoonGold.copy(alpha = 0.4f)),
+                color = lerp(NightIndigoBg, MoonGold.copy(alpha = 0.24f), sessionsFlash),
+                border =
+                  BorderStroke(
+                    if (totalDoses > 0) 1.6.dp else 1.dp,
+                    lerp(MoonGold.copy(alpha = 0.4f), MoonGold, sessionsFlash),
+                  ),
               ) {
-                Text(
-                  text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
-                  color = MoonGold,
-                  fontSize = 16.sp,
-                  fontWeight = FontWeight.Black,
-                  maxLines = 1,
-                  softWrap = false,
+                Row(
                   modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
-                )
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                  FlashingActiveDot(color = MoonGold, flash = sessionsFlash, size = 7.dp)
+                  Text(
+                    text = "🌿 $totalDoses ${if (totalDoses == 1) "sesión" else "sesiones"}",
+                    color = MoonGold,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Black,
+                    maxLines = 1,
+                    softWrap = false,
+                  )
+                }
               }
 
               Spacer(modifier = Modifier.width(8.dp))
@@ -761,18 +769,33 @@ fun PatientPlanGeneratorScreen(
                       .clickable { totalDoses = d }
                       .testTag("chip_rx_dosis_$d"),
                   shape = CircleShape,
-                  color = if (active) MoonGold else NightIndigoBg,
-                  border = BorderStroke(1.dp, if (active) MoonGold else Color.White.copy(alpha = 0.2f)),
+                  color =
+                    if (active) lerp(MoonGoldWarm.copy(alpha = 0.55f), MoonGold, sessionsFlash)
+                    else NightIndigoBg,
+                  border =
+                    BorderStroke(
+                      if (active) 2.2.dp else 1.dp,
+                      if (active) lerp(MoonGold.copy(alpha = 0.55f), Color.White, sessionsFlash)
+                      else Color.White.copy(alpha = 0.2f),
+                    ),
                 ) {
-                  Text(
-                    text = "$d ses.",
-                    color = if (active) DeepNightCard else Color.White,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Black,
-                    maxLines = 1,
-                    softWrap = false,
+                  Row(
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                  )
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (active) {
+                      FlashingActiveDot(color = DeepNightCard, flash = sessionsFlash, size = 6.dp)
+                    }
+                    Text(
+                      text = "$d ses.",
+                      color = if (active) DeepNightCard else Color.White,
+                      fontSize = 11.5.sp,
+                      fontWeight = FontWeight.Black,
+                      maxLines = 1,
+                      softWrap = false,
+                    )
+                  }
                 }
               }
             }

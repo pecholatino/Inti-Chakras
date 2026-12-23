@@ -887,7 +887,10 @@ fun TutaKillaApp(viewModel: TutaKillaViewModel = viewModel()) {
           onRedeemPackCode = { code -> viewModel.redeemPackCode(code) },
           onClearPackFeedback = { viewModel.clearPackRechargeFeedback() },
           onSelectHistoryRecord = { record -> viewModel.selectIssuedHistoryRecord(record) },
-          onClearIssuedModal = { viewModel.clearIssuedPrescriptionModal() },
+          onClearIssuedModal = {
+            viewModel.clearIssuedPrescriptionModal()
+            navController.popBackStack()
+          },
           onBack = {
             viewModel.clearPackRechargeFeedback()
             viewModel.clearIssuedPrescriptionModal()

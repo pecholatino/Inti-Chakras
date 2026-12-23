@@ -20,13 +20,19 @@ sealed class UpdateCheckResult {
 }
 
 object UpdateChecker {
-  private const val VERSION_MANIFEST_URL =
-    "https://raw.githubusercontent.com/pecholatino/sue-o/main/version.json"
-  const val FALLBACK_APK_URL =
-    "https://github.com/pecholatino/sue-o/releases/latest/download/TutaKilla.apk"
+  // Configure Inti Chakras' own repository URLs here once published.
+  private const val VERSION_MANIFEST_URL = ""
+  const val FALLBACK_APK_URL = ""
 
   suspend fun checkForUpdates(): UpdateCheckResult =
     withContext(Dispatchers.IO) {
+      if (VERSION_MANIFEST_URL.isBlank()) {
+        return@withContext UpdateCheckResult.Error(
+          message =
+            "Las actualizaciones automáticas de Inti Chakras aún no están configuradas en un repositorio propio.",
+          fallbackUrl = "",
+        )
+      }
       runCatching {
         val conn = (URL(VERSION_MANIFEST_URL).openConnection() as HttpURLConnection).apply {
           connectTimeout = 8000
@@ -49,7 +55,7 @@ object UpdateChecker {
           val notes = json.optString("notes", "Nueva versión con mejoras.")
           val apkUrl = json.optString("apkUrl", FALLBACK_APK_URL)
 
-          if (remoteCode > BuildConfig.VERSION_CODE) {
+          if (remoteCode > BuildConfig.VERSION_CODE && apkUrl.isNotBlank()) {
             UpdateCheckResult.UpdateAvailable(
               versionName = remoteName,
               notes = notes,
